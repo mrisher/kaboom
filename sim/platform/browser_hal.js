@@ -177,20 +177,26 @@
     dom.morseBtn.className = 'hw-widget hw-morse-btn';
     dom.morseBtn.title = 'Morse TX Key (Hold short = dot, long = dash; or press SPACE)';
     applyBox(dom.morseBtn, mmRectToPct(L.morseBtn.x, L.morseBtn.y, L.morseBtn.w, L.morseBtn.h));
-    dom.morseBtn.innerHTML = `<span class="keycap-inner">TX</span>`;
+    dom.morseBtn.innerHTML = `<span class="keycap-inner" style="pointer-events:none">TX</span>`;
     dom.morseBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
+      if (dom.morseBtn.setPointerCapture) {
+        try { dom.morseBtn.setPointerCapture(e.pointerId); } catch (_) {}
+      }
       inp.morseBtnDown = true;
       inp.morseQuickTap = true;
       dom.morseBtn.classList.add('pressed');
     });
-    const releaseMorse = () => {
+    const releaseMorse = e => {
+      if (!inp.morseBtnDown) return;
+      if (e && dom.morseBtn.releasePointerCapture) {
+        try { dom.morseBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
       inp.morseBtnDown = false;
       dom.morseBtn.classList.remove('pressed');
     };
     dom.morseBtn.addEventListener('pointerup', releaseMorse);
     dom.morseBtn.addEventListener('pointercancel', releaseMorse);
-    dom.morseBtn.addEventListener('pointerleave', releaseMorse);
     stageEl.appendChild(dom.morseBtn);
 
     // 10. 12-Key Capacitive Touch Keypad
