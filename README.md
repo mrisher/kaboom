@@ -76,7 +76,7 @@ Verified against GoTronic Order n°000696398 and component datasheets:
   - `G8` → **Single-Pin Daisy-Chained LED Bars (15 LEDs total, zero extra IO pins!):**
     1. Connect `Port B` (`5V`, `GND`, `G8`) via a Grove→Male Dupont cable to the **input end** of the **5-LED ZIP Stick (`35129`)** (`5V`, `GND`, `DIN`).
     2. Solder 3 short wires (~15–20 mm, using `FCR60`) from the **output end** of the **5-LED ZIP Stick** (`5V`, `GND`, `DOUT`) to a Grove pigtail plugged into the **10-LED Grove Stick (`31274`)** (`5V`, `GND`, `SIG`).
-    3. Drive all 15 pixels as a single WS2812/NeoPixel strip on `G8`: **pixels `0–4`** = 5-LED bar (odd-centered level or 5-puzzle progress), **pixels `5–14`** = 10-LED bar (motion/instability gauge or timer/strike tension).
+    3. Drive all 15 pixels as a single WS2812/NeoPixel strip on `G8`: **pixels `0–4`** = 5-LED bar (5-module defusal status—1 green LED per solved puzzle), **pixels `5–14`** = 10-LED bar (angle-independent nitroglycerine motion/agitation guard—reacts only to angular speed `> 45°/s` so you can safely flip the box 180° to read the bottom OLED).
   - `G9` → Front-center Magnetic Reed Switch (`31349`).
 - **CoreS3 `Port C` (UART `G17`/`G18`):** 12-Key Capacitive Touch Keypad (`36630`).
 

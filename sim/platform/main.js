@@ -185,7 +185,7 @@
     const show = out.bottomOled.visible || chkAlwaysOled.checked;
     oledScreen.classList.toggle('dimmed', !show);
     if (!show) {
-      oledScreen.innerHTML = `<div class="oled-hidden">Tilt bomb slowly (&ge; 50°)<br/>to inspect bottom OLED</div>`;
+      oledScreen.innerHTML = `<div class="oled-hidden">Flip/tilt box slowly (&ge; 50°, &lt; 45°/s)<br/>to inspect bottom-corner OLED</div>`;
       return;
     }
     // Build deterministic barcode bars from 32-bit barcodeBits

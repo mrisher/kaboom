@@ -21,7 +21,7 @@ sim/
 │   ├── hal_interface.js   # -> firmware/include/bomb_hal.h (InputState / OutputState structs)
 │   ├── rng.js             # -> firmware/src/rng.cpp (identical 32-bit xorshift32!)
 │   ├── seed_generator.js  # -> shared by BOTH CoreS3 and Cardputer Adv over ESP-NOW!
-│   ├── imu_guard.js       # -> BMI270 <45°/s guard + 5-LED level & 10-LED heat bar
+│   ├── imu_guard.js       # -> BMI270 <45°/s nitroglycerine guard (10-LED agitation bar)
 │   ├── puzzle_patch.js    # -> FH206 2x6 patchboard state machine
 │   ├── puzzle_simon.js    # -> 3-button Red/Yellow/Blue Simon w/ vowel+strike translation
 │   ├── puzzle_safe.js     # -> 24-LED circular ring + rotary encoder CW/CCW tumbler combo

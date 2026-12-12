@@ -24,6 +24,7 @@
       config: null,
       remainingMs: cfg.INITIAL_TIME_MS,
       strikes: 0,
+      strikeFlashMs: 0,
       lastWholeSecond: -1,
       elapsedMs: 0,
       wasLidClosed: true,
@@ -43,6 +44,7 @@
         this.phase = Phase.ARMED_CLOSED;
         this.remainingMs = cfg.INITIAL_TIME_MS;
         this.strikes = 0;
+        this.strikeFlashMs = 0;
         this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
         this.elapsedMs = 0;
         this.wasLidClosed = true;
@@ -178,6 +180,7 @@
         // Dispatch strike / solve cues
         if (anyStrike) {
           this.strikes++;
+          this.strikeFlashMs = 450;
           out.hapticCue = Haptic.STRIKE;
           out.soundCue = Sfx.STRIKE;
         } else if (anyModuleSolved) {
@@ -185,16 +188,32 @@
           out.soundCue = Sfx.MODULE_OK;
         }
 
+        if (this.strikeFlashMs > 0) {
+          this.strikeFlashMs = Math.max(0, this.strikeFlashMs - dtMs);
+        }
+
         // Update CoreS3 screen state
         out.coreScreen.phase = Phase.RUNNING;
         out.coreScreen.strikes = this.strikes;
-        out.coreScreen.modulesSolved = [
+        const solvedFlags = [
           this.patch.solved,
           this.simon.solved,
           this.safe.solved,
           this.morse.solved,
           this.keypad.solved,
         ];
+        out.coreScreen.modulesSolved = solvedFlags;
+
+        // Render Pixels 0..4 (5-LED ZIP Stick = 5 Puzzle Modules status!)
+        for (let m = 0; m < 5; m++) {
+          if (this.strikeFlashMs > 0) {
+            out.stripRgb[m] = [255, 35, 35];          // Brief red flash on strike
+          } else if (solvedFlags[m]) {
+            out.stripRgb[m] = [30, 235, 90];          // Solved = bright green
+          } else {
+            out.stripRgb[m] = [36, 20, 6];            // Armed / pending = subtle amber
+          }
+        }
         const solvedCount = out.coreScreen.modulesSolved.filter(Boolean).length;
         out.coreScreen.statusLine = fourReady ? 'ENTER FINAL PIN' : `MODULES ${solvedCount}/5`;
         out.coreScreen.subLine = this.imu.warningActive

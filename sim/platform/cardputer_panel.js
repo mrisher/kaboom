@@ -14,8 +14,8 @@
 
     return `
       <div class="manual-section">
-        <h4>1. Bottom Serial &amp; IMU Guard</h4>
-        <p>Tilt the bomb <b>slowly</b> (&lt; 45°/s, &ge; 50° angle) to read the bottom-corner OLED serial number and port plate. Watch the 5-LED level &amp; 10-LED heat gauge!</p>
+        <h4>1. Bottom Serial &amp; Nitroglycerine Guard</h4>
+        <p>Flip or tilt the bomb <b>slowly</b> (&lt; 45°/s, &ge; 50° angle—even 180° upside-down is safe!) to inspect the bottom-corner OLED. The <b>10-LED bar</b> tracks nitroglycerine agitation (speed/jerk only); the <b>5-LED bar</b> lights up green as each of the 5 modules is disarmed.</p>
       </div>
       <div class="manual-section">
         <h4>2. Patchboard (FH206 2×6)</h4>

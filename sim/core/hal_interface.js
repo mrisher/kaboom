@@ -53,8 +53,8 @@
       clockBlink: false,
 
       // Daisy-chained 15-LED RGB strip on Port B G8:
-      //   [0..4]  = 5-LED Kitronik ZIP Stick (IMU Bubble Level)
-      //   [5..14] = 10-LED Grove Stick (IMU Instability / Heat Gauge)
+      //   [0..4]  = 5-LED Kitronik ZIP Stick (5 Puzzle Modules status)
+      //   [5..14] = 10-LED Grove Stick (Nitroglycerine Agitation / Motion Guard)
       stripRgb: Array.from({ length: 15 }, () => [0, 0, 0]),
 
       // 3x Simon Button LEDs (EXT.IO2 0x46 IO4..6) — brightness 0..1
