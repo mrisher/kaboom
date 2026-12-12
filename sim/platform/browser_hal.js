@@ -181,6 +181,7 @@
     dom.morseBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
       inp.morseBtnDown = true;
+      inp.morseQuickTap = true;
       dom.morseBtn.classList.add('pressed');
     });
     const releaseMorse = () => {
@@ -188,6 +189,7 @@
       dom.morseBtn.classList.remove('pressed');
     };
     dom.morseBtn.addEventListener('pointerup', releaseMorse);
+    dom.morseBtn.addEventListener('pointercancel', releaseMorse);
     dom.morseBtn.addEventListener('pointerleave', releaseMorse);
     stageEl.appendChild(dom.morseBtn);
 

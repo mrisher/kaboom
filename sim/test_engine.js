@@ -128,17 +128,29 @@ function testFullDefusalAtDifficulty(diffId, seed) {
   assert.strictEqual(engine.stage, BombSim.StageId.MORSE);
   step(engine, inp, out, 25);
 
-  // Stage 4: Morse (Gap-tolerant raw dot/dash pattern!)
+  // Stage 4: Morse (test ultra-fast 1-tick dots AND normal holds!)
   const raw = engine.config.morse.targetRawDots;
-  const dashTicks = Math.ceil(diff.morseTxDashMs / DT) + 2;
+  const dashTicks = Math.ceil(diff.morseTxDashMs / DT) + 1;
   for (let i = 0; i < raw.length; i++) {
-    inp.morseBtnDown = true;
-    step(engine, inp, out, raw[i] === '-' ? dashTicks : 4);
-    inp.morseBtnDown = false;
-    step(engine, inp, out, 5);
+    if (raw[i] === '-') {
+      inp.morseBtnDown = true;
+      step(engine, inp, out, dashTicks);
+      inp.morseBtnDown = false;
+      step(engine, inp, out, 4);
+    } else {
+      // Alternate between 1-tick fast dots and sub-tick quick taps to verify ZERO dropped dots!
+      if (i % 2 === 0) {
+        inp.morseBtnDown = true;
+        step(engine, inp, out, 1); // 20 ms fast dot!
+        inp.morseBtnDown = false;
+        step(engine, inp, out, 4);
+      } else {
+        inp.morseQuickTap = true;  // <20 ms click between ticks!
+        step(engine, inp, out, 4);
+      }
+    }
   }
-  // Idle pause to auto-submit
-  step(engine, inp, out, 40);
+  step(engine, inp, out, 35); // Auto-submit pause
   assert.strictEqual(engine.morse.solved, true);
   assert.strictEqual(engine.stage, BombSim.StageId.KEYPAD);
   step(engine, inp, out, 25);

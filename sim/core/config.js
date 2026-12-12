@@ -52,8 +52,8 @@
 
       // Stage 4: Morse (3x3 Grid + RGB Beacon)
       morseUnitMs: 320,               // Slower, super readable beacon
-      morseTxDashMs: 320,             // Generous dot/dash crossover
-      morseSubmitPauseMs: 1400,
+      morseTxDashMs: 280,             // Press >= 280 ms = dash
+      morseSubmitPauseMs: 2000,       // Generous pause before auto-submitting
       morseUseColorOffset: false,     // Stay on Morsed word's own cell!
       morseAllowDoubleShift: false,
       morseShowRawDotsOnScreen: true, // Grid cells show exact dots/dashes (e.g. ". --")
@@ -96,8 +96,8 @@
 
       // Stage 4: Morse
       morseUnitMs: 240,
-      morseTxDashMs: 260,
-      morseSubmitPauseMs: 1350,
+      morseTxDashMs: 240,
+      morseSubmitPauseMs: 1800,
       morseUseColorOffset: true,      // Beacon color shifts 1 cell (U/D/L/R)
       morseAllowDoubleShift: false,
       morseShowRawDotsOnScreen: false,// Grid shows word + 2-letter reply code
@@ -140,8 +140,8 @@
 
       // Stage 4: Morse
       morseUnitMs: 185,
-      morseTxDashMs: 230,
-      morseSubmitPauseMs: 1200,
+      morseTxDashMs: 220,
+      morseSubmitPauseMs: 1500,
       morseUseColorOffset: true,
       morseAllowDoubleShift: true,    // SER+ shifts 2 cells instead of 1!
       morseShowRawDotsOnScreen: false,
@@ -162,7 +162,7 @@
     OLED_PEEK_MIN_TILT_DEG: 50.0,
     SIMON_REPEAT_PAUSE_MS: 1500,
     SAFE_STEPS: 24,
-    MORSE_DEBOUNCE_MS: 25,
+    MORSE_DEBOUNCE_MS: 15, // Single 20 ms tick always registers as a valid dot!
   };
 
   // Exact CAD coordinates (mm from faceplate center) matching bomb_box.scad

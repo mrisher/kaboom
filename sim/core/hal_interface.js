@@ -32,6 +32,7 @@
 
       // Morse TX Mechanical Switch
       morseBtnDown: false,
+      morseQuickTap: false, // Latched if pressed+released within a single 20 ms tick!
 
       // 12-Key Capacitive Touch Keypad
       keypadKeyPressed: null,
@@ -126,6 +127,7 @@
     inp.encoderDelta = 0;
     inp.patchAdded = null;
     inp.patchRemoved = null;
+    inp.morseQuickTap = false;
     inp.keypadKeyPressed = null;
   }
 

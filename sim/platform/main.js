@@ -187,6 +187,7 @@
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Space') {
       e.preventDefault();
+      if (!e.repeat) inp.morseQuickTap = true;
       inp.morseBtnDown = true;
       hal.dom.morseBtn.classList.add('pressed');
     } else if (e.key === 'ArrowRight') {

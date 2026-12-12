@@ -73,6 +73,10 @@
         this.simon.solved  = this.stage > Stage.SIMON;
         this.safe.solved   = this.stage > Stage.SAFE;
         this.morse.solved  = this.stage > Stage.MORSE;
+        this.morse.rawBuffer = '';
+        this.morse.wasDown = false;
+        this.morse.pressMs = 0;
+        this.morse.releaseMs = 0;
         this.keypad.solved = false;
         this.keypad.roundIdx = 0;
         this.transitionMs = 220;

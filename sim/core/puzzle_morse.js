@@ -76,40 +76,36 @@
     const [cr, cg, cb] = st.cfg.beaconColor.rgb;
     out.morseLedRgb = beaconOn ? [cr, cg, cb] : [8, 8, 12];
 
-    // 2. Human-friendly Mechanical Keycap TX Decoder
+    // 2. Clean Mechanical Keycap TX Decoder (captures even ultra-fast clicks; no mid-hold dash alert)
     out.coreDisplay.morseTxDown = inp.morseBtnDown;
-    if (inp.morseBtnDown) {
+    if (inp.morseQuickTap && !inp.morseBtnDown && !st.wasDown) {
+      // Captured an ultra-fast click (< 20 ms between ticks) cleanly as a dot!
+      st.rawBuffer += '.';
+      st.releaseMs = 0;
+      out.soundCue = Sfx.MORSE_DOT;
+      out.morseBtnLedRgb = [240, 245, 255];
+      out.coreDisplay.morseTxTapCount = st.rawBuffer.length;
+    } else if (inp.morseBtnDown) {
       if (!st.wasDown) {
         st.pressMs = 0;
-        st.crossedDash = false;
         out.soundCue = Sfx.MORSE_DOT;
       }
       st.pressMs += dtMs;
       st.releaseMs = 0;
-
-      // Live dot -> dash crossover cue (LED flips WHITE -> CYAN + soft haptic tick!)
-      if (!st.crossedDash && st.pressMs >= diff.morseTxDashMs) {
-        st.crossedDash = true;
-        out.soundCue = Sfx.MORSE_DASH;
-        out.hapticCue = Haptic.DASH_TICK;
-      }
-      out.coreDisplay.morseTxIsDash = st.crossedDash;
-      out.morseBtnLedRgb = st.crossedDash ? [50, 215, 255] : [240, 245, 255];
+      out.morseBtnLedRgb = [240, 245, 255];
     } else {
       out.morseBtnLedRgb = [12, 16, 24];
       if (st.wasDown) {
-        // Ignore sub-debounce glitches (< 25 ms)
         if (st.pressMs >= BombSim.GAME_CONFIG.MORSE_DEBOUNCE_MS) {
-          st.rawBuffer += st.crossedDash ? '-' : '.';
+          st.rawBuffer += (st.pressMs >= diff.morseTxDashMs) ? '-' : '.';
           out.coreDisplay.morseTxTapCount = st.rawBuffer.length;
         }
         st.pressMs = 0;
-        st.crossedDash = false;
         st.releaseMs = 0;
       } else if (st.rawBuffer.length > 0) {
         st.releaseMs += dtMs;
-        // Submit automatically after idle pause (or early if exact match already complete!)
-        const exactMatchReady = (st.rawBuffer === st.cfg.targetRawDots && st.releaseMs >= 650);
+        // Accept quickly once exact reply matches, or evaluate after full idle pause
+        const exactMatchReady = (st.rawBuffer === st.cfg.targetRawDots && st.releaseMs >= 550);
         if (exactMatchReady || st.releaseMs >= diff.morseSubmitPauseMs) {
           const attempt = st.rawBuffer;
           st.rawBuffer = '';
