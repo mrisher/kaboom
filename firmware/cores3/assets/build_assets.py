@@ -7,7 +7,7 @@ Why 1-bit bitmaps instead of runtime SVG parsing?
   - Zero runtime SVG parser library or heap allocations
   - 120x120 px = 1,800 bytes per glyph (10.8 KB total in 16 MB Flash, 0 B SRAM)
   - Tintable to any RGB565 color at runtime with a single drawBitmap() call
-  - 100% identical vector artwork to the printed TM-31 manuals
+  - 100% identical vector artwork to the printed VH96 manuals
 
 Run:
   python3 firmware/cores3/assets/build_assets.py

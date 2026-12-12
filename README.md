@@ -2,12 +2,13 @@
 
 A physical, tactile **Keep Talking and Nobody Explodes**–style bomb defusal prop built around the **M5Stack CoreS3**, **M5Stack Cardputer Adv** (remote Expert / Game Master terminal over ESP-NOW), and the **Seeed Studio Grove** modular ecosystem.
 
-This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)), multi-color PLA inlay files (ready for face-down printing on a Bambu Lab X2D), printable 3-page Expert field manuals per difficulty ([`EASY`](docs/TM31_MANUAL_EASY.pdf) / [`NORMAL`](docs/TM31_MANUAL_NORMAL.pdf) / [`HARD`](docs/TM31_MANUAL_HARD.pdf)), the M5Stack CoreS3 PlatformIO C++17 firmware ([`firmware/cores3/`](firmware/cores3/README.md)), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), a hardware arrival & IMU calibration checklist ([`HARDWARE_CHECKLIST.md`](HARDWARE_CHECKLIST.md)), wiring architecture, BOM verification notes, and full CAD measurements.
+This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)) with a flush **VH96** Genos Bold multi-color logo, a ready-to-print Bambu dual-color test coupon ([`exports/vh96_bambu_dualcolor_test.3mf`](exports/vh96_bambu_dualcolor_test.3mf)), printable VH96 Expert field manuals per difficulty ([`EASY`](docs/VH96_MANUAL_EASY.pdf) / [`NORMAL`](docs/VH96_MANUAL_NORMAL.pdf) / [`HARD`](docs/VH96_MANUAL_HARD.pdf)), the M5Stack CoreS3 PlatformIO C++17 firmware ([`firmware/cores3/`](firmware/cores3/README.md)), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), a hardware arrival & IMU calibration checklist ([`HARDWARE_CHECKLIST.md`](HARDWARE_CHECKLIST.md)), wiring architecture, BOM verification notes, and full CAD measurements.
 
 ![Open Assembly Preview](docs/images/assembly_open.png)
 
 > **Quick Links:**
-> - **Printable Expert Manuals (3-page PDFs, zero if/else clutter):** [`TM31_MANUAL_EASY.pdf`](docs/TM31_MANUAL_EASY.pdf) · [`TM31_MANUAL_NORMAL.pdf`](docs/TM31_MANUAL_NORMAL.pdf) · [`TM31_MANUAL_HARD.pdf`](docs/TM31_MANUAL_HARD.pdf) *(rebuilt via `python3 docs/build_manuals.py`)* — in-world ordnance terminology and non-linear subsystem sections.
+> - **Printable VH96 Expert Manuals (zero if/else clutter):** [`VH96_MANUAL_EASY.pdf`](docs/VH96_MANUAL_EASY.pdf) · [`VH96_MANUAL_NORMAL.pdf`](docs/VH96_MANUAL_NORMAL.pdf) · [`VH96_MANUAL_HARD.pdf`](docs/VH96_MANUAL_HARD.pdf) *(rebuilt via `python3 docs/build_manuals.py`)* — in-world ordnance terminology and non-linear subsystem sections.
+> - **Bambu Dual-Color Test Print (`54 × 24 × 2.0 mm`, pre-flipped face-down):** [`exports/vh96_bambu_dualcolor_test.3mf`](exports/vh96_bambu_dualcolor_test.3mf) *(or STL pair [`vh96_test_base.stl`](exports/vh96_test_base.stl) + [`vh96_test_inlay.stl`](exports/vh96_test_inlay.stl))*.
 > - **M5Stack CoreS3 Firmware (PlatformIO C++17):** [`firmware/cores3/`](firmware/cores3/README.md) — bit-for-bit parity with the JS simulator (`src/core/` tested natively with `clang++` — 14,716 assertions passing) + M5GFX DMA display renderer & Grove/EXT.IO2/BMI270/ESP-NOW HAL.
 > - **Interactive HTML Simulator:** Open [`sim/index.html`](sim/index.html) directly in any browser (no server or build step needed) to playtest all 5 sequential stages + Nitroglycerine motion guard overlaid pixel-accurately onto `docs/images/faceplate_top.png` — see [`sim/README.md`](sim/README.md) and run `node sim/test_engine.js`.
 
@@ -158,16 +159,17 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 
 | Module (Part #) | Position `[X, Y]` (mm) | Through-Cutout (mm) | Underside Cradle / Standoffs (mm) |
 | :--- | :---: | :--- | :--- |
-| **4-Digit Clock** (`104030003`) | `[-68.0, 66.0]` | `30.4 × 14.4` | Grove standoffs `36 × 18` pitch, `h = 5.0` |
-| **M5Stack CoreS3** (`K128`) | `[-66.0, 20.0]` | `52.0 × 52.0` | Cradle `54.6 × 54.6`, `h = 6.0`, bottom cable notch (`24 mm`) |
-| **Rotary Dial + 24-LED Ring** (`111020001` + `104030013`) | `[-66.0, -44.0]` | Center `Ø7.4` (underside `Ø14.5` c'bore to `2.0 mm` wall) + 24 radial slots (`2.6 × 6.0` at `R = 19.0`, every `15°`) | Circular collar `Ø45.4` ID / `Ø49.6` OD, `h = 5.0`, `+X` cable exit (`14 mm`) |
+| **VH96 Faceplate Logo** (Genos Bold) | `[-68.0, 72.5]` | *(flush `0.6 mm` inlay)* | `11.5 mm` Genos Bold + `33 × 1.1 mm` underline rule |
+| **4-Digit Clock** (`104030003`) | `[-68.0, 56.0]` | `30.4 × 14.4` | Grove standoffs `36 × 18` pitch, `h = 5.0` |
+| **M5Stack CoreS3** (`K128`) | `[-66.0, 13.0]` | `52.0 × 52.0` | Cradle `54.6 × 54.6`, `h = 6.0`, bottom cable notch (`24 mm`) |
+| **Rotary Dial + 24-LED Ring** (`111020001` + `104030013`) | `[-66.0, -49.0]` | Center `Ø7.4` (underside `Ø14.5` c'bore to `2.0 mm` wall) + 24 radial slots (`2.6 × 6.0` at `R = 19.0`, every `15°`) | Circular collar `Ø45.4` ID / `Ø49.6` OD, `h = 5.0`, `+X` cable exit (`14 mm`) |
 | **5-LED RGB Strip** (`35129` / `03893`) | `[-17.0, 67.0]` | `30.8 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`8 mm`) |
 | **10-LED RGB Stick** (`104020131`) | `[53.0, 67.0]` | `72.4 × 10.4` | Cradle `82.4 × 10.4`, `h = 4.0`, `-X` cable notch (`8 mm`) |
 | **Simon Red / Yellow / Blue** (`111020044/45/46`) | `[16, 37]`, `[48, 37]`, `[80, 37]` | `13.4 × 13.4` each (`32 mm` pitch) | Vertical Grove standoffs `0 × 20` pitch, `h = 6.0` each |
 | **FH206 2×6 Patch Panel** (`FH206`) | `[7.0, -10.0]` | `15.8 × 5.5` | Tight friction collar `15.8 × 5.5`, `wall = 2.2`, `h = 6.5` |
 | **Morse 8 mm RGB LED** (`104020048`) | `[-13.8, -46.0]` | `Ø8.4` | Grove standoffs `20 × 0` pitch, `h = 6.0` |
 | **Morse TX Mech Keycap** (`111020049`) | `[13.7, -46.0]` | `18.6 × 18.6` | Cradle `20.4 × 20.4`, `h = 5.5`, bottom cable notch (`12 mm`) |
-| **DRV2605L Haptic Motor** (`105020011`) | `[-26.0, -25.0]` | *(underside only)* | Cradle `20.4 × 20.4`, `h = 5.0`, top cable notch + `20 × 0` standoffs (`h = 3.5`) |
+| **DRV2605L Haptic Motor** (`105020011`) | `[-24.0, -29.0]` | *(underside only)* | Cradle `20.4 × 20.4`, `h = 5.0`, top cable notch + `20 × 0` standoffs (`h = 3.5`) |
 | **12-Key Touch Keypad** (`101020636`) | `[72.0, -32.0]` | `54.0 × 75.0` | Cradle `58.4 × 79.4`, `h = 5.5`, top cable notch (`16 mm`) |
 | **Bottom-Corner 0.96" OLED** (`104020249`) | `[68.0, 56.0]` *(bottom floor)* | `23.4 × 12.8` (`+1.0 mm` 45° outer viewing chamfer) | Interior floor cradle `43.4 × 24.4`, `h = 5.5`, `-X` cable notch (`14 mm`) |
 | **Interior Hub / EXT.IO2 Floor Mounts** | `[-66, -46]`, `[-22, -46]`, `[22, -46]`, `[66, -46]` | *(bottom floor)* | 4× Grove standoffs (`20 × 0` pitch, `h = 5.0`) |

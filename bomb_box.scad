@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -41,12 +41,14 @@ hinge_x_offset = 65;     // Rear hinge X positions (±)
 /* [Multi-Color PLA Inlay Settings (mm)] */
 inlay_depth = 0.6;       // 3 layers at 0.20 mm layer height (print faceplate face-down)
 inlay_font = "Menlo:style=Bold";
+logo_font  = "Genos:style=Bold";
 
 /* [Module X,Y Positions from Center (mm)] */
-// Left column: Clock -> CoreS3 -> Safe Dial + 24-LED Ring
-clock_pos     = [-68,  66]; // Top-left: 4-digit MM:SS display (104030003)
-cores3_pos    = [-66,  20]; // Mid-left: M5Stack CoreS3 screen + LTR-553 sensor + dual mics
-dial_pos      = [-66, -44]; // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
+// Left column: VH96 Logo -> Clock -> CoreS3 -> Safe Dial + 24-LED Ring
+logo_pos      = [-68,  72.5]; // Upper-left: VH96 Genos Bold instrument badge
+clock_pos     = [-68,  56];   // Below logo: 4-digit MM:SS display (104030003)
+cores3_pos    = [-66,  13];   // Mid-left: M5Stack CoreS3 screen + LTR-553 sensor + dual mics
+dial_pos      = [-66, -49];   // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 
 // Top instrument rail (center & right): 5-LED Strip (35129) -> 10-LED Stick (31274)
 led5_pos      = [-17,  67]; // Top-center: 5-LED RGB Strip (Kitronik 35129, 34.3x10.2 mm)
@@ -63,7 +65,7 @@ morse_led_pos = [-13.8, -46]; // Lower-center-left: 8mm RGB Morse LED (left edge
 morse_btn_pos = [ 13.7, -46]; // Lower-center-right: Grove Mech Keycap TX (right edge flush with Patch inner border)
 
 // Underside Haptic Motor Position (Grove DRV2605L 105020011, 20x20 mm PCB, tightly coupled to faceplate)
-haptic_pos    = [-26, -25]; // Right beside Safe Dial & CoreS3 for crisp tactile detents
+haptic_pos    = [-24, -29]; // Right beside Safe Dial & CoreS3 for crisp tactile detents
 
 // Bottom-right: 12-Key Capacitive Touch Keypad (101020636, 58x79 mm PCB)
 keypad_pos    = [ 72, -32];
@@ -269,13 +271,61 @@ module module_labels_2d() {
         text("TIMER", size = 3.2, halign = "center", valign = "center", font = inlay_font);
 }
 
+module vh96_logo_2d() {
+    // Sleek "VH96" Google Font (Genos Bold) nameplate + tactical underline bar
+    translate(logo_pos) {
+        translate([0, 1.0])
+            text("VH96", size = 11.5, halign = "center", valign = "center", font = logo_font, spacing = 1.06);
+        // Clean 1.1 mm accent rule below text (prints cleanly with 0.4 mm nozzle)
+        translate([0, -5.8])
+            square([33.0, 1.1], center = true);
+    }
+}
+
 module all_inlays_2d() {
+    vh96_logo_2d();
     dial_indicators_2d();
     patch_indicators_2d();
     led5_indicators_2d();
     if (include_module_labels) {
         module_labels_2d();
     }
+}
+
+// ============================================================================
+// --- COMPACT DUAL-COLOR TEST COUPON (54x24x2.0 mm, pre-flipped face-down!) ---
+// Drop both STLs (or the bundled .3mf) into Bambu Studio to test both the
+// VH96 Genos logo and the smallest 3.1 mm Menlo patch labels in ~8 minutes.
+// ============================================================================
+module logo_test_inlays_2d() {
+    // Mirrored in X so Z = 0 sits flush face-down on the textured PEI build plate!
+    mirror([1, 0]) {
+        translate([0, 3.6])
+            text("VH96", size = 11.5, halign = "center", valign = "center", font = logo_font, spacing = 1.06);
+        translate([0, -3.2])
+            square([33.0, 1.1], center = true);
+        // Fine-text stress test matching the exact 3.1 mm patchboard labels
+        translate([-11.5, -7.6])
+            text("0xA", size = 3.1, halign = "center", valign = "center", font = inlay_font);
+        for (i = [0 : 2]) {
+            translate([1.5 + i * 4.6, -7.6])
+                text(str(i + 1), size = 3.2, halign = "center", valign = "center", font = inlay_font);
+        }
+    }
+}
+
+module logo_test_base() {
+    difference() {
+        rounded_rect(54.0, 24.0, 2.0, 3.0);
+        translate([0, 0, -0.05])
+            linear_extrude(height = inlay_depth + 0.05)
+                logo_test_inlays_2d();
+    }
+}
+
+module logo_test_inlay() {
+    linear_extrude(height = inlay_depth)
+        logo_test_inlays_2d();
 }
 
 // Exportable companion STL for Bambu Studio multi-color assembly
@@ -785,4 +835,11 @@ if (part == "assembly") {
     diffuser_inserts();
 } else if (part == "2d_fit_check") {
     projection(cut = true) translate([0, 0, -plate_t/2]) top_faceplate();
+} else if (part == "logo_test_preview") {
+    color("#4a5568") logo_test_base();
+    color("#f8fafc") logo_test_inlay();
+} else if (part == "logo_test_base") {
+    logo_test_base();
+} else if (part == "logo_test_inlay") {
+    logo_test_inlay();
 }

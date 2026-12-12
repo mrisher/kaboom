@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/platform/main.js — Browser Simulation Runner (Fixed 50 Hz / 20 ms Loop)
-// Connects BrowserHAL + Lab Controls + TM-31 Cardputer Adv panel to engine.
+// Connects BrowserHAL + Lab Controls + VH96 Cardputer Adv panel to engine.
 // ============================================================================
 (function () {
   'use strict';
@@ -65,7 +65,7 @@
     appendLog(`NATO Voice Dispatch -> ${chkVoicePin.checked ? 'ENABLED' : 'DISABLED'}`);
   });
 
-  // Tabs (TM-31 Manual / GM Solutions / Serial Log)
+  // Tabs (VH96 Manual / GM Solutions / Serial Log)
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));

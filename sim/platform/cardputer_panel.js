@@ -1,5 +1,5 @@
 // ============================================================================
-// sim/platform/cardputer_panel.js — Difficulty-Aware TM-31 Field Manual
+// sim/platform/cardputer_panel.js — Difficulty-Aware VH96 Field Manual
 // ============================================================================
 (function (root) {
   'use strict';

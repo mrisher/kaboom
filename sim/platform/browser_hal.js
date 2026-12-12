@@ -223,7 +223,7 @@
     dom.lidCover.className = 'lid-overlay';
     dom.lidCover.innerHTML = `
       <div class="lid-card">
-        <div class="lid-badge">MK-S3 // REED SWITCH CLOSED</div>
+        <div class="lid-badge">VH96 // REED SWITCH CLOSED</div>
         <button type="button" class="lid-open-btn">OPEN LID TO ARM</button>
         <p class="lid-hint">Simulates front magnetic reed switch (Port B G9) + LTR-553 light wake</p>
       </div>

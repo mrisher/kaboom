@@ -45,7 +45,7 @@ void setup() {
   // Seed from ESP32 hardware TRNG (`esp_random()`) on boot!
   engine.reset(esp_random(), bomb::DifficultyId::NORMAL);
   lastTickMs = millis();
-  Serial.printf("[BOOT] MK-S3 Ready | Model=%s | Diff=%s | Seed=0x%08X\n",
+  Serial.printf("[BOOT] VH96 Ready | Model=%s | Diff=%s | Seed=0x%08X\n",
     engine.config.modelLot,
     engine.config.difficulty.name,
     static_cast<unsigned>(engine.config.seed));

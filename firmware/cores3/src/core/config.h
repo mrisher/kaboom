@@ -1,6 +1,6 @@
 // ============================================================================
 // firmware/cores3/src/core/config.h
-// Pure C++17 constants, modular DIFFICULTY_PROFILES, and TM-31 rule tables.
+// Pure C++17 constants, modular DIFFICULTY_PROFILES, and VH96 rule tables.
 // Bit-for-bit mirror of sim/core/config.js — zero Arduino/ESP dependencies!
 // ============================================================================
 #pragma once

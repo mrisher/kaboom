@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate three self-contained, zero-clutter editions of the TM-31 Ordnance
+Generate three self-contained, zero-clutter editions of the VH96 Ordnance
 Neutralization Manual (EASY, NORMAL, HARD) in docs/, using purely in-world
 terminology, non-linear subsystem sections, and shared SVG emblem artwork
 from firmware/cores3/assets/svg/.
@@ -16,6 +16,7 @@ import tempfile
 DOCS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_DIR = os.path.dirname(DOCS_DIR)
 SVG_DIR = os.path.join(REPO_DIR, "firmware", "cores3", "assets", "svg")
+GENOS_TTF = os.path.join(REPO_DIR, "assets", "fonts", "Genos-Bold.ttf")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 CSS = """
@@ -53,9 +54,18 @@ CSS = """
   }
   .doc-header .title-block h1 {
     margin: 0;
-    font-size: 15.5pt;
+    font-size: 16.5pt;
     letter-spacing: 0.05em;
     font-family: "Menlo", monospace;
+    line-height: 1.1;
+  }
+  .doc-header .title-block h1 .vh-brand {
+    font-family: "Genos", "Menlo", sans-serif;
+    font-size: 24pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    vertical-align: -2px;
+    margin-right: 4px;
   }
   .doc-header .title-block p {
     margin: 2px 0 0;
@@ -332,11 +342,11 @@ MORSE_ALPHABET = """
 EDITIONS = [
     {
         "key": "EASY",
-        "filename": "TM31_MANUAL_EASY",
-        "subtitle": "MK2–MK5 Training Ordnance Series &middot; Field Training Edition",
+        "filename": "VH96_MANUAL_EASY",
+        "subtitle": "VH96 Training Ordnance Series &middot; Field Training Edition",
         "stamp_cls": "stamp-easy",
         "stamp_txt": "TRAINING EDITION<br/>EASY",
-        "header_tag": "TM-31 // TRAINING EDITION (EASY)",
+        "header_tag": "VH96 // TRAINING EDITION (EASY)",
         "clock": "07:00",
         "max_faults": "5",
         "fault_note": "5th fault detonates the device.",
@@ -360,11 +370,11 @@ EDITIONS = [
     },
     {
         "key": "NORMAL",
-        "filename": "TM31_MANUAL_NORMAL",
-        "subtitle": "MK2–MK5 Modular Ordnance Series &middot; Standard Operational Edition",
+        "filename": "VH96_MANUAL_NORMAL",
+        "subtitle": "VH96 Modular Ordnance Series &middot; Standard Operational Edition",
         "stamp_cls": "stamp-normal",
         "stamp_txt": "OPERATIONAL<br/>NORMAL",
-        "header_tag": "TM-31 // OPERATIONAL EDITION (NORMAL)",
+        "header_tag": "VH96 // OPERATIONAL EDITION (NORMAL)",
         "clock": "05:00",
         "max_faults": "5",
         "fault_note": "5th fault detonates the device.",
@@ -388,11 +398,11 @@ EDITIONS = [
     },
     {
         "key": "HARD",
-        "filename": "TM31_MANUAL_HARD",
-        "subtitle": "MK2–MK5 High-Threat Ordnance Series &middot; Spec-Ops Edition",
+        "filename": "VH96_MANUAL_HARD",
+        "subtitle": "VH96 High-Threat Ordnance Series &middot; Spec-Ops Edition",
         "stamp_cls": "stamp-hard",
         "stamp_txt": "HIGH-THREAT<br/>HARD",
-        "header_tag": "TM-31 // HIGH-THREAT EDITION (HARD)",
+        "header_tag": "VH96 // HIGH-THREAT EDITION (HARD)",
         "clock": "04:00",
         "max_faults": "3",
         "fault_note": "3rd fault detonates the device!",
@@ -790,12 +800,20 @@ def render_voice_page(ed):
 
 def build_html(ed):
     tp = ed["total_pages"]
+    font_face = f"""
+  @font-face {{
+    font-family: "Genos";
+    src: url("file://{GENOS_TTF}") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+  }}
+"""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>TM-31 Ordnance Neutralization Manual — {ed['key']}</title>
-<style>{CSS}</style>
+<title>VH96 Ordnance Neutralization Manual — {ed['key']}</title>
+<style>{font_face}{CSS}</style>
 </head>
 <body>
 
@@ -803,7 +821,7 @@ def build_html(ed):
 <section class="page">
   <div class="doc-header">
     <div class="title-block">
-      <h1>TM-31 // ORDNANCE NEUTRALIZATION MANUAL</h1>
+      <h1><span class="vh-brand">VH96</span> // ORDNANCE NEUTRALIZATION MANUAL</h1>
       <p>{ed['subtitle']}</p>
     </div>
     <div class="stamp {ed['stamp_cls']}">{ed['stamp_txt']}</div>
