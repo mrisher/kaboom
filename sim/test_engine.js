@@ -91,7 +91,7 @@ function testFullDefusalAtDifficulty(diffId, seed) {
   assert.strictEqual(engine.stage, BombSim.StageId.SAFE);
   step(engine, inp, out, 25);
 
-  // Stage 3: Safe Cracker (Homophones + Absolute/Delta)
+  // Stage 3: Safe Cracker (Homophones + Absolute/Delta, including overshoot recovery!)
   for (let s = 0; s < engine.safe.steps.length; s++) {
     const cur = engine.safe.steps[s];
     const target = BombSim.currentSafeTargetPos(engine.safe);
@@ -100,7 +100,12 @@ function testFullDefusalAtDifficulty(diffId, seed) {
       inp.encoderDelta = cur.dir;
       step(engine, inp, out, 1);
       turns++;
-    } while (!(engine.safe.pos === target && (cur.mode === 'ABS' || engine.safe.stepsMovedInDir >= cur.val)) && turns < 48);
+    } while (engine.safe.pos !== target && turns < 30);
+    // Deliberately overshoot by 1 click, back up 2 clicks, and re-approach in required dir!
+    inp.encoderDelta = cur.dir;     step(engine, inp, out, 1); // overshoot +1
+    inp.encoderDelta = -cur.dir;    step(engine, inp, out, 1); // back to target (wrong dir)
+    inp.encoderDelta = -cur.dir;    step(engine, inp, out, 1); // back 1 past target
+    inp.encoderDelta = cur.dir;     step(engine, inp, out, 1); // re-approach in required dir!
     assert.strictEqual(engine.safe.pos, target);
     step(engine, inp, out, Math.ceil(diff.safeHoldMs / DT) + 2);
   }

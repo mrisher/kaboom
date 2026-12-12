@@ -62,7 +62,7 @@
 
       <div class="manual-section">
         <h4>Stage 3 — Word Combination Lock (${diff.safeTumblers} stops)</h4>
-        <p>Turn in the stated direction and hold ~0.8s. ${diff.safeAllowDeltas ? '<b>Watch "to N" (absolute) vs "N clicks" (relative from dim LED)!</b>' : 'All targets are absolute dial numbers.'} ${diff.safeNetReversesDir ? '<br/><span style="color:#fde68a"><b>HARD Errata:</b> If <b>NET+</b>, reverse CW ↔ CCW!</span>' : ''}</p>
+        <p>Approach each target in the stated direction and hold ~0.8s (green bar fills). <b>Overshot?</b> Nudge back 1 click past the target and approach again—or keep spinning around. ${diff.safeAllowDeltas ? 'For <b>"N clicks"</b>, count from the <b>dim pulsing start LED</b> on the ring (return to it anytime to recount).' : 'All targets are absolute dial numbers.'} ${diff.safeNetReversesDir ? '<br/><span style="color:#fde68a"><b>HARD Errata:</b> If <b>NET+</b>, reverse CW ↔ CCW!</span>' : ''}</p>
         <table class="mini-table">
           <thead><tr><th>CoreS3 Word</th><th>Dial Instruction</th></tr></thead>
           <tbody>${safeRows}</tbody>

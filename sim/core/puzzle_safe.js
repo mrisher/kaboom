@@ -16,9 +16,9 @@
       holdTargetMs: config.difficulty.safeHoldMs,
       step: 0,
       pos: 0,                 // Current encoder position 0..23
-      stepStartPos: 0,        // Position where current step began (for DELTA clicks!)
-      movedInDir: false,
-      stepsMovedInDir: 0,     // Cumulative clicks turned in required direction
+      stepStartPos: 0,        // Starting detent for current step (dim pulsing LED on ring)
+      movedInDir: false,      // True when last movement was in required CW/CCW direction
+      pulsePhase: 0,
       holdMs: 0,
     };
   }
@@ -50,6 +50,8 @@
 
     const target = currentTargetPos(st);
 
+    st.pulsePhase += dtMs * 0.006;
+
     if (inp.encoderDelta !== 0) {
       const delta = inp.encoderDelta;
       st.pos = ((st.pos + delta) % 24 + 24) % 24;
@@ -57,18 +59,13 @@
       out.hapticCue = Haptic.DETENT_TICK;
       out.soundCue = Sfx.DETENT;
 
-      if ((delta > 0 && cur.dir > 0) || (delta < 0 && cur.dir < 0)) {
-        st.movedInDir = true;
-        st.stepsMovedInDir += Math.abs(delta);
-      } else {
-        // Reversed direction -> reset direction counter for current step
-        st.movedInDir = false;
-        st.stepsMovedInDir = 0;
-      }
+      // Only requires approaching the target in the stated direction (overshooting &
+      // nudging back then re-approaching works cleanly—no forced full revolution!)
+      st.movedInDir = (delta > 0 && cur.dir > 0) || (delta < 0 && cur.dir < 0);
     }
 
     // Check hold-to-lock on target
-    const onTarget = st.movedInDir && st.pos === target && (cur.mode === 'ABS' || st.stepsMovedInDir >= cur.val);
+    const onTarget = st.movedInDir && st.pos === target;
     if (onTarget) {
       st.holdMs += dtMs;
       out.coreDisplay.safeHoldProgress = Math.min(1, st.holdMs / st.holdTargetMs);
@@ -76,7 +73,6 @@
         st.step++;
         st.stepStartPos = st.pos;
         st.movedInDir = false;
-        st.stepsMovedInDir = 0;
         st.holdMs = 0;
 
         if (st.step >= st.steps.length) {
@@ -91,9 +87,12 @@
     }
 
     // Render 24-LED Circular Ring:
-    //   - Dim reference pip at stepStartPos so player can visually count delta clicks!
-    //   - Bright pointer at current pos (+ glowing side pips while locking in)
-    out.ringLed[st.stepStartPos] = 0.25;
+    //   - On DELTA steps, pulse the starting detent LED gently so player can always recount from it!
+    //   - On ABS steps, keep a faint static dot at stepStartPos
+    const startGlow = (cur.mode === 'DELTA')
+      ? (0.22 + 0.20 * (0.5 + 0.5 * Math.sin(st.pulsePhase)))
+      : 0.18;
+    out.ringLed[st.stepStartPos] = startGlow;
     out.ringLed[st.pos] = 1.0;
     if (onTarget) {
       const p = st.holdMs / st.holdTargetMs;
