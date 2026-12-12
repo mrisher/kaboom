@@ -40,7 +40,7 @@ hinge_x_offset = 65;     // Rear hinge X positions (±)
 
 /* [Multi-Color PLA Inlay Settings (mm)] */
 inlay_depth = 0.6;       // 3 layers at 0.20 mm layer height (print faceplate face-down)
-inlay_font = "Menlo:style=Bold";
+inlay_font = "Genos:style=Bold";
 logo_font  = "Genos:style=Bold";
 
 /* [Module X,Y Positions from Center (mm)] */
@@ -173,12 +173,12 @@ module dial_indicators_2d() {
         translate([0, 23.0])
             polygon([[-2.0, 3.8], [2.0, 3.8], [0, 0]]);
 
-        // Major dial numbers (0, 3, 6, 9, 12, 15, 18, 21) at R = 30.2 mm
+        // Major dial numbers (0, 3, 6, 9, 12, 15, 18, 21) at R = 30.4 mm
         for (i = [0 : 3 : 21]) {
             ang = 90 - i * 15;
             r_txt = 30.4;
             translate([r_txt * cos(ang), r_txt * sin(ang)])
-                text(str(i), size = 3.6, halign = "center", valign = "center", font = inlay_font);
+                text(str(i), size = 4.6, halign = "center", valign = "center", font = inlay_font);
         }
     }
 }
@@ -202,19 +202,19 @@ module patch_indicators_2d() {
             // Top Row (0xA) leader tick + column number
             line_2d([pin_x, 3.8], [lbl_x, 7.0], w = 0.85);
             translate([lbl_x, 10.0])
-                text(str(col + 1), size = 3.2, halign = "center", valign = "center", font = inlay_font);
+                text(str(col + 1), size = 4.2, halign = "center", valign = "center", font = inlay_font);
 
             // Bottom Row (0xB) leader tick + column number
             line_2d([pin_x, -3.8], [lbl_x, -7.0], w = 0.85);
             translate([lbl_x, -10.0])
-                text(str(col + 1), size = 3.2, halign = "center", valign = "center", font = inlay_font);
+                text(str(col + 1), size = 4.2, halign = "center", valign = "center", font = inlay_font);
         }
 
-        // "0xA" in upper-left corner and "0xB" in lower-left corner (monospace)
+        // "0xA" in upper-left corner and "0xB" in lower-left corner
         translate([-19.2, 10.0])
-            text("0xA", size = 3.1, halign = "center", valign = "center", font = inlay_font);
+            text("0xA", size = 4.0, halign = "center", valign = "center", font = inlay_font);
         translate([-19.2, -10.0])
-            text("0xB", size = 3.1, halign = "center", valign = "center", font = inlay_font);
+            text("0xB", size = 4.0, halign = "center", valign = "center", font = inlay_font);
     }
 }
 
@@ -304,12 +304,12 @@ module logo_test_inlays_2d() {
             text("VH96", size = 11.5, halign = "center", valign = "center", font = logo_font, spacing = 1.06);
         translate([0, -3.2])
             square([33.0, 1.1], center = true);
-        // Fine-text stress test matching the exact 3.1 mm patchboard labels
+        // Fine-text stress test matching the exact 4.0-4.2 mm Genos patchboard labels
         translate([-11.5, -7.6])
-            text("0xA", size = 3.1, halign = "center", valign = "center", font = inlay_font);
+            text("0xA", size = 4.0, halign = "center", valign = "center", font = inlay_font);
         for (i = [0 : 2]) {
             translate([1.5 + i * 4.6, -7.6])
-                text(str(i + 1), size = 3.2, halign = "center", valign = "center", font = inlay_font);
+                text(str(i + 1), size = 4.2, halign = "center", valign = "center", font = inlay_font);
         }
     }
 }

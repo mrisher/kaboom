@@ -151,7 +151,7 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 57.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×30 bolt) |
 | Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 53.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 65.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |
 | Front Catch Magnet Lugs | `X = ±32.0`, `Y ≈ -77.5` | `Ø6.2 × 3.2` pockets in both box and lid (`32 mm` away from center reed switch) |
-| Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate), font `Menlo:style=Bold` |
+| Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate), font `Genos:style=Bold` |
 
 ### Module Positions, Cutouts & Underside Retention Geometry
 
@@ -178,10 +178,10 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 - **Rotary Dial (`dial_pos = [-66, -44]`):**
   - 12 o'clock pointer triangle at `R = 23.0..26.8 mm` (`0` index).
   - 23 remaining radial ticks every `15°`: major ticks (every 3rd LED) `R = 23.0..26.6 mm` (`1.15 mm` wide); minor ticks `R = 23.0..25.0 mm` (`0.85 mm` wide).
-  - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`3.6 mm` bold font).
+  - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`4.6 mm` Genos Bold).
 - **5-LED Strike Hazard Bar (`led5_pos = [-17, 67]`):**
   - 5 escalating slanted hazard bars (`3.2 mm` wide, heights `1.6 → 5.2 mm`, `+17°` slant) inlaid above the 5-LED window at `6.16 mm` center-to-center pitch.
 - **Patch Panel (`patch_pos = [7, -10]`):**
   - Outer rounded frame centered at `[2.5, -10.0]` (`43.0 × 28.0 mm` outer / `41.0 × 26.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED left edge at `X = -18.0` and Morse TX right edge at `X = +23.0`).
-  - Monospace **`0xA`** in upper-left corner and **`0xB`** in lower-left corner (`Menlo:style=Bold`, `3.1 mm`).
-  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.6 mm` label spacing (`±11.5 mm`) for crisp `1–6` numbers (`3.2 mm` bold monospace).
+  - **`0xA`** in upper-left corner and **`0xB`** in lower-left corner (`Genos:style=Bold`, `4.0 mm`).
+  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.6 mm` label spacing (`±11.5 mm`) for crisp `1–6` numbers (`4.2 mm` Genos Bold).
