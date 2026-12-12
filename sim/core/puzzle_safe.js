@@ -1,6 +1,8 @@
 // ============================================================================
-// sim/core/puzzle_safe.js — Stage 3: 24-LED Safe Cracker + Seismic Scope
-// Only wakes up once Stage 3 is active! Feeds tumbler proximity to CoreS3 CRT.
+// sim/core/puzzle_safe.js — Stage 3: Homophone Word Combination Lock
+// CoreS3 displays one bold capitalized word per tumbler (e.g. TWO / TOO / TO / DO).
+// Mixes ABSOLUTE targets ("CW to 12") and RELATIVE DELTAS ("CW +10 clicks")!
+// Leaves a dim reference pip on the 24-LED ring at the step's start detent.
 // ============================================================================
 (function (root) {
   'use strict';
@@ -10,106 +12,99 @@
   function createSafeState(config) {
     return {
       solved: false,
-      targets: config.safeTargets.slice(),
-      dirs: config.safeDirs.slice(),
+      steps: config.safeSteps.map(s => ({ ...s })),
+      holdTargetMs: config.difficulty.safeHoldMs,
       step: 0,
-      pos: 0,
-      movedInRequiredDir: false,
+      pos: 0,                 // Current encoder position 0..23
+      stepStartPos: 0,        // Position where current step began (for DELTA clicks!)
+      movedInDir: false,
+      stepsMovedInDir: 0,     // Cumulative clicks turned in required direction
       holdMs: 0,
-      lockedPositions: [],
     };
   }
 
-  function circularDist(a, b) {
-    const d = Math.abs(a - b);
-    return Math.min(d, 24 - d);
+  function currentTargetPos(st) {
+    const cur = st.steps[st.step];
+    if (!cur) return 0;
+    if (cur.mode === 'ABS') return cur.val % 24;
+    return ((st.stepStartPos + cur.dir * cur.val) % 24 + 24) % 24;
   }
 
   function updateSafePuzzle(st, inp, out, dtMs, active) {
-    const cfg = BombSim.GAME_CONFIG;
     const Haptic = BombSim.HapticEffect;
     const Sfx = BombSim.SoundEffect;
 
     out.ringLed.fill(0);
-    out.coreDisplay.safePos = st.pos;
-    out.coreDisplay.safeTumblersLocked = st.step;
+    const cur = st.steps[st.step];
+    out.coreDisplay.safeWord = cur ? cur.word : '';
+    out.coreDisplay.safeStep = st.step;
+    out.coreDisplay.safeTotalSteps = st.steps.length;
     out.coreDisplay.safeHoldProgress = 0;
-    out.coreDisplay.safeProximity = 0;
 
     if (!active) {
       if (st.solved) {
         for (let i = 0; i < 24; i++) out.ringLed[i] = 0.45;
       }
-      return { solvedNow: false, strike: false };
+      return { solvedNow: false, strike: false, softRelay: false };
     }
 
-    const requiredDir = st.dirs[st.step];
-    const target = st.targets[st.step];
+    const target = currentTargetPos(st);
 
     if (inp.encoderDelta !== 0) {
       const delta = inp.encoderDelta;
       st.pos = ((st.pos + delta) % 24 + 24) % 24;
       st.holdMs = 0;
-
-      out.hapticCue = (st.pos === target) ? Haptic.BUTTON_TAP : Haptic.DETENT_TICK;
+      out.hapticCue = Haptic.DETENT_TICK;
       out.soundCue = Sfx.DETENT;
 
-      if ((delta > 0 && requiredDir > 0) || (delta < 0 && requiredDir < 0)) {
-        st.movedInRequiredDir = true;
+      if ((delta > 0 && cur.dir > 0) || (delta < 0 && cur.dir < 0)) {
+        st.movedInDir = true;
+        st.stepsMovedInDir += Math.abs(delta);
       } else {
-        st.movedInRequiredDir = false;
+        // Reversed direction -> reset direction counter for current step
+        st.movedInDir = false;
+        st.stepsMovedInDir = 0;
       }
     }
 
-    // Subtle seismic resonance rises when within 3 detents of target
-    const dist = circularDist(st.pos, target);
-    out.coreDisplay.safeProximity = dist <= 3 ? (1.0 - dist / 4.0) : 0.08;
-    out.coreDisplay.safePos = st.pos;
-
-    if (st.movedInRequiredDir && st.pos === target) {
+    // Check hold-to-lock on target
+    const onTarget = st.movedInDir && st.pos === target && (cur.mode === 'ABS' || st.stepsMovedInDir >= cur.val);
+    if (onTarget) {
       st.holdMs += dtMs;
-      out.coreDisplay.safeHoldProgress = Math.min(1, st.holdMs / cfg.SAFE_HOLD_MS);
-      if (st.holdMs >= cfg.SAFE_HOLD_MS) {
-        st.lockedPositions.push(target);
+      out.coreDisplay.safeHoldProgress = Math.min(1, st.holdMs / st.holdTargetMs);
+      if (st.holdMs >= st.holdTargetMs) {
         st.step++;
+        st.stepStartPos = st.pos;
+        st.movedInDir = false;
+        st.stepsMovedInDir = 0;
         st.holdMs = 0;
-        st.movedInRequiredDir = false;
-        out.coreDisplay.safeTumblersLocked = st.step;
 
-        if (st.step >= cfg.SAFE_COMBO_LEN) {
+        if (st.step >= st.steps.length) {
           st.solved = true;
-          out.eventLog.push(`STAGE 3 COMPLETE -> Safe unlocked [${st.targets.join(' → ')}].`);
-          return { solvedNow: true, strike: false };
+          out.eventLog.push('STAGE 3 COMPLETE -> Combination lock opened.');
+          return { solvedNow: true, strike: false, softRelay: false };
         } else {
-          out.hapticCue = Haptic.BUTTON_TAP;
-          out.soundCue = Sfx.RELAY_SOFT;
-          const dirStr = st.dirs[st.step] > 0 ? 'CW' : 'CCW';
-          out.eventLog.push(`Safe tumbler ${st.step}/${cfg.SAFE_COMBO_LEN} locked! Next: turn ${dirStr}`);
+          out.eventLog.push(`Tumbler ${st.step}/${st.steps.length} locked at ${st.pos} -> next word: ${st.steps[st.step].word}`);
+          return { solvedNow: false, strike: false, softRelay: true };
         }
       }
     }
 
-    for (let i = 0; i < st.lockedPositions.length; i++) {
-      out.ringLed[st.lockedPositions[i]] = 0.25;
+    // Render 24-LED Circular Ring:
+    //   - Dim reference pip at stepStartPos so player can visually count delta clicks!
+    //   - Bright pointer at current pos (+ glowing side pips while locking in)
+    out.ringLed[st.stepStartPos] = 0.25;
+    out.ringLed[st.pos] = 1.0;
+    if (onTarget) {
+      const p = st.holdMs / st.holdTargetMs;
+      out.ringLed[(st.pos + 1) % 24] = Math.max(out.ringLed[(st.pos + 1) % 24], 0.5 * p);
+      out.ringLed[(st.pos + 23) % 24] = Math.max(out.ringLed[(st.pos + 23) % 24], 0.5 * p);
     }
 
-    const trail1 = ((st.pos - requiredDir) % 24 + 24) % 24;
-    const trail2 = ((st.pos - requiredDir * 2) % 24 + 24) % 24;
-    out.ringLed[trail2] = Math.max(out.ringLed[trail2], 0.15);
-    out.ringLed[trail1] = Math.max(out.ringLed[trail1], 0.35);
-
-    if (st.movedInRequiredDir && st.pos === target) {
-      const progress = st.holdMs / cfg.SAFE_HOLD_MS;
-      out.ringLed[st.pos] = 1.0;
-      out.ringLed[(st.pos + 1) % 24] = Math.max(out.ringLed[(st.pos + 1) % 24], 0.55 * progress);
-      out.ringLed[(st.pos + 23) % 24] = Math.max(out.ringLed[(st.pos + 23) % 24], 0.55 * progress);
-    } else {
-      out.ringLed[st.pos] = 1.0;
-    }
-
-    return { solvedNow: false, strike: false };
+    return { solvedNow: false, strike: false, softRelay: false };
   }
 
+  BombSim.currentSafeTargetPos = currentTargetPos;
   BombSim.createSafeState = createSafeState;
   BombSim.updateSafePuzzle = updateSafePuzzle;
 

@@ -1,141 +1,145 @@
 // ============================================================================
-// sim/platform/cardputer_panel.js — Simulated Cardputer Adv (TM-31 Field Manual)
-// Renders the authentic TM-31 Expert Manual (with SVG Simon glyphs & Errata)
-// plus the live GM Debug Cheat Sheet.
+// sim/platform/cardputer_panel.js — Difficulty-Aware TM-31 Field Manual
 // ============================================================================
 (function (root) {
   'use strict';
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  function renderExpertManualHtml() {
+  function renderExpertManualHtml(diff) {
     const colNames = ['R', 'Y', 'B'];
-    const glyphRows = BombSim.SIMON_GLYPHS.map(g => {
-      const ev = g.even.map(c => colNames[c]).join(' / ');
-      const od = g.odd.map(c => colNames[c]).join(' / ');
-      return `<tr>
-        <td>${BombSim.simonGlyphSvg(g.id)}</td>
-        <td style="text-align:left"><b>${g.code}</b><br/><span style="color:#8b949e;font-size:10px">${g.desc}</span></td>
-        <td><code>${ev}</code></td>
-        <td><code>${od}</code></td>
-      </tr>`;
+    const fmtMap = arr => `R→<b>${colNames[arr[0]]}</b>, Y→<b>${colNames[arr[1]]}</b>, B→<b>${colNames[arr[2]]}</b>`;
+
+    const glyphRows = BombSim.SIMON_GLYPHS.map(g => `<tr>
+      <td>${BombSim.simonGlyphSvg(g.id)}</td>
+      <td style="text-align:left"><b>${g.code}</b></td>
+      <td>${fmtMap(g.normal)}</td>
+      ${diff.simonStrikeInversion ? `<td>${fmtMap(g.inverted)}</td>` : ''}
+    </tr>`).join('');
+
+    const safePool = diff.safeUseHomophones ? BombSim.SAFE_WORDS_HOMOPHONE : BombSim.SAFE_WORDS_EASY;
+    const safeRows = safePool.map(w => {
+      const dir = w.dir > 0 ? 'CW' : 'CCW';
+      const action = w.mode === 'ABS' ? `${dir} <b>to ${w.val}</b>` : `${dir} <b>${w.val} clicks</b>`;
+      return `<tr><td><b>${w.word}</b></td><td>${action}</td></tr>`;
     }).join('');
 
-    const morseRows = BombSim.MORSE_TABLE.map(
-      m => `<tr><td><b>${m.word}</b></td><td><code>${m.reply}</code> (${BombSim.MORSE_ALPHA[m.reply[0]]} / ${BombSim.MORSE_ALPHA[m.reply[1]]})</td><td>${m.pinDigit}</td></tr>`
+    const morseRows = BombSim.MORSE_GRID_WORDS.map(m =>
+      `<tr><td><b>${m.word}</b></td><td><code>${m.reply}</code></td><td><code>${m.pattern.replace(/\./g, '·').replace(/-/g, '−')}</code></td></tr>`
     ).join('');
 
     return `
       <div class="manual-section">
-        <h4>Handling — Nitroglycerine Guard &amp; 5-Strike Bar</h4>
-        <p>Flip or tilt the device <b>slowly</b> (&lt; 45°/s, &ge; 50°—up to 180° is safe!) to inspect the bottom-corner OLED (<code>MK#-##</code> + <code>SER/PAR/USB/NET</code>). The <b>10-LED bar</b> tracks nitro agitation; the <b>5-LED hazard bar</b> counts strikes (5th strike detonates).</p>
+        <h4>Profile: <code>${diff.name}</code> (${Math.round(diff.initialTimeMs/60000)}m · ${diff.maxStrikes} strikes · &lt;${diff.imuSafeRateDegS}°/s nitro)</h4>
+        <p>Flip/tilt the box <b>slowly</b> to inspect the bottom-corner OLED (<code>MK#-##</code> + <code>SER/PAR/USB/NET</code>).</p>
       </div>
 
       <div class="manual-section">
-        <h4>Stage 1 — Bus Patching (<code>0xA</code> / <code>0xB</code>, Starts Empty)</h4>
-        <div class="errata-box">
-          <b>FACTORY ERRATA — CHECK BEFORE PATCHING:</b><br/>
-          &bull; <b>Errata 3.1:</b> If <b>Lot &ge; 50</b> AND <b>USB-</b>, swap rows <code>0xA &harr; 0xB</code> on <b>Step 2 only</b>.<br/>
-          &bull; <b>Errata 7.4:</b> If <b>NET+</b>, header is mirrored—flip ALL column numbers (<code>1&harr;6, 2&harr;5, 3&harr;4</code>) on <b>every step</b>!
-        </div>
-        <p><b>Step 1 — Power Bus Shunt (Install FIRST, Cols 1–3):</b></p>
+        <h4>Stage 1 — Live Multimeter Probing (<code>0xA</code> / <code>0xB</code>)</h4>
+        <p><b>Step 1 — Plug Probe #1:</b> <code>MK2</code>→<code>0xA1–0xB1</code> · <code>MK3</code>→<code>0xA2–0xB2</code> · <code>MK4</code>→<code>0xA3–0xB3</code> · <code>MK5</code>→<code>0xA4–0xB4</code>.</p>
+        ${diff.patchAllowErrata1 ? `<div class="errata-box"><b>Errata 1:</b> If <b>NET+</b> on bottom OLED, shift Probe #1 <b>+2 columns right</b> (e.g., MK4 → <code>0xA5–0xB5</code>).</div>` : ''}
+        <p><b>Step 2 — Read Live CoreS3 Oscilloscope &amp; Shunt:</b></p>
         <table class="mini-table">
-          <thead><tr><th>Series</th><th>SER+</th><th>SER-</th></tr></thead>
+          <thead><tr><th>CoreS3 Reading</th><th>Probe #1</th><th>Shunt #2 (Fallback)</th></tr></thead>
           <tbody>
-            <tr><td><b>MK2</b></td><td><code>0xA1–0xA3</code></td><td><code>0xA1–0xB2</code></td></tr>
-            <tr><td><b>MK3</b></td><td><code>0xA2–0xB3</code></td><td><code>0xB1–0xB3</code></td></tr>
-            <tr><td><b>MK4</b></td><td><code>0xA2–0xA3</code></td><td><code>0xA3–0xB1</code></td></tr>
-            <tr><td><b>MK5</b></td><td><code>0xB1–0xB2</code></td><td><code>0xA2–0xB1</code></td></tr>
+            <tr><td><b>48V SPIKE</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : 'LEAVE'}</td><td><code>0xA6–0xB6</code> (<code>0xA1–0xB1</code>)</td></tr>
+            <tr><td><b>FLATLINE</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : '<b>PULL FIRST</b>'}</td><td><code>0xA1–0xA5</code> (<code>0xA2–0xA6</code>)</td></tr>
+            <tr><td><b>SQUARE SYNC</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : 'LEAVE'}</td><td><code>0xB2–0xB5</code> (<code>0xB1–0xB6</code>)</td></tr>
+            <tr><td><b>PHASE DRIFT</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : '<b>PULL FIRST</b>'}</td><td><code>0xA5–0xB1</code> (<code>0xA4–0xB6</code>)</td></tr>
           </tbody>
         </table>
-        <p style="margin-top:6px"><b>Step 2 — Logic Interlock Bypass (Install SECOND, Cols 4–6):</b></p>
-        <table class="mini-table">
-          <thead><tr><th>PAR / USB</th><th>Bypass Bridge</th></tr></thead>
-          <tbody>
-            <tr><td><code>PAR+ / USB+</code></td><td><code>0xA4–0xA6</code></td></tr>
-            <tr><td><code>PAR+ / USB-</code></td><td><code>0xA4–0xB5</code></td></tr>
-            <tr><td><code>PAR- / USB+</code></td><td><code>0xA5–0xB6</code></td></tr>
-            <tr><td><code>PAR- / USB-</code></td><td><code>0xB4–0xB6</code></td></tr>
-          </tbody>
-        </table>
-        <p style="margin-top:6px"><b>Step 3 — 48V Capacitor Discharge (ONLY if CoreS3 reads <code>BUS: 48V</code>):</b><br/>
-        Bridge the <b>lowest unoccupied <code>0xA</code> pin in Cols 1–3</b> to the <b>highest unoccupied <code>0xB</code> pin in Cols 4–6</b> (apply Errata 7.4 mirroring last if <code>NET+</code>).</p>
+        ${diff.patchAllowErrata2 ? `<div class="errata-box" style="margin-top:5px"><b>Errata 2:</b> If <b>SER+</b> on bottom OLED, <b>REVERSE</b> the Leave / Pull rule! Use Fallback pins if Probe #1 stays in and occupies a Shunt #2 pin.</div>` : ''}
       </div>
 
       <div class="manual-section">
-        <h4>Stage 2 — Glyph Cipher (Simon R / Y / B)</h4>
-        <p>Match the CoreS3 CRT glyph. Press column for <b>R / Y / B</b> flash by Even (0,2,4) vs Odd (1,3) strikes:</p>
+        <h4>Stage 2 — 3-Phase Channel Handshake (Simon)</h4>
+        <p>Match the CoreS3 schematic stamp (${diff.simonMaxStage} rounds). When a button flashes, press its remapped button:</p>
         <table class="mini-table">
-          <thead><tr><th>Glyph</th><th>Name</th><th>Even (R/Y/B)</th><th>Odd (R/Y/B)</th></tr></thead>
+          <thead><tr><th>Stamp</th><th>Name</th><th>PHASE: NORMAL</th>${diff.simonStrikeInversion ? '<th>PHASE: INVERTED</th>' : ''}</tr></thead>
           <tbody>${glyphRows}</tbody>
         </table>
       </div>
 
       <div class="manual-section">
-        <h4>Stage 3 — Acoustic Safe Cracker (0–23 Ring)</h4>
-        <p>Using Model Series <code>S</code> (2–5) and Lot digits <code>L1, L2</code>, turn &amp; hold 0.85s:</p>
-        <ul>
-          <li><b>CW</b> to <code>(L1×2 + S) mod 24</code></li>
-          <li><b>CCW</b> to <code>(L2×2 + [11 if SER+ else 5]) mod 24</code> <i>(+6 if equal)</i></li>
-          <li><b>CW</b> to <code>((L1+L2)×2 + [15 if PAR+ else 3]) mod 24</code> <i>(+6 if equal)</i></li>
-        </ul>
+        <h4>Stage 3 — Word Combination Lock (${diff.safeTumblers} stops)</h4>
+        <p>Turn in the stated direction and hold ~0.8s. ${diff.safeAllowDeltas ? '<b>Watch "to N" (absolute) vs "N clicks" (relative from dim LED)!</b>' : 'All targets are absolute dial numbers.'} ${diff.safeNetReversesDir ? '<br/><span style="color:#fde68a"><b>HARD Errata:</b> If <b>NET+</b>, reverse CW ↔ CCW!</span>' : ''}</p>
+        <table class="mini-table">
+          <thead><tr><th>CoreS3 Word</th><th>Dial Instruction</th></tr></thead>
+          <tbody>${safeRows}</tbody>
+        </table>
       </div>
 
       <div class="manual-section">
-        <h4>Stage 4 — Morse RF Handshake</h4>
+        <h4>Stage 4 — RGB Morse &amp; 3×3 Grid</h4>
+        <p>${diff.morseUseColorOffset
+          ? `Decode the 3-letter flashing beacon, then shift in the CoreS3 3×3 grid by <b>LED color</b> (wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>${diff.morseAllowDoubleShift ? ' (<b>SER+</b> shifts <b>2 cells</b>!)' : ''}. Tap that cell's Morse reply!`
+          : 'Decode the 3-letter flashing beacon, find it on the CoreS3 3×3 grid, and tap the dots/dashes shown in that cell!'}<br/>
+        <i>Keycap tip: Hold &lt;${diff.morseTxDashMs}ms = <b>DOT (white)</b> · Hold past cyan click = <b>DASH (cyan)</b> · Pause 1.3s to submit.</i></p>
         <table class="mini-table">
-          <thead><tr><th>Beacon Word</th><th>Tap TX Reply</th><th>PIN #4</th></tr></thead>
+          <thead><tr><th>Word</th><th>Code</th><th>Morse Tap</th></tr></thead>
           <tbody>${morseRows}</tbody>
         </table>
       </div>
 
       <div class="manual-section">
-        <h4>Stage 5 — Final Override PIN (+ <code>#</code>)</h4>
-        <ol>
-          <li>Model Series digit (<code>2–5</code>)</li>
-          <li>Second digit of Lot (<code>0–9</code>)</li>
-          <li>Count of enabled (<code>+</code>) features on bottom OLED (<code>0–4</code>)</li>
-          <li>Morse table <b>PIN #4</b> digit</li>
-        </ol>
+        <h4>Stage 5 — Memory (${diff.memoryRounds} rounds on 12-Key Pad)</h4>
+        <p>CoreS3 shows a big digit (<b>1–4</b>) above 4 key labels (Positions 1–4 left→right). Strike resets to Round 1!</p>
+        <ul>
+          <li><b>R1:</b> 1/2→Pos 2 · 3→Pos 3 · 4→Pos 4</li>
+          <li><b>R2:</b> 1→Label <code>4</code> · 2/4→Same <b>POS</b> as R1 · 3→Pos 1</li>
+          <li><b>R3:</b> 1→Same <b>LABEL</b> as R2 · 2→Same <b>LABEL</b> as R1 · 3→Pos 3 · 4→Label <code>4</code></li>
+          ${diff.memoryRounds >= 4 ? '<li><b>R4:</b> 1→Same <b>POS</b> as R1 · 2→Pos 1 · 3/4→Same <b>POS</b> as R2</li>' : ''}
+          ${diff.memoryRounds >= 5 ? '<li><b>R5:</b> 1→R1 Label · 2→R2 Label · 3→R4 Label · 4→R3 Label</li>' : ''}
+        </ul>
       </div>
     `;
   }
 
   function renderCheatSheetHtml(engine) {
     const cfg = engine.config;
-    const Stage = BombSim.StageId;
-    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: KEYPAD'];
+    const diff = cfg.difficulty;
+    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: MEMORY'];
     const colNames = ['RED', 'YEL', 'BLU'];
+    const p = cfg.patch;
     const glyph = BombSim.SIMON_GLYPHS[cfg.simonGlyphId];
-
     const featStr = cfg.features.map(f => `${f.name}${f.on ? '+' : '-'}`).join(' ');
-    const patchList = cfg.patchSteps.map((s, idx) => {
-      const done = engine.patch.stepIdx > idx ? ' ✅' : (engine.stage === Stage.PATCH && engine.patch.stepIdx === idx ? ' ◀' : '');
-      return `${idx + 1}. ${s.label}: <code>${BombSim.pinName(s.fromPin)}↔${BombSim.pinName(s.toPin)}</code>${done}`;
-    }).join('<br/>');
 
     const simonFlash = cfg.simonSequence.map(c => colNames[c]).join(' → ');
     const simonPress = cfg.simonSequence
-      .map(c => colNames[BombSim.translateSimonColor(c, cfg.simonGlyphId, engine.strikes)])
+      .map(c => colNames[BombSim.translateSimonColor(c, cfg.simonGlyphId, engine.strikes, diff.simonStrikeInversion)])
       .join(' → ');
-    const reply = cfg.morseEntry.reply;
-    const replyDots = reply.split('').map(ch => `${ch}(${BombSim.MORSE_ALPHA[ch]})`).join('  ');
+
+    const safeDesc = cfg.safeSteps.map((s, i) => {
+      const dir = s.dir > 0 ? 'CW' : 'CCW';
+      const detail = s.mode === 'ABS' ? `${dir} to ${s.val}` : `${dir} +${s.val}`;
+      const curTarget = (i === engine.safe.step) ? ` (target=${BombSim.currentSafeTargetPos(engine.safe)})` : '';
+      return `${s.word}: <code>${detail}</code>${curTarget}`;
+    }).join(' | ');
+
+    // Compute live expected Memory key for current round
+    const memCur = engine.keypad.rounds[Math.min(engine.keypad.roundIdx, engine.keypad.rounds.length - 1)];
+    const memExp = engine.keypad.solved
+      ? 'DONE'
+      : BombSim.computeMemoryExpected(engine.keypad.roundIdx, memCur.promptDigit, memCur.labels, engine.keypad.history);
 
     return `
       <div class="cheat-grid">
-        <div><b>Active Stage:</b> <code>${stageNames[engine.stage]}</code> · <b>Strikes:</b> <code>${engine.strikes}/5</code></div>
-        <div><b>Seed:</b> <code>0x${cfg.seed.toString(16).toUpperCase().padStart(8, '0')}</code></div>
+        <div><b>Profile:</b> <code>${diff.name}</code> · <b>Stage:</b> <code>${stageNames[engine.stage]}</code> · <b>Strikes:</b> <code>${engine.strikes}/${diff.maxStrikes}</code></div>
         <div><b>Bottom OLED:</b> <code>${cfg.modelLot}</code> · <code>${featStr}</code></div>
-        <div><b>Bus / Errata:</b> <code>${cfg.busVoltage}V</code> · E3.1(RowSwap):<b>${cfg.errata31RowSwap ? 'YES' : 'no'}</b> · E7.4(Mirror):<b>${cfg.errata74Mirror ? 'YES' : 'no'}</b></div>
         <hr/>
-        <div><b>Stage 1 Patch (in order):</b><br/>${patchList}</div>
-        <div><b>Stage 2 Simon Glyph:</b> <code>${glyph.code}</code> (${engine.strikes % 2 === 0 ? 'EVEN' : 'ODD'} strikes)<br/>
-          Flash: <code>${simonFlash}</code><br/>
-          Press: <code>${simonPress}</code> ${engine.simon.solved ? '✅' : ''}
+        <div><b>1. Patch Probe #1:</b> <code>${BombSim.pinName(p.probeBridge.fromPin)}↔${BombSim.pinName(p.probeBridge.toPin)}</code> ${p.errata1ProbeShift ? '(E1 +2)' : ''}<br/>
+          Scope: <code>${p.readingCode}</code> → <b>${p.mustLeaveProbe ? 'LEAVE #1' : 'PULL #1 FIRST'}</b> ${p.errata2ReverseLeave ? '(E2 rev)' : ''}<br/>
+          <b>Shunt #2:</b> <code>${BombSim.pinName(p.shuntBridge.fromPin)}↔${BombSim.pinName(p.shuntBridge.toPin)}</code> ${engine.patch.solved ? '✅' : ''}
         </div>
-        <div><b>Stage 3 Safe:</b> <code>CW ${cfg.safeTargets[0]} → CCW ${cfg.safeTargets[1]} → CW ${cfg.safeTargets[2]}</code> ${engine.safe.solved ? '✅' : `(pos ${engine.safe.pos})`}</div>
-        <div><b>Stage 4 Morse:</b> <code>${cfg.morseEntry.word}</code> &rarr; Tap <code>${replyDots}</code> ${engine.morse.solved ? '✅' : ''}</div>
-        <div><b>Stage 5 PIN:</b> <code>${cfg.finalPin}#</code> ${engine.keypad.solved ? '✅' : ''}</div>
+        <div><b>2. Simon:</b> <code>${glyph.code}</code> (${(diff.simonStrikeInversion && engine.strikes % 2 === 1) ? 'INVERTED' : 'NORMAL'})<br/>
+          Flash: <code>${simonFlash}</code><br/>
+          Press: <code>${simonPress}</code> ${engine.simon.solved ? '✅' : `(R${engine.simon.stage}/${diff.simonMaxStage})`}
+        </div>
+        <div><b>3. Safe:</b> ${safeDesc} ${engine.safe.solved ? '✅' : `(pos=${engine.safe.pos})`}</div>
+        <div><b>4. Morse:</b> Beacon <code>${cfg.morse.beaconWord}</code> (${cfg.morse.beaconColor.name}, shift=${cfg.morse.shiftDist})<br/>
+          Target cell: <b>${cfg.morse.targetWord}</b> → Tap <code>${cfg.morse.targetReply}</code> (<code>${cfg.morse.targetPattern}</code>) ${engine.morse.solved ? '✅' : ''}
+        </div>
+        <div><b>5. Memory (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}):</b> ${memExp === 'DONE' ? '✅' : `Press <code>${memExp.label}</code> (Pos ${memExp.posIndex + 1})`}</div>
       </div>
     `;
   }

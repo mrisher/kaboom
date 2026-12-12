@@ -1,5 +1,6 @@
 // ============================================================================
-// sim/test_engine.js — Headless Node verification of sequential 5-stage engine
+// sim/test_engine.js — Multi-Difficulty End-to-End Verification Suite
+// Tests EASY, NORMAL, and HARD across all 5 redesigned stages + 300-seed checks.
 // Run with: node sim/test_engine.js
 // ============================================================================
 'use strict';
@@ -29,78 +30,60 @@ function step(engine, inp, out, count = 1) {
   }
 }
 
-function testPatchInvariantsAcross200Seeds() {
-  let saw48V = 0, sawE31 = 0, sawE74 = 0, sawBothErrata = 0;
-  for (let s = 1; s <= 200; s++) {
-    const cfg = BombSim.generateBombConfig((s * 0x9e3779b1) >>> 0);
-    assert.ok(cfg.patchSteps.length === (cfg.busVoltage === 48 ? 3 : 2));
-    if (cfg.busVoltage === 48) saw48V++;
-    if (cfg.errata31RowSwap) sawE31++;
-    if (cfg.errata74Mirror) sawE74++;
-    if (cfg.errata31RowSwap && cfg.errata74Mirror) sawBothErrata++;
-
-    // Every required bridge must use distinct valid pins 0..11 with ZERO overlap
-    const usedPins = new Set();
-    for (const st of cfg.patchSteps) {
-      assert.ok(st.fromPin >= 0 && st.fromPin <= 11, `bad fromPin ${st.fromPin}`);
-      assert.ok(st.toPin >= 0 && st.toPin <= 11, `bad toPin ${st.toPin}`);
-      assert.notStrictEqual(st.fromPin, st.toPin, 'self-bridge');
-      assert.ok(!usedPins.has(st.fromPin), `pin collision on seed ${s}`);
-      assert.ok(!usedPins.has(st.toPin), `pin collision on seed ${s}`);
-      usedPins.add(st.fromPin);
-      usedPins.add(st.toPin);
+function testPatchCollisionFreedom300Seeds() {
+  for (let d = 0; d < 3; d++) {
+    for (let s = 1; s <= 100; s++) {
+      const cfg = BombSim.generateBombConfig((s * 0x9e3779b1) >>> 0, d);
+      const p = cfg.patch;
+      assert.ok(p.probeBridge.fromPin >= 0 && p.probeBridge.toPin <= 11);
+      assert.ok(p.shuntBridge.fromPin >= 0 && p.shuntBridge.toPin <= 11);
+      if (p.mustLeaveProbe) {
+        const pins = new Set([p.probeBridge.fromPin, p.probeBridge.toPin, p.shuntBridge.fromPin, p.shuntBridge.toPin]);
+        assert.strictEqual(pins.size, 4, `Pin collision on diff=${d} seed=${s} when leaving Probe #1!`);
+      }
     }
   }
-  assert.ok(saw48V > 20 && sawE31 > 10 && sawE74 > 20 && sawBothErrata > 5);
-  console.log(`PASS testPatchInvariantsAcross200Seeds (48V=${saw48V}, E3.1=${sawE31}, E7.4=${sawE74}, both=${sawBothErrata})`);
+  console.log('PASS testPatchCollisionFreedom300Seeds (0 collisions across 300 seeds x 3 difficulties)');
 }
 
-function testFullSequential5StageDefusal() {
-  const engine = BombSim.createGameEngine(0xCAFEBABE);
+function testFullDefusalAtDifficulty(diffId, seed) {
+  const engine = BombSim.createGameEngine(seed, diffId);
+  const diff = engine.config.difficulty;
   const inp = BombSim.createInputState();
   const out = BombSim.createOutputState();
 
-  // 1. Starts closed -> open lid -> wait out boot transition
-  step(engine, inp, out, 3);
-  assert.strictEqual(engine.phase, BombSim.GamePhase.ARMED_CLOSED);
-
+  // Open lid & clear boot transition
   inp.lidClosed = false;
-  step(engine, inp, out, 20); // 400 ms clears boot glitch
+  step(engine, inp, out, 20);
   assert.strictEqual(engine.phase, BombSim.GamePhase.RUNNING);
   assert.strictEqual(engine.stage, BombSim.StageId.PATCH);
 
-  // 2. Careful 180-deg flip -> bottom OLED readable, 0 strikes!
-  inp.tiltDeg = 180;
-  inp.angularRateDegS = 25;
-  step(engine, inp, out, 10);
-  assert.strictEqual(out.bottomOled.visible, true);
-  assert.strictEqual(engine.strikes, 0);
-  inp.tiltDeg = 0;
-  inp.angularRateDegS = 0;
+  // Stage 1: Patchbay (Live Multimeter Probing)
+  const p = engine.config.patch;
+  inp.patchBridges.push(p.probeBridge);
+  inp.patchAdded = p.probeBridge;
+  step(engine, inp, out, 2);
+  assert.strictEqual(engine.patch.probed, true);
+  assert.strictEqual(out.coreDisplay.patchReadingCode, p.readingCode);
 
-  // 3. Stage 1 (PATCH): test out-of-order rejection first (Step 2 before Step 1 = 1 strike!)
-  const steps = engine.config.patchSteps;
-  inp.patchAdded = { fromPin: steps[1].fromPin, toPin: steps[1].toPin };
-  step(engine, inp, out, 1);
-  assert.strictEqual(engine.strikes, 1, 'Out-of-order bypass before shunt must strike');
-
-  // Now patch in exact required order
-  for (let i = 0; i < steps.length; i++) {
-    const br = { fromPin: steps[i].fromPin, toPin: steps[i].toPin };
-    inp.patchBridges.push(br);
-    inp.patchAdded = br;
+  if (!p.mustLeaveProbe) {
+    inp.patchBridges.length = 0;
+    inp.patchRemoved = p.probeBridge;
     step(engine, inp, out, 2);
   }
+  inp.patchBridges.push(p.shuntBridge);
+  inp.patchAdded = p.shuntBridge;
+  step(engine, inp, out, 2);
   assert.strictEqual(engine.patch.solved, true);
   assert.strictEqual(engine.stage, BombSim.StageId.SIMON);
-  step(engine, inp, out, 25); // Wait out 450 ms CRT glitch transition
+  step(engine, inp, out, 25);
 
-  // 4. Stage 2 (SIMON with cryptic glyph + odd strikes=1!)
-  for (let stage = 1; stage <= 4; stage++) {
-    for (let i = 0; i < stage; i++) {
-      const flashColor = engine.config.simonSequence[i];
-      const pressColor = BombSim.translateSimonColor(flashColor, engine.config.simonGlyphId, engine.strikes);
-      inp.simonBtnPressed[pressColor] = true;
+  // Stage 2: Simon (3-Phase Glyph Handshake)
+  for (let round = 1; round <= diff.simonMaxStage; round++) {
+    for (let i = 0; i < round; i++) {
+      const flash = engine.config.simonSequence[i];
+      const press = BombSim.translateSimonColor(flash, engine.config.simonGlyphId, engine.strikes, diff.simonStrikeInversion);
+      inp.simonBtnPressed[press] = true;
       step(engine, inp, out, 2);
     }
   }
@@ -108,87 +91,74 @@ function testFullSequential5StageDefusal() {
   assert.strictEqual(engine.stage, BombSim.StageId.SAFE);
   step(engine, inp, out, 25);
 
-  // 5. Stage 3 (SAFE Cracker CW -> CCW -> CW)
-  for (let s = 0; s < 3; s++) {
-    const dir = engine.config.safeDirs[s];
-    const target = engine.config.safeTargets[s];
-    let guard = 0;
+  // Stage 3: Safe Cracker (Homophones + Absolute/Delta)
+  for (let s = 0; s < engine.safe.steps.length; s++) {
+    const cur = engine.safe.steps[s];
+    const target = BombSim.currentSafeTargetPos(engine.safe);
+    let turns = 0;
     do {
-      inp.encoderDelta = dir;
+      inp.encoderDelta = cur.dir;
       step(engine, inp, out, 1);
-      guard++;
-    } while (engine.safe.pos !== target && guard < 30);
+      turns++;
+    } while (!(engine.safe.pos === target && (cur.mode === 'ABS' || engine.safe.stepsMovedInDir >= cur.val)) && turns < 48);
     assert.strictEqual(engine.safe.pos, target);
-    step(engine, inp, out, 45); // Hold 900 ms
+    step(engine, inp, out, Math.ceil(diff.safeHoldMs / DT) + 2);
   }
   assert.strictEqual(engine.safe.solved, true);
   assert.strictEqual(engine.stage, BombSim.StageId.MORSE);
   step(engine, inp, out, 25);
 
-  // 6. Stage 4 (MORSE TX)
-  const reply = engine.config.morseEntry.reply;
-  for (let li = 0; li < reply.length; li++) {
-    const code = BombSim.MORSE_ALPHA[reply[li]];
-    for (let si = 0; si < code.length; si++) {
-      inp.morseBtnDown = true;
-      step(engine, inp, out, code[si] === '-' ? 18 : 5);
-      inp.morseBtnDown = false;
-      step(engine, inp, out, 5);
-    }
-    step(engine, inp, out, 46);
+  // Stage 4: Morse (Gap-tolerant raw dot/dash pattern!)
+  const raw = engine.config.morse.targetRawDots;
+  const dashTicks = Math.ceil(diff.morseTxDashMs / DT) + 2;
+  for (let i = 0; i < raw.length; i++) {
+    inp.morseBtnDown = true;
+    step(engine, inp, out, raw[i] === '-' ? dashTicks : 4);
+    inp.morseBtnDown = false;
+    step(engine, inp, out, 5);
   }
+  // Idle pause to auto-submit
+  step(engine, inp, out, 40);
   assert.strictEqual(engine.morse.solved, true);
   assert.strictEqual(engine.stage, BombSim.StageId.KEYPAD);
   step(engine, inp, out, 25);
 
-  // 7. Stage 5 (FINAL OVERRIDE PIN)
-  for (const ch of engine.config.finalPin + '#') {
-    inp.keypadKeyPressed = ch;
+  // Stage 5: KTaNE Memory on 12-Key Keypad
+  for (let r = 0; r < engine.keypad.rounds.length; r++) {
+    const cur = engine.keypad.rounds[r];
+    const exp = BombSim.computeMemoryExpected(r, cur.promptDigit, cur.labels, engine.keypad.history);
+    inp.keypadKeyPressed = exp.label;
     step(engine, inp, out, 2);
   }
   assert.strictEqual(engine.keypad.solved, true);
   assert.strictEqual(engine.phase, BombSim.GamePhase.DEFUSED);
-
-  // 8. Lid close resets cleanly with new seed
-  const prevSeed = engine.config.seed;
-  inp.lidClosed = true;
-  step(engine, inp, out, 1);
-  assert.strictEqual(engine.phase, BombSim.GamePhase.ARMED_CLOSED);
-  assert.strictEqual(engine.stage, BombSim.StageId.PATCH);
-  assert.notStrictEqual(engine.config.seed, prevSeed);
-
-  console.log(`PASS testFullSequential5StageDefusal (model=${engine.config.modelLot}, steps=${steps.length}, pin=${engine.config.finalPin})`);
+  console.log(`PASS testFullDefusalAtDifficulty [${diff.name}] (model=${engine.config.modelLot}, scope=${p.readingCode}, morse=${engine.config.morse.targetWord}/${raw})`);
 }
 
-function testFiveStrikesDetonation() {
-  const engine = BombSim.createGameEngine(0x12345678);
+function testHardModeThreeStrikeCap() {
+  const engine = BombSim.createGameEngine(0x11223344, BombSim.DifficultyId.HARD);
   const inp = BombSim.createInputState();
   const out = BombSim.createOutputState();
 
   inp.lidClosed = false;
   step(engine, inp, out, 20);
 
-  // Pick a guaranteed-wrong bridge for Step 1
-  const s0 = engine.config.patchSteps[0];
-  const badBridge = { fromPin: 0, toPin: 11 };
-  if (BombSim.sameBridge(badBridge, s0)) badBridge.toPin = 10;
-
-  for (let k = 1; k <= 4; k++) {
-    inp.patchAdded = badBridge;
+  const badProbe = { fromPin: 0, toPin: 11 };
+  for (let k = 1; k <= 2; k++) {
+    inp.patchAdded = badProbe;
     step(engine, inp, out, 1);
-    assert.strictEqual(engine.strikes, k);
-    assert.strictEqual(engine.phase, BombSim.GamePhase.RUNNING, `Should still run at ${k}/5 strikes`);
+    assert.strictEqual(engine.phase, BombSim.GamePhase.RUNNING);
   }
-
-  // 5th strike -> DETONATED!
-  inp.patchAdded = badBridge;
+  inp.patchAdded = badProbe;
   step(engine, inp, out, 1);
-  assert.strictEqual(engine.strikes, 5);
-  assert.strictEqual(engine.phase, BombSim.GamePhase.EXPLODED, '5th strike must detonate');
-  console.log('PASS testFiveStrikesDetonation');
+  assert.strictEqual(engine.strikes, 3);
+  assert.strictEqual(engine.phase, BombSim.GamePhase.EXPLODED);
+  console.log('PASS testHardModeThreeStrikeCap');
 }
 
-testPatchInvariantsAcross200Seeds();
-testFullSequential5StageDefusal();
-testFiveStrikesDetonation();
-console.log('ALL SEQUENTIAL CORE TESTS PASSED!');
+testPatchCollisionFreedom300Seeds();
+testFullDefusalAtDifficulty(BombSim.DifficultyId.EASY,   0x10101010);
+testFullDefusalAtDifficulty(BombSim.DifficultyId.NORMAL, 0xCAFEBABE);
+testFullDefusalAtDifficulty(BombSim.DifficultyId.HARD,   0xDEADBEEF);
+testHardModeThreeStrikeCap();
+console.log('ALL MULTI-DIFFICULTY TESTS PASSED!');

@@ -1,7 +1,6 @@
 // ============================================================================
-// sim/core/game_engine.js — Master Sequential 5-Stage Bomb State Machine
-// Stage Flow: PATCH -> SIMON -> SAFE -> MORSE -> KEYPAD (with CRT transitions)
-// Background Always-On: 5-LED Strike Hazard Bar + 10-LED Nitroglycerine Guard
+// sim/core/game_engine.js — Master Sequential 5-Stage Bomb Engine
+// Configurable via DIFFICULTY_PROFILES (EASY / NORMAL / HARD).
 // ============================================================================
 (function (root) {
   'use strict';
@@ -15,17 +14,19 @@
     return String(mins).padStart(2, '0') + String(secs).padStart(2, '0');
   }
 
-  function createGameEngine(initialSeed) {
+  function createGameEngine(initialSeed, initialDifficulty) {
     const cfg = BombSim.GAME_CONFIG;
     const Phase = BombSim.GamePhase;
     const Stage = BombSim.StageId;
-    const seed = (initialSeed >>> 0) || 0x424f4d42;
+    const defaultSeed = (initialSeed >>> 0) || 0x424f4d42;
+    const defaultDiff = (initialDifficulty !== undefined) ? initialDifficulty : BombSim.DifficultyId.NORMAL;
 
     const engine = {
       phase: Phase.ARMED_CLOSED,
       stage: Stage.PATCH,
+      difficultyId: defaultDiff,
       config: null,
-      remainingMs: cfg.INITIAL_TIME_MS,
+      remainingMs: 300000,
       strikes: 0,
       transitionMs: 0,
       faultFlashMs: 0,
@@ -40,12 +41,15 @@
       morse: null,
       keypad: null,
 
-      reset(newSeed) {
-        const s = (newSeed !== undefined ? (newSeed >>> 0) : ((this.config ? this.config.seed + 1 : seed) >>> 0)) || 1;
-        this.config = BombSim.generateBombConfig(s);
+      reset(newSeed, newDifficulty) {
+        if (newDifficulty !== undefined) this.difficultyId = newDifficulty;
+        const s = (newSeed !== undefined ? (newSeed >>> 0) : ((this.config ? this.config.seed + 1 : defaultSeed) >>> 0)) || 1;
+        this.config = BombSim.generateBombConfig(s, this.difficultyId);
+        const diff = this.config.difficulty;
+
         this.phase = Phase.ARMED_CLOSED;
         this.stage = Stage.PATCH;
-        this.remainingMs = cfg.INITIAL_TIME_MS;
+        this.remainingMs = diff.initialTimeMs;
         this.strikes = 0;
         this.transitionMs = 0;
         this.faultFlashMs = 0;
@@ -64,36 +68,35 @@
       tick(inp, out, dtMs) {
         const Haptic = BombSim.HapticEffect;
         const Sfx = BombSim.SoundEffect;
+        const diff = this.config.difficulty;
 
         BombSim.clearTickCues(out);
         this.elapsedMs += dtMs;
 
-        // Bottom-corner OLED hardware plate
         out.bottomOled.modelLot = this.config.modelLot;
         out.bottomOled.features = this.config.features;
         out.bottomOled.barcodeBits = this.config.barcodeBits;
 
-        // CoreS3 display base telemetry
         out.coreDisplay.elapsedMs = this.elapsedMs;
         out.coreDisplay.phase = this.phase;
         out.coreDisplay.stage = this.stage;
+        out.coreDisplay.difficulty = diff.id;
         out.coreDisplay.strikes = this.strikes;
-        out.coreDisplay.busVoltage = this.config.busVoltage;
 
-        // --- Lid Reed Switch Trigger (Closing lid resets/re-arms!) ---
+        // Lid Reed Switch Trigger (closing lid resets & advances seed!)
         if (inp.lidClosed && !this.wasLidClosed) {
-          this.reset((this.config.seed + 0x9e3779b9) >>> 0);
-          out.eventLog.push(`LID CLOSED -> Reset & re-armed (seed 0x${this.config.seed.toString(16).toUpperCase()})`);
+          this.reset((this.config.seed + 0x9e3779b9) >>> 0, this.difficultyId);
+          out.eventLog.push(`LID CLOSED -> Reset [${diff.name}] (seed 0x${this.config.seed.toString(16).toUpperCase()})`);
         }
 
-        // --- Phase: ARMED_CLOSED ---
+        // --- ARMED_CLOSED ---
         if (this.phase === Phase.ARMED_CLOSED) {
           if (!inp.lidClosed) {
             this.phase = Phase.RUNNING;
-            this.transitionMs = 300;
+            this.transitionMs = 280;
             out.soundCue = Sfx.ARM_OPEN;
             out.hapticCue = Haptic.RELAY_CLACK;
-            out.eventLog.push(`LID OPENED -> Armed (${this.config.modelLot}, BUS ${this.config.busVoltage}V)`);
+            out.eventLog.push(`LID OPENED -> Armed [${diff.name}] (${this.config.modelLot})`);
           } else {
             out.clockText = '----';
             out.clockColon = false;
@@ -112,7 +115,7 @@
 
         this.wasLidClosed = inp.lidClosed;
 
-        // --- Phase: DEFUSED or EXPLODED ---
+        // --- DEFUSED / EXPLODED ---
         if (this.phase === Phase.DEFUSED || this.phase === Phase.EXPLODED) {
           out.clockColon = true;
           out.clockBlink = (this.phase === Phase.EXPLODED);
@@ -131,14 +134,13 @@
           return;
         }
 
-        // --- Phase: RUNNING ---
+        // --- RUNNING ---
         if (this.transitionMs > 0) this.transitionMs = Math.max(0, this.transitionMs - dtMs);
         if (this.faultFlashMs > 0) this.faultFlashMs = Math.max(0, this.faultFlashMs - dtMs);
         out.coreDisplay.transitionMs = this.transitionMs;
         out.coreDisplay.faultFlashMs = this.faultFlashMs;
 
-        // Slight countdown acceleration with strikes (1.0x up to 1.6x)
-        const timeMult = 1.0 + this.strikes * 0.15;
+        const timeMult = 1.0 + this.strikes * diff.strikeTimeMult;
         this.remainingMs = Math.max(0, this.remainingMs - dtMs * timeMult);
         out.clockText = formatClock(this.remainingMs);
         out.clockColon = (Math.floor(this.remainingMs / 500) % 2) === 0;
@@ -153,30 +155,30 @@
           }
         }
 
-        // 1. Always-On Nitroglycerine Guard (Pixels 5..14 = 10-LED stick)
+        // 1. Always-On Nitroglycerine Guard (Pixels 5..14)
         let anyStrike = false;
         let stageSolved = false;
         let softRelay = false;
 
-        if (BombSim.updateImuGuard(this.imu, inp, out, dtMs)) {
+        if (BombSim.updateImuGuard(this.imu, inp, out, diff, dtMs)) {
           anyStrike = true;
           out.coreDisplay.faultText = 'NITRO AGITATION';
         }
         out.bottomOled.visible = this.imu.oledReadable;
 
-        // 2. Sequential Active Stage Update (only current stage accepts input & wakes hardware)
-        const inTransition = this.transitionMs > 0;
-        const rPatch  = BombSim.updatePatchPuzzle(this.patch, inp, out, !inTransition && this.stage === Stage.PATCH);
-        const rSimon  = BombSim.updateSimonPuzzle(this.simon, inp, out, this.strikes, dtMs, !inTransition && this.stage === Stage.SIMON);
-        const rSafe   = BombSim.updateSafePuzzle(this.safe, inp, out, dtMs, !inTransition && this.stage === Stage.SAFE);
-        const rMorse  = BombSim.updateMorsePuzzle(this.morse, inp, out, dtMs, !inTransition && this.stage === Stage.MORSE);
-        const rKeypad = BombSim.updateKeypadPuzzle(this.keypad, inp, out, !inTransition && this.stage === Stage.KEYPAD);
+        // 2. Active Sequential Stage Update
+        const inTrans = this.transitionMs > 0;
+        const rPatch  = BombSim.updatePatchPuzzle(this.patch, inp, out, !inTrans && this.stage === Stage.PATCH);
+        const rSimon  = BombSim.updateSimonPuzzle(this.simon, inp, out, this.strikes, diff, dtMs, !inTrans && this.stage === Stage.SIMON);
+        const rSafe   = BombSim.updateSafePuzzle(this.safe, inp, out, dtMs, !inTrans && this.stage === Stage.SAFE);
+        const rMorse  = BombSim.updateMorsePuzzle(this.morse, inp, out, dtMs, !inTrans && this.stage === Stage.MORSE);
+        const rKeypad = BombSim.updateKeypadPuzzle(this.keypad, inp, out, !inTrans && this.stage === Stage.KEYPAD);
 
-        if (rPatch.softRelay) softRelay = true;
+        if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay) softRelay = true;
         if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike) anyStrike = true;
         if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow) stageSolved = true;
 
-        // 3. Dispatch Strike or Diegetic Stage Transition (Relay Clack + CRT Glitch)
+        // 3. Dispatch Strike / Stage Transition
         if (anyStrike) {
           this.strikes++;
           this.faultFlashMs = 750;
@@ -205,17 +207,18 @@
         }
 
         // 4. Render Pixels 0..4 (5-LED Escalating Hazard Strike Bar!)
-        //    Escalating colors: Amber -> Orange -> Orange-Red -> Red -> Critical Red
+        // On HARD (maxStrikes=3), LEDs 3 & 4 show dim red "locked out" ceiling
         const strikeColors = [
-          [245, 190, 20], // Strike 1
-          [250, 140, 15], // Strike 2
-          [255,  90, 15], // Strike 3
-          [255,  45, 25], // Strike 4
-          [255,  15, 15], // Strike 5 (Detonate)
+          [245, 190, 20],
+          [250, 140, 15],
+          [255,  90, 15],
+          [255,  45, 25],
+          [255,  15, 15],
         ];
         for (let i = 0; i < 5; i++) {
-          if (i < this.strikes) {
-            // Pulse newest strike LED during fault flash
+          if (i >= diff.maxStrikes) {
+            out.stripRgb[i] = [32, 4, 4]; // Inactive ceiling on HARD (3-strike cap)
+          } else if (i < this.strikes) {
             const blink = (i === this.strikes - 1 && this.faultFlashMs > 0 && Math.floor(this.elapsedMs / 90) % 2 === 0);
             out.stripRgb[i] = blink ? [255, 255, 255] : strikeColors[i];
           } else {
@@ -223,20 +226,22 @@
           }
         }
 
-        // 5. Detonation check (5 strikes or timer = 0)
-        if (this.phase === Phase.RUNNING && (this.strikes >= cfg.MAX_STRIKES || this.remainingMs <= 0)) {
+        // 5. Detonation Check
+        if (this.phase === Phase.RUNNING && (this.strikes >= diff.maxStrikes || this.remainingMs <= 0)) {
           this.phase = Phase.EXPLODED;
           out.coreDisplay.phase = Phase.EXPLODED;
           out.soundCue = Sfx.EXPLODED;
           out.hapticCue = Haptic.STRIKE;
           out.eventLog.push(
-            this.strikes >= cfg.MAX_STRIKES ? '*** DETONATED (5 STRIKES) ***' : '*** DETONATED (TIMER EXPIRED) ***'
+            this.strikes >= diff.maxStrikes
+              ? `*** DETONATED (${diff.maxStrikes} STRIKES) ***`
+              : '*** DETONATED (TIMER EXPIRED) ***'
           );
         }
       },
     };
 
-    engine.reset(seed);
+    engine.reset(defaultSeed, defaultDiff);
     return engine;
   }
 

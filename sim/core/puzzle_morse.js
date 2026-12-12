@@ -1,6 +1,9 @@
 // ============================================================================
-// sim/core/puzzle_morse.js — Stage 4: Morse Beacon + RF Carrier Scope TX
-// Only transmits/decodes once Stage 4 is active!
+// sim/core/puzzle_morse.js — Stage 4: 3-Letter RGB Beacon + 3x3 Word Grid
+// Human-friendly gap-tolerant software Morse decoder:
+//   - Keycap RGB LED flips WHITE (dot) -> CYAN + haptic tick (dash) live!
+//   - Submits concatenated raw dot/dash pattern after idle pause (no fragile
+//     inter-letter gap timeouts!).
 // ============================================================================
 (function (root) {
   'use strict';
@@ -18,118 +21,118 @@
       }
       if (i < word.length - 1) segs.push({ on: false, units: 3 });
     }
-    segs.push({ on: false, units: 8 });
+    segs.push({ on: false, units: 7 });
     return segs;
-  }
-
-  function decodeMorseLetter(symbols) {
-    const alpha = BombSim.MORSE_ALPHA;
-    const keys = Object.keys(alpha);
-    for (let i = 0; i < keys.length; i++) {
-      if (alpha[keys[i]] === symbols) return keys[i];
-    }
-    return '?';
   }
 
   function createMorseState(config) {
     return {
       solved: false,
-      word: config.morseEntry.word,
-      freq: config.morseEntry.freq,
-      expectedReply: config.morseEntry.reply,
-      timeline: buildMorseTimeline(config.morseEntry.word),
+      cfg: config.morse,
+      diff: config.difficulty,
+      timeline: buildMorseTimeline(config.morse.beaconWord),
       segIdx: 0,
       segTimerMs: 0,
+
+      // Human-friendly TX decoder
       wasDown: false,
       pressMs: 0,
+      crossedDash: false,
       releaseMs: 0,
-      currentSymbols: '',
-      decodedLetters: '',
+      rawBuffer: '', // Concatenated '.' and '-' string
     };
   }
 
   function updateMorsePuzzle(st, inp, out, dtMs, active) {
-    const cfg = BombSim.GAME_CONFIG;
     const Sfx = BombSim.SoundEffect;
+    const Haptic = BombSim.HapticEffect;
+    const diff = st.diff;
 
-    out.coreDisplay.morseFreq = st.freq;
+    out.coreDisplay.morseGrid = st.cfg.grid;
+    out.coreDisplay.morseShowRawDots = diff.morseShowRawDotsOnScreen;
+    out.coreDisplay.morseShowReplyCode = diff.id <= 1; // Easy & Normal show reply; Hard shows word only!
+    out.coreDisplay.morseBeaconColorRgb = st.cfg.beaconColor.rgb;
     out.coreDisplay.morseTxDown = false;
+    out.coreDisplay.morseTxIsDash = false;
     out.coreDisplay.morseBeaconOn = false;
+    out.coreDisplay.morseTxTapCount = st.rawBuffer.length;
 
     if (!active) {
-      out.morseLedRgb = st.solved ? [20, 160, 60] : [0, 0, 0];
+      out.morseLedRgb = st.solved ? [25, 180, 70] : [0, 0, 0];
       out.morseBtnLedRgb = st.solved ? [12, 70, 28] : [0, 0, 0];
       return { solvedNow: false, strike: false };
     }
 
-    // 1. Beacon playback on 8 mm RGB LED
+    // 1. RGB Beacon playback on 8 mm LED (color determines grid shift!)
     const seg = st.timeline[st.segIdx];
     st.segTimerMs += dtMs;
-    if (st.segTimerMs >= seg.units * cfg.MORSE_UNIT_MS) {
+    if (st.segTimerMs >= seg.units * diff.morseUnitMs) {
       st.segTimerMs = 0;
       st.segIdx = (st.segIdx + 1) % st.timeline.length;
     }
     const beaconOn = st.timeline[st.segIdx].on;
     out.coreDisplay.morseBeaconOn = beaconOn;
-    out.morseLedRgb = beaconOn ? [255, 165, 25] : [14, 8, 2];
+    const [cr, cg, cb] = st.cfg.beaconColor.rgb;
+    out.morseLedRgb = beaconOn ? [cr, cg, cb] : [Math.round(cr * 0.06), Math.round(cg * 0.06), Math.round(cb * 0.06)];
 
-    // 2. TX Keycap press/release decoder
+    // 2. Human-friendly Mechanical Keycap TX Decoder
     out.coreDisplay.morseTxDown = inp.morseBtnDown;
     if (inp.morseBtnDown) {
       if (!st.wasDown) {
         st.pressMs = 0;
-        out.soundCue = Sfx.MORSE_TONE;
+        st.crossedDash = false;
+        out.soundCue = Sfx.MORSE_DOT;
       }
       st.pressMs += dtMs;
       st.releaseMs = 0;
-      out.morseBtnLedRgb = (st.pressMs >= cfg.MORSE_TX_DASH_THRESHOLD_MS)
-        ? [80, 200, 255]
-        : [230, 240, 255];
+
+      // Live dot -> dash crossover cue (LED flips WHITE -> CYAN + soft haptic tick!)
+      if (!st.crossedDash && st.pressMs >= diff.morseTxDashMs) {
+        st.crossedDash = true;
+        out.soundCue = Sfx.MORSE_DASH;
+        out.hapticCue = Haptic.DASH_TICK;
+      }
+      out.coreDisplay.morseTxIsDash = st.crossedDash;
+      out.morseBtnLedRgb = st.crossedDash ? [50, 215, 255] : [240, 245, 255];
     } else {
       out.morseBtnLedRgb = [12, 16, 24];
       if (st.wasDown) {
-        const sym = (st.pressMs >= cfg.MORSE_TX_DASH_THRESHOLD_MS) ? '-' : '.';
-        st.currentSymbols += sym;
-        st.pressMs = 0;
-        st.releaseMs = 0;
-      } else if (st.currentSymbols.length > 0 || st.decodedLetters.length > 0) {
-        st.releaseMs += dtMs;
-        if (st.currentSymbols.length > 0 && st.releaseMs >= cfg.MORSE_TX_LETTER_GAP_MS) {
-          const ch = decodeMorseLetter(st.currentSymbols);
-          st.decodedLetters += ch;
-          out.eventLog.push(`Morse TX decoded '${st.currentSymbols}' -> '${ch}'`);
-          st.currentSymbols = '';
-
-          if (st.decodedLetters.length >= st.expectedReply.length) {
-            const attempt = st.decodedLetters;
-            st.decodedLetters = '';
-            st.releaseMs = 0;
-            if (attempt === st.expectedReply) {
-              st.solved = true;
-              out.eventLog.push(`STAGE 4 COMPLETE -> RF reply "${attempt}" accepted.`);
-              return { solvedNow: true, strike: false };
-            } else {
-              out.coreDisplay.faultText = 'RF HANDSHAKE FAIL';
-              out.eventLog.push(`MORSE STRIKE! Tapped "${attempt}", expected "${st.expectedReply}"`);
-              return { solvedNow: false, strike: true };
-            }
-          }
+        // Ignore sub-debounce glitches (< 25 ms)
+        if (st.pressMs >= BombSim.GAME_CONFIG.MORSE_DEBOUNCE_MS) {
+          st.rawBuffer += st.crossedDash ? '-' : '.';
+          out.coreDisplay.morseTxTapCount = st.rawBuffer.length;
         }
-        if (st.decodedLetters.length > 0 && st.releaseMs >= cfg.MORSE_TX_WORD_GAP_MS) {
-          st.decodedLetters = '';
-          st.currentSymbols = '';
+        st.pressMs = 0;
+        st.crossedDash = false;
+        st.releaseMs = 0;
+      } else if (st.rawBuffer.length > 0) {
+        st.releaseMs += dtMs;
+        // Submit automatically after idle pause (or early if exact match already complete!)
+        const exactMatchReady = (st.rawBuffer === st.cfg.targetRawDots && st.releaseMs >= 650);
+        if (exactMatchReady || st.releaseMs >= diff.morseSubmitPauseMs) {
+          const attempt = st.rawBuffer;
+          st.rawBuffer = '';
           st.releaseMs = 0;
+          out.coreDisplay.morseTxTapCount = 0;
+
+          if (attempt === st.cfg.targetRawDots) {
+            st.solved = true;
+            out.eventLog.push(`STAGE 4 COMPLETE -> Morse reply "${st.cfg.targetReply}" (${attempt}) accepted!`);
+            return { solvedNow: true, strike: false };
+          } else {
+            out.coreDisplay.faultText = 'RF REPLY REJECTED';
+            out.eventLog.push(`MORSE STRIKE! Tapped "${attempt}", expected "${st.cfg.targetRawDots}" (${st.cfg.targetReply})`);
+            return { solvedNow: false, strike: true };
+          }
         }
       }
     }
 
     st.wasDown = inp.morseBtnDown;
-    out.coreDisplay.morseBuffer = (st.decodedLetters + ' ' + st.currentSymbols).trim();
     return { solvedNow: false, strike: false };
   }
 
   BombSim.buildMorseTimeline = buildMorseTimeline;
-  BombSim.decodeMorseLetter = decodeMorseLetter;
   BombSim.createMorseState = createMorseState;
   BombSim.updateMorsePuzzle = updateMorsePuzzle;
 

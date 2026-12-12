@@ -1,8 +1,7 @@
 // ============================================================================
-// sim/core/puzzle_patch.js — Stage 1: Empty-Start FH206 2x6 Bus Patching
-// Player inserts plain solid-core jumpers in exact sequence:
-//   Step 1: Power Bus Shunt -> Step 2: Logic Bus Bypass -> (Step 3: 48V Discharge)
-// Order matters! Plugging a wrong bridge or out-of-order bridge trips a strike.
+// sim/core/puzzle_patch.js — Stage 1: Live Multimeter Probing (0xA / 0xB)
+// Step 1: Plug Probe #1 -> CoreS3 oscilloscope reveals live bus reading!
+// Step 2: Follow Leave/Pull rule (+ Errata 2 on SER+) and plug Shunt #2!
 // ============================================================================
 (function (root) {
   'use strict';
@@ -12,68 +11,79 @@
   function createPatchState(config) {
     return {
       solved: false,
-      steps: config.patchSteps.map(s => ({ ...s })),
-      stepIdx: 0,
-      shuntEngaged: false,
-      bypassEngaged: false,
+      cfg: config.patch,
+      probed: false,         // True once Probe #1 has been plugged
+      probePresent: false,   // True while Probe #1 is currently seated
     };
   }
 
   function updatePatchPuzzle(st, inp, out, active) {
-    out.coreDisplay.shuntEngaged = st.shuntEngaged;
-    out.coreDisplay.bypassEngaged = st.bypassEngaged;
-    out.coreDisplay.patchStepCount = st.steps.length;
-    out.coreDisplay.patchStepDone = st.stepIdx;
+    const p = st.cfg;
+
+    out.coreDisplay.patchProbed = st.probed;
+    out.coreDisplay.patchReadingId = st.probed ? p.readingId : -1;
+    out.coreDisplay.patchReadingCode = st.probed ? p.readingCode : 'AWAITING PROBE';
+    out.coreDisplay.patchProbePulled = st.probed && !st.probePresent;
 
     if (!active || st.solved) {
       return { solvedNow: false, strike: false, softRelay: false };
     }
 
-    // Evaluate newly inserted bridge
-    if (inp.patchAdded) {
-      const added = inp.patchAdded;
-      const expected = st.steps[st.stepIdx];
-
-      if (BombSim.sameBridge(added, expected)) {
-        st.stepIdx++;
-        if (st.stepIdx >= 1) st.shuntEngaged = true;
-        if (st.stepIdx >= 2) st.bypassEngaged = true;
-        out.coreDisplay.shuntEngaged = st.shuntEngaged;
-        out.coreDisplay.bypassEngaged = st.bypassEngaged;
-        out.coreDisplay.patchStepDone = st.stepIdx;
-
-        out.eventLog.push(
-          `PATCH ${expected.label} ENGAGED: ${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)}`
-        );
-
-        if (st.stepIdx >= st.steps.length) {
-          st.solved = true;
-          out.eventLog.push('STAGE 1 COMPLETE -> Relay switching to Stage 2.');
-          return { solvedNow: true, strike: false, softRelay: false };
-        }
-        return { solvedNow: false, strike: false, softRelay: true };
-      } else {
-        // Check if player jumped ahead to Step 2/3 before Step 1
-        const outOfOrder = st.steps.slice(st.stepIdx + 1).some(s => BombSim.sameBridge(added, s));
-        out.coreDisplay.faultText = outOfOrder ? 'INTERLOCK ORDER FAULT' : 'BUS SHORT DETECTED';
-        out.eventLog.push(
-          `PATCH STRIKE! Plugged ${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)} ` +
-          (outOfOrder ? '(out of order — shunt first!)' : `(expected ${BombSim.pinName(expected.fromPin)}↔${BombSim.pinName(expected.toPin)})`)
-        );
+    // Track if Probe #1 was removed
+    if (inp.patchRemoved && BombSim.sameBridge(inp.patchRemoved, p.probeBridge)) {
+      st.probePresent = false;
+      if (st.probed && p.mustLeaveProbe) {
+        // Pulled Probe #1 when rule required LEAVING it in!
+        out.coreDisplay.faultText = 'PROBE DISCONNECTED';
+        out.eventLog.push('PATCH STRIKE! Pulled Probe #1 when it must remain seated!');
         return { solvedNow: false, strike: true, softRelay: false };
+      } else if (st.probed && !p.mustLeaveProbe) {
+        out.eventLog.push('PATCH: Probe #1 safely pulled -> ready for Shunt #2.');
+        return { solvedNow: false, strike: false, softRelay: true };
       }
     }
 
-    // If player pulls out an already-engaged shunt/bypass wire while still on Stage 1, roll back cleanly
-    if (inp.patchRemoved && st.stepIdx > 0) {
-      for (let i = 0; i < st.stepIdx; i++) {
-        if (BombSim.sameBridge(inp.patchRemoved, st.steps[i])) {
-          st.stepIdx = i;
-          st.shuntEngaged = st.stepIdx >= 1;
-          st.bypassEngaged = st.stepIdx >= 2;
-          out.eventLog.push(`PATCH: Removed ${st.steps[i].label} bridge — bus reopened.`);
-          break;
+    // Evaluate newly plugged bridge
+    if (inp.patchAdded) {
+      const added = inp.patchAdded;
+
+      // Phase A: Waiting for Probe #1 (or re-seating Probe #1 if it was accidentally pulled)
+      if (!st.probed || (p.mustLeaveProbe && !st.probePresent)) {
+        if (BombSim.sameBridge(added, p.probeBridge)) {
+          st.probed = true;
+          st.probePresent = true;
+          out.coreDisplay.patchProbed = true;
+          out.coreDisplay.patchReadingId = p.readingId;
+          out.coreDisplay.patchReadingCode = p.readingCode;
+          out.eventLog.push(`PROBE #1 CONNECTED (${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)}) -> Scope: ${p.readingCode}`);
+          return { solvedNow: false, strike: false, softRelay: true };
+        } else {
+          out.coreDisplay.faultText = 'INVALID PROBE CHANNEL';
+          out.eventLog.push(
+            `PATCH STRIKE! Wrong Probe #1 (${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)}, expected ${BombSim.pinName(p.probeBridge.fromPin)}↔${BombSim.pinName(p.probeBridge.toPin)})`
+          );
+          return { solvedNow: false, strike: true, softRelay: false };
         }
+      }
+
+      // Phase B: Probed -> waiting for Shunt #2!
+      if (!p.mustLeaveProbe && st.probePresent) {
+        // Forgot to pull Probe #1 first!
+        out.coreDisplay.faultText = 'PULL PROBE #1 FIRST';
+        out.eventLog.push('PATCH STRIKE! Must PULL Probe #1 before plugging Shunt #2!');
+        return { solvedNow: false, strike: true, softRelay: false };
+      }
+
+      if (BombSim.sameBridge(added, p.shuntBridge)) {
+        st.solved = true;
+        out.eventLog.push(`SHUNT #2 LOCKED (${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)}) -> Stage 1 complete!`);
+        return { solvedNow: true, strike: false, softRelay: false };
+      } else {
+        out.coreDisplay.faultText = 'BUS SHORT DETECTED';
+        out.eventLog.push(
+          `PATCH STRIKE! Wrong Shunt #2 (${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)}, expected ${BombSim.pinName(p.shuntBridge.fromPin)}↔${BombSim.pinName(p.shuntBridge.toPin)})`
+        );
+        return { solvedNow: false, strike: true, softRelay: false };
       }
     }
 

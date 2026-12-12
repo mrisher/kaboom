@@ -1,16 +1,17 @@
 // ============================================================================
-// sim/core/puzzle_simon.js — Stage 2: 3-Button Simon + CoreS3 Cryptic Glyph
-// Translation table is selected by the weird vector glyph displayed on CoreS3
-// and whether current strikes are EVEN (0/2/4) or ODD (1/3).
+// sim/core/puzzle_simon.js — Stage 2: 3-Phase Channel Handshake (Simon)
+// CoreS3 displays a steady schematic glyph + PHASE: NORMAL / INVERTED status.
+// Soft relay chime confirms each cleared round (1 -> 2 -> ... -> maxStage).
 // ============================================================================
 (function (root) {
   'use strict';
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  function translateSimonColor(flashColor, glyphId, strikes) {
+  function translateSimonColor(flashColor, glyphId, strikes, allowInversion) {
     const g = BombSim.SIMON_GLYPHS[glyphId % BombSim.SIMON_GLYPHS.length];
-    return (strikes % 2 === 0) ? g.even[flashColor] : g.odd[flashColor];
+    const inverted = allowInversion && (strikes % 2 === 1);
+    return inverted ? g.inverted[flashColor] : g.normal[flashColor];
   }
 
   function createSimonState(config) {
@@ -18,6 +19,8 @@
       solved: false,
       glyphId: config.simonGlyphId,
       sequence: config.simonSequence.slice(),
+      maxStage: config.difficulty.simonMaxStage,
+      allowInversion: config.difficulty.simonStrikeInversion,
       stage: 1,
       inputIdx: 0,
       flashIdx: 0,
@@ -29,7 +32,7 @@
     };
   }
 
-  function updateSimonPuzzle(st, inp, out, strikes, dtMs, active) {
+  function updateSimonPuzzle(st, inp, out, strikes, diff, dtMs, active) {
     const cfg = BombSim.GAME_CONFIG;
     const Sfx = BombSim.SoundEffect;
     const btnSfx = [Sfx.SIMON_R, Sfx.SIMON_Y, Sfx.SIMON_B];
@@ -38,7 +41,9 @@
     out.simonLed[1] = 0;
     out.simonLed[2] = 0;
     out.coreDisplay.simonGlyphId = st.glyphId;
-    out.coreDisplay.simonFlashingColor = -1;
+    out.coreDisplay.simonPhaseInverted = st.allowInversion && (strikes % 2 === 1);
+    out.coreDisplay.simonRound = st.stage;
+    out.coreDisplay.simonMaxRound = st.maxStage;
 
     if (!active) {
       if (st.solved) {
@@ -46,7 +51,7 @@
         out.simonLed[1] = 0.2;
         out.simonLed[2] = 0.2;
       }
-      return { solvedNow: false, strike: false };
+      return { solvedNow: false, strike: false, softRelay: false };
     }
 
     if (st.feedbackMs > 0) {
@@ -62,21 +67,22 @@
         out.simonLed[b] = 1.0;
         out.soundCue = btnSfx[b];
 
-        const expected = translateSimonColor(st.sequence[st.inputIdx], st.glyphId, strikes);
+        const expected = translateSimonColor(st.sequence[st.inputIdx], st.glyphId, strikes, st.allowInversion);
         if (b === expected) {
           st.inputIdx++;
           if (st.inputIdx >= st.stage) {
-            if (st.stage >= cfg.SIMON_MAX_STAGE) {
+            if (st.stage >= st.maxStage) {
               st.solved = true;
-              out.eventLog.push('STAGE 2 COMPLETE -> Relay switching to Stage 3 (Safe).');
-              return { solvedNow: true, strike: false };
+              out.eventLog.push('STAGE 2 COMPLETE -> 3-Phase handshake locked.');
+              return { solvedNow: true, strike: false, softRelay: false };
             }
             st.stage++;
             st.inputIdx = 0;
             st.flashIdx = 0;
             st.flashLit = false;
-            st.flashTimerMs = 800;
-            out.eventLog.push(`Simon sequence ${st.stage - 1}/${cfg.SIMON_MAX_STAGE} accepted.`);
+            st.flashTimerMs = 900;
+            out.eventLog.push(`Simon round ${st.stage - 1}/${st.maxStage} cleared -> watch next sequence.`);
+            return { solvedNow: false, strike: false, softRelay: true };
           }
         } else {
           st.inputIdx = 0;
@@ -84,9 +90,9 @@
           st.flashLit = false;
           st.flashTimerMs = 1000;
           const names = ['RED', 'YELLOW', 'BLUE'];
-          out.coreDisplay.faultText = 'SEQUENCE REJECTED';
+          out.coreDisplay.faultText = 'PHASE MISMATCH';
           out.eventLog.push(`SIMON STRIKE! Pressed ${names[b]}, expected ${names[expected]}`);
-          return { solvedNow: false, strike: true };
+          return { solvedNow: false, strike: true, softRelay: false };
         }
       }
     }
@@ -99,7 +105,7 @@
           if (!st.flashLit) {
             if (st.flashIdx < st.stage) {
               st.flashLit = true;
-              st.flashTimerMs = cfg.SIMON_FLASH_ON_MS;
+              st.flashTimerMs = diff.simonFlashOnMs;
             } else {
               st.flashIdx = 0;
               st.flashTimerMs = cfg.SIMON_REPEAT_PAUSE_MS;
@@ -108,19 +114,17 @@
             st.flashLit = false;
             st.flashIdx++;
             st.flashTimerMs = (st.flashIdx < st.stage)
-              ? cfg.SIMON_FLASH_GAP_MS
+              ? diff.simonFlashGapMs
               : cfg.SIMON_REPEAT_PAUSE_MS;
           }
         }
         if (st.flashLit && st.flashIdx < st.stage) {
-          const c = st.sequence[st.flashIdx];
-          out.simonLed[c] = 1.0;
-          out.coreDisplay.simonFlashingColor = c;
+          out.simonLed[st.sequence[st.flashIdx]] = 1.0;
         }
       }
     }
 
-    return { solvedNow: false, strike: false };
+    return { solvedNow: false, strike: false, softRelay: false };
   }
 
   BombSim.translateSimonColor = translateSimonColor;

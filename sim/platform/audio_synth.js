@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/platform/audio_synth.js — Browser-only WebAudio SFX & Mechanical Relays
-// Replaced on CoreS3 hardware by M5.Speaker + DRV2605L I2C haptic motor.
+// Includes distinct Morse DOT vs DASH crossover audio tones!
 // ============================================================================
 (function (root) {
   'use strict';
@@ -64,16 +64,18 @@
         case Sfx.KEY_BEEP:
           tone(920, 0.045, 'sine', 0.06);
           break;
-        case Sfx.MORSE_TONE:
-          tone(700, 0.09, 'sine', 0.07);
+        case Sfx.MORSE_DOT:
+          tone(760, 0.07, 'sine', 0.07);
+          break;
+        case Sfx.MORSE_DASH:
+          // Clear lower-pitch tone when hold crosses dot -> dash!
+          tone(520, 0.14, 'triangle', 0.08);
           break;
         case Sfx.RELAY_SOFT:
-          // Crisp mechanical relay click (no "yay" jingle!)
           tone(320, 0.035, 'square', 0.09, 0.00);
           tone(180, 0.030, 'triangle', 0.07, 0.025);
           break;
         case Sfx.RELAY_STAGE:
-          // Heavy dual-contact solenoid clack + CRT re-sync hum
           tone(190, 0.055, 'sawtooth', 0.11, 0.00);
           tone(110, 0.075, 'square', 0.09, 0.045);
           tone(680, 0.060, 'sine', 0.05, 0.12);

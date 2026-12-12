@@ -1,7 +1,7 @@
 // ============================================================================
-// sim/core/seed_generator.js — Deterministic TM-31 Bomb Spec Generator
-// Given a 32-bit seed, derives Model Series/Lot, OLED features, and exact
-// multi-step rules for all 5 sequential stages (shared by CoreS3 & Cardputer).
+// sim/core/seed_generator.js — Deterministic Bomb Generator (Difficulty-Aware)
+// Generates bottom OLED plate + all 5 redesigned stages from (seed, difficulty).
+// Identical on CoreS3 and Cardputer Adv over ESP-NOW!
 // ============================================================================
 (function (root) {
   'use strict';
@@ -14,56 +14,41 @@
     return pinIdx < 6 ? ('0xA' + (pinIdx + 1)) : ('0xB' + (pinIdx - 5));
   }
 
-  function pinRow(pinIdx) { return pinIdx < 6 ? 0 : 1; }   // 0=0xA, 1=0xB
-  function pinCol(pinIdx) { return (pinIdx % 6) + 1; }     // 1..6
-  function makePin(row, col) { return row * 6 + (col - 1); }
-
-  function swapRow(pinIdx) {
-    return makePin(1 - pinRow(pinIdx), pinCol(pinIdx));
-  }
-
-  function mirrorCol(pinIdx) {
-    return makePin(pinRow(pinIdx), 7 - pinCol(pinIdx));
-  }
-
   function sameBridge(a, b) {
     return (a.fromPin === b.fromPin && a.toPin === b.toPin) ||
            (a.fromPin === b.toPin && a.toPin === b.fromPin);
   }
 
-  // Step 1 Lookup Table (Cols 1-3, Power Bus Shunt): seriesIndex (0=MK2..3=MK5) x SER(on/off)
-  const STEP1_TABLE = [
-    // MK2: SER+ -> 0xA1-0xA3, SER- -> 0xA1-0xB2
-    { on: [makePin(0, 1), makePin(0, 3)], off: [makePin(0, 1), makePin(1, 2)] },
-    // MK3: SER+ -> 0xA2-0xB3, SER- -> 0xB1-0xB3
-    { on: [makePin(0, 2), makePin(1, 3)], off: [makePin(1, 1), makePin(1, 3)] },
-    // MK4: SER+ -> 0xA2-0xA3, SER- -> 0xA3-0xB1
-    { on: [makePin(0, 2), makePin(0, 3)], off: [makePin(0, 3), makePin(1, 1)] },
-    // MK5: SER+ -> 0xB1-0xB2, SER- -> 0xA2-0xB1
-    { on: [makePin(1, 1), makePin(1, 2)], off: [makePin(0, 2), makePin(1, 1)] },
-  ];
-
-  // Step 2 Lookup Table (Cols 4-6, Logic Bus Bypass): PAR(on/off) x USB(on/off)
-  function lookupStep2Raw(parOn, usbOn) {
-    if (parOn && usbOn)   return [makePin(0, 4), makePin(0, 6)]; // 0xA4-0xA6
-    if (parOn && !usbOn)  return [makePin(0, 4), makePin(1, 5)]; // 0xA4-0xB5
-    if (!parOn && usbOn)  return [makePin(0, 5), makePin(1, 6)]; // 0xA5-0xB6
-    return [makePin(1, 4), makePin(1, 6)];                       // 0xB4-0xB6
+  function bridgeUsesAnyPin(br, pinA, pinB) {
+    return br.fromPin === pinA || br.fromPin === pinB ||
+           br.toPin === pinA   || br.toPin === pinB;
   }
 
-  function generateBombConfig(seed) {
-    const rng = BombSim.createRng(seed >>> 0);
+  function shuffleWithRng(arr, rng) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = rng.range(0, i + 1);
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function generateBombConfig(seed, difficultyId) {
+    const diffIdx = (difficultyId !== undefined && difficultyId >= 0 && difficultyId < BombSim.DIFFICULTY_PROFILES.length)
+      ? difficultyId
+      : BombSim.DifficultyId.NORMAL;
+    const diff = BombSim.DIFFICULTY_PROFILES[diffIdx];
+    const rng = BombSim.createRng(((seed >>> 0) ^ (diffIdx * 0x517cc1b7)) >>> 0);
     const FF = BombSim.FeatureFlag;
 
-    // 1. Model Series (MK2..MK5) & Manufacturing Lot (01..99)
-    const seriesNum = rng.range(2, 6); // 2, 3, 4, 5
-    const lotNum = rng.range(1, 100);  // 01..99
-    const lotStr = String(lotNum).padStart(2, '0');
-    const modelLot = `MK${seriesNum}-${lotStr}`;
-    const lotTens = Math.floor(lotNum / 10);
-    const lotOnes = lotNum % 10;
+    // 1. Model Series (MK2..MK5) & Lot (01..99)
+    const seriesNum = rng.range(2, 6);
+    const lotNum = rng.range(1, 100);
+    const modelLot = `MK${seriesNum}-${String(lotNum).padStart(2, '0')}`;
 
-    // 2. Enabled / Disabled Subsystems on Bottom OLED
+    // 2. Bottom OLED Subsystems
     const serOn = rng.range(0, 2) === 1;
     const parOn = rng.range(0, 2) === 1;
     const usbOn = rng.range(0, 2) === 1;
@@ -81,84 +66,111 @@
       { name: 'USB', on: usbOn },
       { name: 'NET', on: netOn },
     ];
-    const enabledCount = features.filter(f => f.on).length;
     const barcodeBits = rng.nextU32();
 
-    // 3. Stage 1 — Empty-Start FH206 Patchboard Sequence + Errata
-    const busVoltage = rng.range(0, 2) === 1 ? 48 : 24;
-    const errata31RowSwap = (lotNum >= 50) && !usbOn; // Errata 3.1: swap 0xA<->0xB on Step 2
-    const errata74Mirror  = netOn;                    // Errata 7.4: mirror 1<->6, 2<->5, 3<->4 on ALL steps
+    // 3. Stage 1 — Patchbay (Live Multimeter Probing)
+    // Probe #1 column: MK2=1, MK3=2, MK4=3, MK5=4; Errata 1 (if NET+ & enabled): +2 cols!
+    const baseProbeCol = seriesNum - 1; // 1..4
+    const errata1ProbeShift = diff.patchAllowErrata1 && netOn;
+    const probeCol = baseProbeCol + (errata1ProbeShift ? 2 : 0); // 1..6
+    const probeBridge = { fromPin: probeCol - 1, toPin: (probeCol - 1) + 6 }; // 0xA[c] - 0xB[c]
 
-    const s1Entry = STEP1_TABLE[seriesNum - 2];
-    const raw1 = serOn ? s1Entry.on.slice() : s1Entry.off.slice();
-    let raw2 = lookupStep2Raw(parOn, usbOn).slice();
+    // Live CoreS3 Reading triggered when Probe #1 is plugged
+    const reading = BombSim.PATCH_READINGS[rng.range(0, BombSim.PATCH_READINGS.length)];
+    const errata2ReverseLeave = diff.patchAllowErrata2 && serOn;
+    const mustLeaveProbe = diff.patchAlwaysLeaveProbe
+      ? true
+      : (errata2ReverseLeave ? !reading.leaveDefault : reading.leaveDefault);
 
-    // Apply Errata 3.1 BEFORE Step 3 open-pin scan (so Step 3 checks actual physical occupied pins!)
-    if (errata31RowSwap) {
-      raw2 = [swapRow(raw2[0]), swapRow(raw2[1])];
+    // Choose Shunt #2 (use collision-free fallback if Probe #1 stays in and occupies a pin)
+    let shuntPins = reading.primary;
+    if (mustLeaveProbe && bridgeUsesAnyPin(probeBridge, shuntPins[0], shuntPins[1])) {
+      shuntPins = reading.fallback;
     }
+    const shuntBridge = { fromPin: shuntPins[0], toPin: shuntPins[1] };
 
-    const rawSteps = [
-      { label: 'SHUNT',  fromPin: raw1[0], toPin: raw1[1] },
-      { label: 'BYPASS', fromPin: raw2[0], toPin: raw2[1] },
-    ];
+    const patchConfig = {
+      probeCol,
+      probeBridge,
+      readingId: reading.id,
+      readingCode: reading.code,
+      errata1ProbeShift,
+      errata2ReverseLeave,
+      mustLeaveProbe,
+      shuntBridge,
+    };
 
-    // Step 3 (ONLY on 48V bus): Lowest open 0xA pin in Cols 1-3 <-> Highest open 0xB pin in Cols 4-6
-    if (busVoltage === 48) {
-      const used = new Set([raw1[0], raw1[1], raw2[0], raw2[1]]);
-      let lowA = -1;
-      for (let c = 1; c <= 3; c++) {
-        const p = makePin(0, c);
-        if (!used.has(p)) { lowA = p; break; }
-      }
-      let highB = -1;
-      for (let c = 6; c >= 4; c--) {
-        const p = makePin(1, c);
-        if (!used.has(p)) { highB = p; break; }
-      }
-      rawSteps.push({ label: 'DISCHARGE', fromPin: lowA, toPin: highB });
-    }
-
-    // Apply Errata 7.4 (Mirrored Header) to all steps if NET+
-    const patchSteps = rawSteps.map(s => ({
-      label: s.label,
-      fromPin: errata74Mirror ? mirrorCol(s.fromPin) : s.fromPin,
-      toPin:   errata74Mirror ? mirrorCol(s.toPin)   : s.toPin,
-    }));
-
-    // 4. Stage 2 — Simon Glyph (0..5) + 4-step color sequence
+    // 4. Stage 2 — Simon (3-Phase Schematic Glyph)
     const simonGlyphId = rng.range(0, BombSim.SIMON_GLYPHS.length);
-    const simonSequence = [
-      rng.range(0, 3),
-      rng.range(0, 3),
-      rng.range(0, 3),
-      rng.range(0, 3),
-    ];
+    const simonSequence = [];
+    for (let i = 0; i < diff.simonMaxStage; i++) {
+      simonSequence.push(rng.range(0, 3));
+    }
 
-    // 5. Stage 3 — Safe Cracker 3-step combo on 0..23 ring (CW -> CCW -> CW)
-    const safeTargets = [
-      (lotTens * 2 + seriesNum) % 24,
-      (lotOnes * 2 + (serOn ? 11 : 5)) % 24,
-      ((lotTens + lotOnes) * 2 + (parOn ? 15 : 3)) % 24,
-    ];
-    if (safeTargets[1] === safeTargets[0]) safeTargets[1] = (safeTargets[1] + 6) % 24;
-    if (safeTargets[2] === safeTargets[1]) safeTargets[2] = (safeTargets[2] + 6) % 24;
-    const safeDirs = [1, -1, 1];
+    // 5. Stage 3 — Safe Cracker (Words + Absolute / Relative Delta)
+    const wordPool = diff.safeUseHomophones ? BombSim.SAFE_WORDS_HOMOPHONE : BombSim.SAFE_WORDS_EASY;
+    const pickedSafeWords = shuffleWithRng(wordPool, rng).slice(0, diff.safeTumblers);
+    const safeSteps = pickedSafeWords.map(entry => {
+      let dir = entry.dir;
+      if (diff.safeNetReversesDir && netOn) dir = -dir;
+      const mode = diff.safeAllowDeltas ? entry.mode : 'ABS';
+      return {
+        word: entry.word,
+        dir,
+        mode,
+        val: entry.val,
+      };
+    });
 
-    // 6. Stage 4 — Morse word & reply
-    const morseEntry = BombSim.MORSE_TABLE[rng.range(0, BombSim.MORSE_TABLE.length)];
+    // 6. Stage 4 — Morse (3-Letter RGB Beacon + 3x3 Grid)
+    const morseGrid = shuffleWithRng(BombSim.MORSE_GRID_WORDS, rng);
+    const beaconIdx = rng.range(0, 9);
+    const beaconColor = BombSim.MORSE_COLORS[rng.range(0, BombSim.MORSE_COLORS.length)];
+    const bRow = Math.floor(beaconIdx / 3);
+    const bCol = beaconIdx % 3;
 
-    // 7. Stage 5 — Final 4-Digit Override PIN
-    //    [Model Series 2-5] [Lot Last Digit 0-9] [Enabled Feature Count 0-4] [Morse PIN #4]
-    const finalPin = `${seriesNum}${lotOnes}${enabledCount}${morseEntry.pinDigit}`;
+    let shiftDist = 0;
+    if (diff.morseUseColorOffset) {
+      shiftDist = (diff.morseAllowDoubleShift && serOn) ? 2 : 1;
+    }
+    const tRow = ((bRow + beaconColor.dRow * shiftDist) % 3 + 3) % 3;
+    const tCol = ((bCol + beaconColor.dCol * shiftDist) % 3 + 3) % 3;
+    const targetIdx = tRow * 3 + tCol;
+    const targetCell = morseGrid[targetIdx];
+
+    const morseConfig = {
+      grid: morseGrid,
+      beaconIdx,
+      beaconWord: morseGrid[beaconIdx].word,
+      beaconColor,
+      shiftDist,
+      targetIdx,
+      targetWord: targetCell.word,
+      targetReply: targetCell.reply,
+      targetPattern: targetCell.pattern,
+      targetRawDots: targetCell.pattern.replace(/\s+/g, ''), // Gap-tolerant match string!
+    };
+
+    // 7. Stage 5 — Keypad (KTaNE Memory, 3..5 rounds)
+    const memoryKeyPool = diff.memoryIncludeSymbols
+      ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
+      : ['1', '2', '3', '4'];
+    const memoryRounds = [];
+    for (let r = 0; r < diff.memoryRounds; r++) {
+      const promptDigit = rng.range(1, 5); // 1, 2, 3, 4
+      const labels = shuffleWithRng(memoryKeyPool, rng).slice(0, 4);
+      // Ensure '4' is present on rounds where rule says "press label 4" (Rounds 2 & 3)
+      if ((r === 1 || r === 2) && labels.indexOf('4') === -1) {
+        labels[rng.range(0, 4)] = '4';
+      }
+      memoryRounds.push({ promptDigit, labels });
+    }
 
     return {
       seed: seed >>> 0,
+      difficulty: diff,
       seriesNum,
       lotNum,
-      lotStr,
-      lotTens,
-      lotOnes,
       modelLot,
       serOn,
       parOn,
@@ -166,18 +178,13 @@
       netOn,
       featureMask,
       features,
-      enabledCount,
       barcodeBits,
-      busVoltage,
-      errata31RowSwap,
-      errata74Mirror,
-      patchSteps,
+      patch: patchConfig,
       simonGlyphId,
       simonSequence,
-      safeTargets,
-      safeDirs,
-      morseEntry,
-      finalPin,
+      safeSteps,
+      morse: morseConfig,
+      memoryRounds,
     };
   }
 

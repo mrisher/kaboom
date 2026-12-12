@@ -15,6 +15,7 @@
 
   // --- Side Panel Elements ---
   const btnLidToggle = document.getElementById('btn-lid-toggle');
+  const diffSelect = document.getElementById('diff-select');
   const seedInput = document.getElementById('seed-input');
   const btnApplySeed = document.getElementById('btn-apply-seed');
   const btnMute = document.getElementById('btn-mute');
@@ -42,8 +43,18 @@
   selPinA.value = '0';
   selPinB.value = '2';
 
-  manualContainer.innerHTML = BombSim.renderExpertManualHtml();
+  manualContainer.innerHTML = BombSim.renderExpertManualHtml(engine.config.difficulty);
   seedInput.value = '0x' + engine.config.seed.toString(16).toUpperCase();
+
+  diffSelect.addEventListener('change', () => {
+    const diffId = parseInt(diffSelect.value, 10);
+    engine.reset(engine.config.seed, diffId);
+    inp.lidClosed = true;
+    resetPhysicalBoard();
+    updateLidButton();
+    manualContainer.innerHTML = BombSim.renderExpertManualHtml(engine.config.difficulty);
+    appendLog(`Switched difficulty -> ${engine.config.difficulty.name} (lid closed to re-arm)`);
+  });
 
   // Tabs (TM-31 Manual / GM Solutions / Serial Log)
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -240,7 +251,7 @@
 
       if (out.eventLog.length > 0) out.eventLog.forEach(appendLog);
       if (out.hapticCue) {
-        const names = ['IDLE', 'DETENT', 'RELAY', 'STAGE RELAY', 'WARN', 'STRIKE!', 'HEARTBEAT'];
+        const names = ['IDLE', 'DETENT', 'RELAY', 'STAGE RELAY', 'WARN', 'STRIKE!', 'HEARTBEAT', 'DASH TICK'];
         hapticBadge.textContent = `DRV2605L: ${names[out.hapticCue] || 'PULSE'}`;
         hapticBadge.classList.add('active');
         setTimeout(() => hapticBadge.classList.remove('active'), 220);
@@ -254,7 +265,7 @@
     if (uiTickCounter % 5 === 0) {
       tiltReadout.textContent = `${inp.tiltDeg.toFixed(0)}°`;
       rateReadout.textContent = `${inp.angularRateDegS.toFixed(0)}°/s`;
-      rateReadout.classList.toggle('danger', inp.angularRateDegS > BombSim.GAME_CONFIG.IMU_SAFE_RATE_DEG_S);
+      rateReadout.classList.toggle('danger', inp.angularRateDegS > engine.config.difficulty.imuSafeRateDegS);
       renderBottomOled();
       cheatContainer.innerHTML = BombSim.renderCheatSheetHtml(engine);
     }

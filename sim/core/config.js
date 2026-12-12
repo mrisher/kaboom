@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/core/config.js — Mirrors future firmware/include/config.h
-// Pure constants, CAD layout coordinates (mm), and TM-31 puzzle rule tables.
+// Includes modular DIFFICULTY_PROFILES (EASY / NORMAL / HARD) for easy tuning.
 // Zero DOM dependencies.
 // ============================================================================
 (function (root) {
@@ -8,39 +8,155 @@
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  // Fixed simulation tick (50 Hz = 20 ms, identical to CoreS3 main loop)
-  const TICK_MS = 20;
+  const TICK_MS = 20; // 50 Hz fixed loop (identical to CoreS3 main loop)
 
-  // Game rules & timing defaults
+  const DifficultyId = Object.freeze({
+    EASY:   0,
+    NORMAL: 1,
+    HARD:   2,
+  });
+
+  // --------------------------------------------------------------------------
+  // Modular Difficulty Profiles — mirrors C++ struct DifficultyConfig
+  // Adjust any knob here to rebalance Easy / Normal / Hard independently!
+  // --------------------------------------------------------------------------
+  const DIFFICULTY_PROFILES = [
+    // 0: EASY (First-timers / Kids)
+    {
+      id: 0,
+      name: 'EASY',
+      initialTimeMs: 7 * 60 * 1000,   // 07:00
+      maxStrikes: 5,
+      strikeTimeMult: 0.08,           // Gentle clock speedup per strike
+      imuSafeRateDegS: 70.0,          // Very forgiving flip speed
+      imuHeatGainScale: 1.2,
+      imuHeatDecayPerS: 36.0,
+
+      // Stage 1: Patchbay (Live Multimeter Probing)
+      patchAllowErrata1: false,       // No NET+ probe shift
+      patchAllowErrata2: false,       // No SER+ leave/pull reversal
+      patchAlwaysLeaveProbe: true,    // Always leave Probe #1 in
+
+      // Stage 2: Simon (3-Phase Channel Handshake)
+      simonMaxStage: 3,               // 3 rounds (1 -> 2 -> 3)
+      simonStrikeInversion: false,    // Always NORMAL phase (no odd/even flip)
+      simonFlashOnMs: 500,
+      simonFlashGapMs: 260,
+
+      // Stage 3: Safe Cracker
+      safeTumblers: 2,                // 2 stops
+      safeAllowDeltas: false,         // Absolute positions only
+      safeUseHomophones: false,       // Distinct non-homophone words
+      safeNetReversesDir: false,
+      safeHoldMs: 700,
+
+      // Stage 4: Morse (3x3 Grid + RGB Beacon)
+      morseUnitMs: 320,               // Slower, super readable beacon
+      morseTxDashMs: 320,             // Generous dot/dash crossover
+      morseSubmitPauseMs: 1400,
+      morseUseColorOffset: false,     // Stay on Morsed word's own cell!
+      morseAllowDoubleShift: false,
+      morseShowRawDotsOnScreen: true, // Grid cells show exact dots/dashes (e.g. ". --")
+
+      // Stage 5: Keypad (KTaNE Memory)
+      memoryRounds: 3,
+      memoryIncludeSymbols: false,    // Digits 1..4 only
+    },
+
+    // 1: NORMAL (Standard KTaNE)
+    {
+      id: 1,
+      name: 'NORMAL',
+      initialTimeMs: 5 * 60 * 1000,   // 05:00
+      maxStrikes: 5,
+      strikeTimeMult: 0.14,
+      imuSafeRateDegS: 45.0,
+      imuHeatGainScale: 1.8,
+      imuHeatDecayPerS: 28.0,
+
+      // Stage 1: Patchbay
+      patchAllowErrata1: true,        // NET+ shifts Probe #1 right by 2 cols
+      patchAllowErrata2: true,        // SER+ reverses Leave/Pull rule
+      patchAlwaysLeaveProbe: false,
+
+      // Stage 2: Simon
+      simonMaxStage: 4,               // 4 rounds (1 -> 2 -> 3 -> 4)
+      simonStrikeInversion: true,     // Odd strikes invert phase!
+      simonFlashOnMs: 420,
+      simonFlashGapMs: 220,
+
+      // Stage 3: Safe Cracker
+      safeTumblers: 3,                // 3 stops
+      safeAllowDeltas: true,          // Mix of absolute & relative delta clicks
+      safeUseHomophones: true,        // Homophones: TWO/TOO/TO/DO, etc.
+      safeNetReversesDir: false,
+      safeHoldMs: 850,
+
+      // Stage 4: Morse
+      morseUnitMs: 240,
+      morseTxDashMs: 260,
+      morseSubmitPauseMs: 1350,
+      morseUseColorOffset: true,      // Beacon color shifts 1 cell (U/D/L/R)
+      morseAllowDoubleShift: false,
+      morseShowRawDotsOnScreen: false,// Grid shows word + 2-letter reply code
+
+      // Stage 5: Keypad (Memory)
+      memoryRounds: 4,
+      memoryIncludeSymbols: true,     // Includes * and # keys!
+    },
+
+    // 2: HARD (Veterans)
+    {
+      id: 2,
+      name: 'HARD',
+      initialTimeMs: 4 * 60 * 1000,   // 04:00
+      maxStrikes: 3,                  // 3rd strike detonates!
+      strikeTimeMult: 0.25,
+      imuSafeRateDegS: 35.0,
+      imuHeatGainScale: 2.3,
+      imuHeatDecayPerS: 22.0,
+
+      // Stage 1: Patchbay
+      patchAllowErrata1: true,
+      patchAllowErrata2: true,
+      patchAlwaysLeaveProbe: false,
+
+      // Stage 2: Simon
+      simonMaxStage: 5,               // 5 rounds!
+      simonStrikeInversion: true,
+      simonFlashOnMs: 320,
+      simonFlashGapMs: 180,
+
+      // Stage 3: Safe Cracker
+      safeTumblers: 3,
+      safeAllowDeltas: true,
+      safeUseHomophones: true,
+      safeNetReversesDir: true,       // NET+ flips CW <-> CCW!
+      safeHoldMs: 850,
+
+      // Stage 4: Morse
+      morseUnitMs: 185,
+      morseTxDashMs: 230,
+      morseSubmitPauseMs: 1200,
+      morseUseColorOffset: true,
+      morseAllowDoubleShift: true,    // SER+ shifts 2 cells instead of 1!
+      morseShowRawDotsOnScreen: false,
+
+      // Stage 5: Keypad (Memory)
+      memoryRounds: 5,
+      memoryIncludeSymbols: true,
+    },
+  ];
+
+  // Shared non-difficulty constants
   const GAME_CONFIG = {
-    INITIAL_TIME_MS: 5 * 60 * 1000, // 05:00 countdown
-    MAX_STRIKES: 5,                 // 5-LED Strike Bar (4 faults + 5th = BOOM)
-    STAGE_TRANSITION_MS: 450,       // Diegetic CRT glitch/re-sync between stages
-
-    // Nitroglycerine IMU Guard thresholds (BMI270 — angle-independent!)
-    IMU_SAFE_RATE_DEG_S: 45.0,      // < 45 deg/s is safe at ANY angle (0..180°)
-    IMU_STRIKE_HEAT: 100.0,         // Agitation heat 0..100 (10 LEDs)
-    IMU_HEAT_DECAY_PER_S: 28.0,     // Settle rate when held steady
-    IMU_HEAT_GAIN_SCALE: 1.8,       // Agitation gained per (deg/s over limit) * s
-    IMU_STRIKE_COOLDOWN_MS: 2500,   // Post-strike grace period
-    OLED_PEEK_MIN_TILT_DEG: 50.0,   // Minimum flip/tilt angle to view bottom OLED
-
-    // Simon timing (3 LED buttons: R=0, Y=1, B=2)
-    SIMON_MAX_STAGE: 4,             // Sequence length 1 -> 2 -> 3 -> 4
-    SIMON_FLASH_ON_MS: 420,
-    SIMON_FLASH_GAP_MS: 220,
-    SIMON_REPEAT_PAUSE_MS: 1600,
-
-    // Safe Cracker (24-LED circular ring + detented rotary encoder)
+    STAGE_TRANSITION_MS: 440,
+    IMU_STRIKE_HEAT: 100.0,
+    IMU_STRIKE_COOLDOWN_MS: 2500,
+    OLED_PEEK_MIN_TILT_DEG: 50.0,
+    SIMON_REPEAT_PAUSE_MS: 1500,
     SAFE_STEPS: 24,
-    SAFE_COMBO_LEN: 3,              // 3 alternating turns: CW -> CCW -> CW
-    SAFE_HOLD_MS: 850,              // Hold on target number to lock tumbler
-
-    // Morse code (8mm RGB LED beacon + Mech Keycap TX)
-    MORSE_UNIT_MS: 240,             // 1 dit = 240 ms (dash = 3x, letter gap = 3x)
-    MORSE_TX_DASH_THRESHOLD_MS: 280,// Press >= 280 ms counts as dash '-'
-    MORSE_TX_LETTER_GAP_MS: 850,    // Release pause to finish letter
-    MORSE_TX_WORD_GAP_MS: 1900,     // Release pause to clear stale buffer
+    MORSE_DEBOUNCE_MS: 25,
   };
 
   // Exact CAD coordinates (mm from faceplate center) matching bomb_box.scad
@@ -67,7 +183,6 @@
     keypad:    { x:  72.0, y: -32.0, w: 54.0, h: 75.0 },
   };
 
-  // Game Phases & Sequential Stages (mirror C++ enum class)
   const GamePhase = Object.freeze({
     ARMED_CLOSED: 0,
     RUNNING:      1,
@@ -76,21 +191,22 @@
   });
 
   const StageId = Object.freeze({
-    PATCH:  0, // Stage 1: Empty FH206 2x6 bus shunt & bypass patching
-    SIMON:  1, // Stage 2: Weird CoreS3 glyph -> Simon R/Y/B sequence
-    SAFE:   2, // Stage 3: 24-LED Rotary Safe Cracker + seismic scope
-    MORSE:  3, // Stage 4: Morse beacon + RF trace TX reply
-    KEYPAD: 4, // Stage 5: Final 4-digit override PIN
+    PATCH:  0, // Stage 1: Live Multimeter Probing (0xA/0xB)
+    SIMON:  1, // Stage 2: 3-Phase Glyph Channel Handshake
+    SAFE:   2, // Stage 3: Homophone Word Combination Lock (Abs & Delta)
+    MORSE:  3, // Stage 4: 3-Letter RGB Beacon + 3x3 Grid Reply
+    KEYPAD: 4, // Stage 5: KTaNE Memory on 12-Key Pad
   });
 
   const HapticEffect = Object.freeze({
     NONE:        0,
-    DETENT_TICK: 1, // Crisp safe dial click (DRV2605L effect #1)
-    BUTTON_TAP:  2, // Light confirmation / soft relay (effect #10)
-    RELAY_CLACK: 3, // Heavy stage transition relay (effect #14)
-    WARNING:     4, // Nitro warning buzz (effect #47)
-    STRIKE:      5, // Strong fault rumble (effect #16)
-    HEARTBEAT:   6, // Low-time heartbeat (< 30s)
+    DETENT_TICK: 1,
+    BUTTON_TAP:  2,
+    RELAY_CLACK: 3,
+    WARNING:     4,
+    STRIKE:      5,
+    HEARTBEAT:   6,
+    DASH_TICK:   7, // Subtle haptic pulse when Morse hold crosses dot->dash!
   });
 
   const SoundEffect = Object.freeze({
@@ -102,70 +218,89 @@
     SIMON_Y:     5,
     SIMON_B:     6,
     KEY_BEEP:    7,
-    MORSE_TONE:  8,
-    RELAY_SOFT:  9,
-    RELAY_STAGE: 10,
-    STRIKE:      11,
-    DEFUSED:     12,
-    EXPLODED:    13,
+    MORSE_DOT:   8,
+    MORSE_DASH:  9,
+    RELAY_SOFT:  10,
+    RELAY_STAGE: 11,
+    STRIKE:      12,
+    DEFUSED:     13,
+    EXPLODED:    14,
   });
 
-  // 6 Cryptic Schematic Glyphs displayed on CoreS3 during Stage 2 (Simon)
-  // Defuser verbally describes the glyph to Expert -> selects translation table!
-  // Each table maps flash color [R=0, Y=1, B=2] -> press color for even/odd strikes
-  const SIMON_GLYPHS = [
-    {
-      id: 0,
-      code: 'RETICLE',
-      desc: 'Circle with crosshair + center dot',
-      even: [2, 0, 1], // R->B, Y->R, B->Y
-      odd:  [1, 2, 0], // R->Y, Y->B, B->R
-    },
-    {
-      id: 1,
-      code: 'PRISM',
-      desc: 'Up-triangle with vertical split & top dot',
-      even: [1, 2, 0], // R->Y, Y->B, B->R
-      odd:  [2, 1, 0], // R->B, Y->Y, B->R
-    },
-    {
-      id: 2,
-      code: 'TRIDENT',
-      desc: 'Three-prong fork over horizontal bar',
-      even: [2, 1, 0], // R->B, Y->Y, B->R
-      odd:  [0, 2, 1], // R->R, Y->B, B->Y
-    },
-    {
-      id: 3,
-      code: 'HOURGLASS',
-      desc: 'Two mirrored triangles meeting at center',
-      even: [0, 2, 1], // R->R, Y->B, B->Y
-      odd:  [1, 0, 2], // R->Y, Y->R, B->B
-    },
-    {
-      id: 4,
-      code: 'COIL',
-      desc: 'Diamond enclosing horizontal wave line',
-      even: [1, 0, 2], // R->Y, Y->R, B->B
-      odd:  [2, 0, 1], // R->B, Y->R, B->Y
-    },
-    {
-      id: 5,
-      code: 'ORBIT',
-      desc: 'Slashed circle with two opposite corner dots',
-      even: [0, 1, 2], // R->R, Y->Y, B->B (direct!)
-      odd:  [2, 0, 1], // R->B, Y->R, B->Y
-    },
+  // Stage 1: Live Multimeter Bus Readings revealed once Probe #1 is plugged
+  const PATCH_READINGS = [
+    { id: 0, code: '48V SPIKE',   leaveDefault: true,  primary: [5, 11],  fallback: [0, 6]  }, // 0xA6-0xB6 (fb 0xA1-0xB1)
+    { id: 1, code: 'FLATLINE',    leaveDefault: false, primary: [0, 4],   fallback: [1, 5]  }, // 0xA1-0xA5 (fb 0xA2-0xA6)
+    { id: 2, code: 'SQUARE SYNC', leaveDefault: true,  primary: [7, 10],  fallback: [6, 11] }, // 0xB2-0xB5 (fb 0xB1-0xB6)
+    { id: 3, code: 'PHASE DRIFT', leaveDefault: false, primary: [4, 6],   fallback: [3, 11] }, // 0xA5-0xB1 (fb 0xA4-0xB6)
   ];
 
-  // Morse dictionary: beacon word -> 2-letter reply code + PIN #4 digit
-  const MORSE_TABLE = [
-    { word: 'BOMB', reply: 'OK', freq: '3.505', pinDigit: '4' },
-    { word: 'WIRE', reply: 'GO', freq: '3.515', pinDigit: '7' },
-    { word: 'SAFE', reply: 'UP', freq: '3.522', pinDigit: '2' },
-    { word: 'TICK', reply: 'NO', freq: '3.535', pinDigit: '9' },
-    { word: 'CODE', reply: 'HI', freq: '3.545', pinDigit: '5' },
-    { word: 'ZERO', reply: 'IN', freq: '3.555', pinDigit: '1' },
+  // Stage 2: 6 Schematic Board Stamps (Glyphs) -> 3-Phase Channel Mapping
+  const SIMON_GLYPHS = [
+    { id: 0, code: 'RETICLE',   desc: 'Circle with crosshair + center dot',       normal: [2, 0, 1], inverted: [1, 2, 0] },
+    { id: 1, code: 'PRISM',     desc: 'Up-triangle with vertical split & top dot', normal: [1, 2, 0], inverted: [2, 1, 0] },
+    { id: 2, code: 'TRIDENT',   desc: 'Three-prong fork over horizontal bar',      normal: [2, 1, 0], inverted: [0, 2, 1] },
+    { id: 3, code: 'HOURGLASS', desc: 'Mirrored triangles meeting at center',      normal: [0, 2, 1], inverted: [1, 0, 2] },
+    { id: 4, code: 'COIL',      desc: 'Diamond enclosing horizontal wave',         normal: [1, 0, 2], inverted: [2, 0, 1] },
+    { id: 5, code: 'ORBIT',     desc: 'Slashed circle with two corner dots',       normal: [0, 1, 2], inverted: [2, 0, 1] },
+  ];
+
+  // Stage 3: Safe Cracker Word Tables (Homophones for Normal/Hard; Distinct for Easy)
+  // mode: 'ABS' = go TO number 0..23; 'DELTA' = move N clicks from current stop!
+  // dir: +1 = CW, -1 = CCW
+  const SAFE_WORDS_EASY = [
+    { word: 'ALPHA', dir:  1, mode: 'ABS', val: 6  },
+    { word: 'BRAVO', dir: -1, mode: 'ABS', val: 18 },
+    { word: 'DELTA', dir:  1, mode: 'ABS', val: 12 },
+    { word: 'ECHO',  dir: -1, mode: 'ABS', val: 3  },
+    { word: 'KILO',  dir:  1, mode: 'ABS', val: 21 },
+    { word: 'LIMA',  dir: -1, mode: 'ABS', val: 9  },
+    { word: 'OSCAR', dir:  1, mode: 'ABS', val: 15 },
+    { word: 'TANGO', dir: -1, mode: 'ABS', val: 0  },
+  ];
+
+  const SAFE_WORDS_HOMOPHONE = [
+    // Cluster 1: TWO / TOO / TO / DO
+    { word: 'TWO',    dir:  1, mode: 'ABS',   val: 12 },
+    { word: 'TOO',    dir:  1, mode: 'DELTA', val: 10 },
+    { word: 'TO',     dir: -1, mode: 'DELTA', val: 6  },
+    { word: 'DO',     dir: -1, mode: 'ABS',   val: 6  },
+    // Cluster 2: FOUR / FOR / FORE / FLOOR
+    { word: 'FOUR',   dir:  1, mode: 'ABS',   val: 4  },
+    { word: 'FOR',    dir: -1, mode: 'DELTA', val: 9  },
+    { word: 'FORE',   dir:  1, mode: 'DELTA', val: 7  },
+    { word: 'FLOOR',  dir: -1, mode: 'ABS',   val: 18 },
+    // Cluster 3: RIGHT / WRITE / RED / READ
+    { word: 'RIGHT',  dir:  1, mode: 'DELTA', val: 8  },
+    { word: 'WRITE',  dir: -1, mode: 'ABS',   val: 15 },
+    { word: 'RED',    dir:  1, mode: 'ABS',   val: 9  },
+    { word: 'READ',   dir: -1, mode: 'DELTA', val: 5  },
+    // Cluster 4: WAIT / WEIGHT / EIGHT / ATE
+    { word: 'WAIT',   dir: -1, mode: 'ABS',   val: 21 },
+    { word: 'WEIGHT', dir:  1, mode: 'DELTA', val: 11 },
+    { word: 'EIGHT',  dir:  1, mode: 'ABS',   val: 8  },
+    { word: 'ATE',    dir: -1, mode: 'DELTA', val: 12 },
+  ];
+
+  // Stage 4: 9 Words for the CoreS3 3x3 Morse Grid (short 3-letter words + short 3-4 symbol replies!)
+  const MORSE_GRID_WORDS = [
+    { word: 'BOX', reply: 'AT', pattern: '.- -'   }, // .-- (3 symbols)
+    { word: 'SKY', reply: 'IN', pattern: '.. -.'  }, // ..-. (4 symbols)
+    { word: 'ARM', reply: 'ME', pattern: '-- .'   }, // --. (3 symbols)
+    { word: 'KEY', reply: 'NO', pattern: '-. ---' }, // -.--- (5 symbols)
+    { word: 'PIN', reply: 'UP', pattern: '..- .--.' },
+    { word: 'RED', reply: 'ON', pattern: '--- -.' }, // ----. (5 symbols)
+    { word: 'HOT', reply: 'IT', pattern: '.. -'   }, // ..- (3 symbols)
+    { word: 'RUN', reply: 'GO', pattern: '--. ---'},
+    { word: 'SET', reply: 'HI', pattern: '.... ..'},
+  ];
+
+  // 4 RGB Beacon Colors -> Grid Shift Vector (dRow, dCol)
+  const MORSE_COLORS = [
+    { id: 0, name: 'AMBER', rgb: [255, 165, 25],  dRow: -1, dCol:  0, dirLabel: 'UP'    },
+    { id: 1, name: 'GREEN', rgb: [40,  230, 95],  dRow:  1, dCol:  0, dirLabel: 'DOWN'  },
+    { id: 2, name: 'CYAN',  rgb: [40,  210, 255], dRow:  0, dCol: -1, dirLabel: 'LEFT'  },
+    { id: 3, name: 'RED',   rgb: [255, 55,  55],  dRow:  0, dCol:  1, dirLabel: 'RIGHT' },
   ];
 
   const MORSE_ALPHA = {
@@ -176,26 +311,30 @@
     Y: '-.--', Z: '--..',
   };
 
-  // Bottom OLED Subsystem Flags (bitmask mirrors uint8_t in C++)
   const FeatureFlag = Object.freeze({
-    SER: 1 << 0, // Serial Telemetry
-    PAR: 1 << 1, // Parallel Bus
-    USB: 1 << 2, // Service USB
-    NET: 1 << 3, // Network Module (Errata 7.4: mirrored header!)
+    SER: 1 << 0,
+    PAR: 1 << 1,
+    USB: 1 << 2,
+    NET: 1 << 3,
   });
 
-  // Visual jumper colors for the browser simulator (electrically plain bridges!)
   const JUMPER_COLORS = ['#f97316', '#38bdf8', '#facc15', '#a855f7'];
 
   BombSim.TICK_MS = TICK_MS;
+  BombSim.DifficultyId = DifficultyId;
+  BombSim.DIFFICULTY_PROFILES = DIFFICULTY_PROFILES;
   BombSim.GAME_CONFIG = GAME_CONFIG;
   BombSim.CAD_LAYOUT = CAD_LAYOUT;
   BombSim.GamePhase = GamePhase;
   BombSim.StageId = StageId;
   BombSim.HapticEffect = HapticEffect;
   BombSim.SoundEffect = SoundEffect;
+  BombSim.PATCH_READINGS = PATCH_READINGS;
   BombSim.SIMON_GLYPHS = SIMON_GLYPHS;
-  BombSim.MORSE_TABLE = MORSE_TABLE;
+  BombSim.SAFE_WORDS_EASY = SAFE_WORDS_EASY;
+  BombSim.SAFE_WORDS_HOMOPHONE = SAFE_WORDS_HOMOPHONE;
+  BombSim.MORSE_GRID_WORDS = MORSE_GRID_WORDS;
+  BombSim.MORSE_COLORS = MORSE_COLORS;
   BombSim.MORSE_ALPHA = MORSE_ALPHA;
   BombSim.FeatureFlag = FeatureFlag;
   BombSim.JUMPER_COLORS = JUMPER_COLORS;
