@@ -346,7 +346,7 @@
           ctx.fill();
         }
 
-        // Huge top display digit (1..4)
+        // Huge top Greek prompt (α, β, γ, δ)
         ctx.fillStyle = '#07131f';
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 2.5;
@@ -354,9 +354,9 @@
         ctx.strokeRect(24, 20, 256, 108);
 
         ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 74px Menlo, monospace';
+        ctx.font = 'bold 76px Menlo, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(String(d.memoryPromptDigit), 152, 99);
+        ctx.fillText(d.memoryPromptSymbol || 'α', 152, 99);
 
         // 4 shuffled key label boxes along bottom (Positions 1, 2, 3, 4)
         const boxW = 58, boxH = 66, startX = 24, gap = 8;

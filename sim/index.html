@@ -71,7 +71,17 @@
           <button type="button" class="tab-btn" data-tab="tab-log">Serial Log</button>
         </div>
         <div id="tab-manual" class="tab-pane active"><div id="manual-content"></div></div>
-        <div id="tab-cheat" class="tab-pane"><div id="cheat-content"></div></div>
+        <div id="tab-cheat" class="tab-pane">
+          <div class="skip-bar" style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap;">
+            <span style="font-size:11px;color:#8b949e;align-self:center;">Skip to:</span>
+            <button type="button" class="mini-btn btn-skip" data-stage="0">1:Patch</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="1">2:Simon</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="2">3:Safe</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="3">4:Morse</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="4">5:Memory</button>
+          </div>
+          <div id="cheat-content"></div>
+        </div>
         <div id="tab-log" class="tab-pane"><div id="serial-log" class="serial-log"></div></div>
       </div>
     </aside>

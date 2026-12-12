@@ -48,9 +48,16 @@ function testPatchCollisionFreedom300Seeds() {
       const tCol = bCol + m.beaconColor.dCol * m.shiftDist;
       assert.ok(tRow >= 0 && tRow <= 2 && tCol >= 0 && tCol <= 2, `Morse wrapped out of bounds on diff=${d} seed=${s}!`);
       assert.strictEqual(tRow * 3 + tCol, m.targetIdx);
+
+      // Verify Memory invariant: every round has the exact same 4 keys + '4' is present!
+      const baseSet = cfg.memoryRounds[0].labels.slice().sort().join(',');
+      assert.ok(cfg.memoryRounds[0].labels.includes('4'), 'Memory key set must contain 4');
+      for (const mr of cfg.memoryRounds) {
+        assert.strictEqual(mr.labels.slice().sort().join(','), baseSet, 'Memory key set drifted between rounds!');
+      }
     }
   }
-  console.log('PASS testPatchCollisionFreedom300Seeds + MorseNonWrapping300Seeds');
+  console.log('PASS test300SeedsInvariants (Patch + MorseNonWrap + MemoryKeySet)');
 }
 
 function testFullDefusalAtDifficulty(diffId, seed) {
@@ -135,10 +142,11 @@ function testFullDefusalAtDifficulty(diffId, seed) {
   assert.strictEqual(engine.stage, BombSim.StageId.KEYPAD);
   step(engine, inp, out, 25);
 
-  // Stage 5: KTaNE Memory on 12-Key Keypad
+  // Stage 5: KTaNE Memory on 12-Key Keypad (Greek prompt α/β/γ/δ + strict key-presence invariant!)
   for (let r = 0; r < engine.keypad.rounds.length; r++) {
     const cur = engine.keypad.rounds[r];
-    const exp = BombSim.computeMemoryExpected(r, cur.promptDigit, cur.labels, engine.keypad.history);
+    const exp = BombSim.computeMemoryExpected(r, cur.promptIdx, cur.labels, engine.keypad.history);
+    assert.ok(cur.labels.includes(exp.label), 'Expected Memory key must be on screen!');
     inp.keypadKeyPressed = exp.label;
     step(engine, inp, out, 2);
   }

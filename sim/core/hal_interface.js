@@ -100,9 +100,9 @@
         morseTxIsDash: false,
         morseTxTapCount: 0,
 
-        // Stage 5 (Keypad: KTaNE Memory)
-        memoryPromptDigit: 1,   // 1..4 big top number
-        memoryLabels: ['1', '2', '3', '4'], // 4 shuffled key labels
+        // Stage 5 (Keypad: KTaNE Memory with Greek prompt α/β/γ/δ)
+        memoryPromptSymbol: 'α',
+        memoryLabels: ['1', '2', '3', '4'],
         memoryRound: 0,
         memoryTotalRounds: 4,
       },

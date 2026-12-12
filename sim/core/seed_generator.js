@@ -160,18 +160,21 @@
     };
 
     // 7. Stage 5 — Keypad (KTaNE Memory, 3..5 rounds)
-    const memoryKeyPool = diff.memoryIncludeSymbols
-      ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
-      : ['1', '2', '3', '4'];
+    // Pick ONE fixed set of 4 keys per game (always including '4'), then shuffle
+    // those EXACT 4 keys each round so "same KEY as Round N" is ALWAYS on screen!
+    const MEMORY_PROMPTS = ['α', 'β', 'γ', 'δ'];
+    let gameKeySet;
+    if (diff.memoryIncludeSymbols) {
+      const others = shuffleWithRng(['1', '2', '3', '5', '6', '7', '8', '9', '*', '0', '#'], rng).slice(0, 3);
+      gameKeySet = ['4'].concat(others);
+    } else {
+      gameKeySet = ['1', '2', '3', '4'];
+    }
     const memoryRounds = [];
     for (let r = 0; r < diff.memoryRounds; r++) {
-      const promptDigit = rng.range(1, 5); // 1, 2, 3, 4
-      const labels = shuffleWithRng(memoryKeyPool, rng).slice(0, 4);
-      // Ensure '4' is present on rounds where rule says "press label 4" (Rounds 2 & 3)
-      if ((r === 1 || r === 2) && labels.indexOf('4') === -1) {
-        labels[rng.range(0, 4)] = '4';
-      }
-      memoryRounds.push({ promptDigit, labels });
+      const promptIdx = rng.range(0, 4); // 0=α, 1=β, 2=γ, 3=δ
+      const labels = shuffleWithRng(gameKeySet, rng);
+      memoryRounds.push({ promptIdx, promptSymbol: MEMORY_PROMPTS[promptIdx], labels });
     }
 
     return {

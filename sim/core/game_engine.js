@@ -65,6 +65,20 @@
         this.keypad = BombSim.createKeypadState(this.config);
       },
 
+      // Dev / GM helper: skip straight to any stage (0..4) for playtesting
+      jumpToStage(targetStage) {
+        if (this.phase === Phase.ARMED_CLOSED) this.phase = Phase.RUNNING;
+        this.stage = Math.max(Stage.PATCH, Math.min(Stage.KEYPAD, targetStage));
+        this.patch.solved  = this.stage > Stage.PATCH;
+        this.simon.solved  = this.stage > Stage.SIMON;
+        this.safe.solved   = this.stage > Stage.SAFE;
+        this.morse.solved  = this.stage > Stage.MORSE;
+        this.keypad.solved = false;
+        this.keypad.roundIdx = 0;
+        this.keypad.history.length = 0;
+        this.transitionMs = 220;
+      },
+
       tick(inp, out, dtMs) {
         const Haptic = BombSim.HapticEffect;
         const Sfx = BombSim.SoundEffect;

@@ -71,7 +71,7 @@
 
       <div class="manual-section">
         <h4>Stage 4 — RGB Morse &amp; 3×3 Grid</h4>
-        <p>Each repetition starts with a brief <b>WHITE sync blip</b> before the 3 colored Morse letters. ${diff.morseUseColorOffset
+        <p>Long dark pause (~3s) separates each repetition of the 3 colored Morse letters. ${diff.morseUseColorOffset
           ? `Find the Morsed word in the CoreS3 3×3 grid, then shift by <b>LED color</b> (no wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>${diff.morseAllowDoubleShift ? ' (<b>SER+</b> shifts <b>2 cells</b>!)' : ''}. Tap that cell's Morse reply!`
           : 'Find the Morsed word on the CoreS3 3×3 grid and tap the dots/dashes shown in that cell!'}<br/>
         <i>Keycap cue: Hold &lt;${diff.morseTxDashMs}ms = <b>DOT (white)</b> · Hold past cyan click = <b>DASH (cyan)</b> · Pause 1.3s to submit.</i></p>
@@ -83,13 +83,13 @@
 
       <div class="manual-section">
         <h4>Stage 5 — Memory (${diff.memoryRounds} rounds on 12-Key Pad)</h4>
-        <p>CoreS3 shows a big digit (<b>1–4</b>) above 4 key labels (Positions 1–4 left→right). Strike resets to Round 1!</p>
+        <p>CoreS3 shows a Greek symbol (<b>α / β / γ / δ</b>) above 4 keypad keys (<b>Slots 1–4</b> left→right). Same 4 keys shuffle each round. Strike resets to Round 1!</p>
         <ul>
-          <li><b>R1:</b> 1/2→Pos 2 · 3→Pos 3 · 4→Pos 4</li>
-          <li><b>R2:</b> 1→Label <code>4</code> · 2/4→Same <b>POS</b> as R1 · 3→Pos 1</li>
-          <li><b>R3:</b> 1→Same <b>LABEL</b> as R2 · 2→Same <b>LABEL</b> as R1 · 3→Pos 3 · 4→Label <code>4</code></li>
-          ${diff.memoryRounds >= 4 ? '<li><b>R4:</b> 1→Same <b>POS</b> as R1 · 2→Pos 1 · 3/4→Same <b>POS</b> as R2</li>' : ''}
-          ${diff.memoryRounds >= 5 ? '<li><b>R5:</b> 1→R1 Label · 2→R2 Label · 3→R4 Label · 4→R3 Label</li>' : ''}
+          <li><b>R1:</b> α/β→<b>2nd slot</b> · γ→<b>3rd slot</b> · δ→<b>4th slot</b></li>
+          <li><b>R2:</b> α→key <code>4</code> · β/δ→same <b>SLOT</b> as R1 · γ→<b>1st slot</b></li>
+          <li><b>R3:</b> α→same <b>KEY</b> as R2 · β→same <b>KEY</b> as R1 · γ→<b>3rd slot</b> · δ→key <code>4</code></li>
+          ${diff.memoryRounds >= 4 ? '<li><b>R4:</b> α→same <b>SLOT</b> as R1 · β→<b>1st slot</b> · γ/δ→same <b>SLOT</b> as R2</li>' : ''}
+          ${diff.memoryRounds >= 5 ? '<li><b>R5:</b> α→R1 <b>KEY</b> · β→R2 <b>KEY</b> · γ→R4 <b>KEY</b> · δ→R3 <b>KEY</b></li>' : ''}
         </ul>
       </div>
     `;
@@ -120,7 +120,7 @@
     const memCur = engine.keypad.rounds[Math.min(engine.keypad.roundIdx, engine.keypad.rounds.length - 1)];
     const memExp = engine.keypad.solved
       ? 'DONE'
-      : BombSim.computeMemoryExpected(engine.keypad.roundIdx, memCur.promptDigit, memCur.labels, engine.keypad.history);
+      : BombSim.computeMemoryExpected(engine.keypad.roundIdx, memCur.promptIdx, memCur.labels, engine.keypad.history);
 
     return `
       <div class="cheat-grid">
@@ -139,7 +139,7 @@
         <div><b>4. Morse:</b> Beacon <code>${cfg.morse.beaconWord}</code> (${cfg.morse.beaconColor.name}, shift=${cfg.morse.shiftDist})<br/>
           Target cell: <b>${cfg.morse.targetWord}</b> → Tap <code>${cfg.morse.targetReply}</code> (<code>${cfg.morse.targetPattern}</code>) ${engine.morse.solved ? '✅' : ''}
         </div>
-        <div><b>5. Memory (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}):</b> ${memExp === 'DONE' ? '✅' : `Press <code>${memExp.label}</code> (Pos ${memExp.posIndex + 1})`}</div>
+        <div><b>5. Memory (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, ${memCur.promptSymbol}):</b> ${memExp === 'DONE' ? '✅' : `Press key <code>${memExp.label}</code> (Slot ${memExp.posIndex + 1})`}</div>
       </div>
     `;
   }

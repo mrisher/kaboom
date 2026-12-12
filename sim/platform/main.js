@@ -66,6 +66,20 @@
     });
   });
 
+  // GM Stage Skip buttons (for rapid playtesting of any stage)
+  document.querySelectorAll('.btn-skip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetStage = parseInt(btn.dataset.stage, 10);
+      if (inp.lidClosed) {
+        inp.lidClosed = false;
+        inp.ambientLightLux = 350;
+        updateLidButton();
+      }
+      engine.jumpToStage(targetStage);
+      appendLog(`GM SKIP -> Stage ${targetStage + 1}`);
+    });
+  });
+
   function renderWireTray() {
     const pending = hal.getPendingPin();
     wireTray.innerHTML = '';
