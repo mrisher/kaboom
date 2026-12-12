@@ -1,5 +1,5 @@
 // ============================================================================
-// sim/platform/audio_synth.js — Browser-only WebAudio SFX & Haptic Audio Cue
+// sim/platform/audio_synth.js — Browser-only WebAudio SFX & Mechanical Relays
 // Replaced on CoreS3 hardware by M5.Speaker + DRV2605L I2C haptic motor.
 // ============================================================================
 (function (root) {
@@ -31,7 +31,7 @@
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.006);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + durS);
       osc.connect(gain);
       gain.connect(c.destination);
@@ -43,14 +43,14 @@
       const Sfx = BombSim.SoundEffect;
       switch (cue) {
         case Sfx.ARM_OPEN:
-          tone(440, 0.10, 'triangle', 0.09, 0.00);
-          tone(660, 0.14, 'triangle', 0.09, 0.11);
+          tone(220, 0.07, 'square', 0.07, 0.00);
+          tone(440, 0.10, 'triangle', 0.08, 0.08);
           break;
         case Sfx.TICK:
-          tone(1200, 0.025, 'square', 0.02);
+          tone(1250, 0.022, 'square', 0.02);
           break;
         case Sfx.DETENT:
-          tone(1800, 0.018, 'triangle', 0.05);
+          tone(1850, 0.016, 'triangle', 0.05);
           break;
         case Sfx.SIMON_R:
           tone(330, 0.22, 'sine', 0.10);
@@ -62,29 +62,34 @@
           tone(554, 0.22, 'sine', 0.10);
           break;
         case Sfx.KEY_BEEP:
-          tone(920, 0.05, 'sine', 0.06);
+          tone(920, 0.045, 'sine', 0.06);
           break;
         case Sfx.MORSE_TONE:
           tone(700, 0.09, 'sine', 0.07);
           break;
-        case Sfx.MODULE_OK:
-          tone(523, 0.10, 'triangle', 0.09, 0.00);
-          tone(659, 0.10, 'triangle', 0.09, 0.10);
-          tone(784, 0.18, 'triangle', 0.10, 0.20);
+        case Sfx.RELAY_SOFT:
+          // Crisp mechanical relay click (no "yay" jingle!)
+          tone(320, 0.035, 'square', 0.09, 0.00);
+          tone(180, 0.030, 'triangle', 0.07, 0.025);
+          break;
+        case Sfx.RELAY_STAGE:
+          // Heavy dual-contact solenoid clack + CRT re-sync hum
+          tone(190, 0.055, 'sawtooth', 0.11, 0.00);
+          tone(110, 0.075, 'square', 0.09, 0.045);
+          tone(680, 0.060, 'sine', 0.05, 0.12);
           break;
         case Sfx.STRIKE:
-          tone(150, 0.28, 'sawtooth', 0.12, 0.00);
-          tone(120, 0.30, 'sawtooth', 0.12, 0.14);
+          tone(150, 0.26, 'sawtooth', 0.12, 0.00);
+          tone(115, 0.28, 'sawtooth', 0.12, 0.13);
           break;
         case Sfx.DEFUSED:
-          tone(523, 0.12, 'triangle', 0.10, 0.00);
-          tone(659, 0.12, 'triangle', 0.10, 0.12);
-          tone(784, 0.12, 'triangle', 0.10, 0.24);
-          tone(1046, 0.35, 'triangle', 0.12, 0.36);
+          tone(190, 0.06, 'square', 0.10, 0.00);
+          tone(523, 0.14, 'triangle', 0.09, 0.10);
+          tone(784, 0.30, 'triangle', 0.10, 0.24);
           break;
         case Sfx.EXPLODED:
-          tone(95, 0.70, 'sawtooth', 0.16, 0.00);
-          tone(62, 0.90, 'square', 0.14, 0.08);
+          tone(90, 0.75, 'sawtooth', 0.16, 0.00);
+          tone(58, 0.90, 'square', 0.14, 0.08);
           break;
         default:
           break;

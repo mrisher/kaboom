@@ -1,17 +1,12 @@
 // ============================================================================
-// sim/core/puzzle_morse.js — Step 6a: Morse Beacon (8mm RGB LED) + TX Keycap
-// Flashes a 4-letter word on the dimmed amber beacon; player taps back the
-// 2-letter reply code from the manual on the mechanical TX switch.
+// sim/core/puzzle_morse.js — Stage 4: Morse Beacon + RF Carrier Scope TX
+// Only transmits/decodes once Stage 4 is active!
 // ============================================================================
 (function (root) {
   'use strict';
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  /**
-   * Pre-compiles a word into a flat array of [onBool, durationUnits] segments
-   * (mirrors a static uint8_t timing table in C++ firmware).
-   */
   function buildMorseTimeline(word) {
     const alpha = BombSim.MORSE_ALPHA;
     const segs = [];
@@ -19,11 +14,11 @@
       const code = alpha[word[i]] || '';
       for (let j = 0; j < code.length; j++) {
         segs.push({ on: true, units: code[j] === '-' ? 3 : 1 });
-        if (j < code.length - 1) segs.push({ on: false, units: 1 }); // Intra-letter gap
+        if (j < code.length - 1) segs.push({ on: false, units: 1 });
       }
-      if (i < word.length - 1) segs.push({ on: false, units: 3 });   // Inter-letter gap
+      if (i < word.length - 1) segs.push({ on: false, units: 3 });
     }
-    segs.push({ on: false, units: 8 }); // Word repeat pause
+    segs.push({ on: false, units: 8 });
     return segs;
   }
 
@@ -40,12 +35,11 @@
     return {
       solved: false,
       word: config.morseEntry.word,
+      freq: config.morseEntry.freq,
       expectedReply: config.morseEntry.reply,
       timeline: buildMorseTimeline(config.morseEntry.word),
       segIdx: 0,
       segTimerMs: 0,
-
-      // TX tap decoder state
       wasDown: false,
       pressMs: 0,
       releaseMs: 0,
@@ -54,27 +48,33 @@
     };
   }
 
-  function updateMorsePuzzle(st, inp, out, dtMs) {
+  function updateMorsePuzzle(st, inp, out, dtMs, active) {
     const cfg = BombSim.GAME_CONFIG;
     const Sfx = BombSim.SoundEffect;
 
-    if (st.solved) {
-      out.morseLedRgb = [30, 220, 80];    // Solid green beacon when solved
-      out.morseBtnLedRgb = [20, 140, 50];
-      out.coreScreen.morseBuffer = st.expectedReply + ' ✓';
+    out.coreDisplay.morseFreq = st.freq;
+    out.coreDisplay.morseTxDown = false;
+    out.coreDisplay.morseBeaconOn = false;
+
+    if (!active) {
+      out.morseLedRgb = st.solved ? [20, 160, 60] : [0, 0, 0];
+      out.morseBtnLedRgb = st.solved ? [12, 70, 28] : [0, 0, 0];
       return { solvedNow: false, strike: false };
     }
 
-    // --- 1. Beacon playback on 8 mm RGB LED ---
+    // 1. Beacon playback on 8 mm RGB LED
     const seg = st.timeline[st.segIdx];
     st.segTimerMs += dtMs;
     if (st.segTimerMs >= seg.units * cfg.MORSE_UNIT_MS) {
       st.segTimerMs = 0;
       st.segIdx = (st.segIdx + 1) % st.timeline.length;
     }
-    out.morseLedRgb = st.timeline[st.segIdx].on ? [255, 165, 25] : [14, 8, 2];
+    const beaconOn = st.timeline[st.segIdx].on;
+    out.coreDisplay.morseBeaconOn = beaconOn;
+    out.morseLedRgb = beaconOn ? [255, 165, 25] : [14, 8, 2];
 
-    // --- 2. TX Keycap press/release timing decoder ---
+    // 2. TX Keycap press/release decoder
+    out.coreDisplay.morseTxDown = inp.morseBtnDown;
     if (inp.morseBtnDown) {
       if (!st.wasDown) {
         st.pressMs = 0;
@@ -82,45 +82,39 @@
       }
       st.pressMs += dtMs;
       st.releaseMs = 0;
-      // Echo white/cyan on Mech Keycap LED while held
       out.morseBtnLedRgb = (st.pressMs >= cfg.MORSE_TX_DASH_THRESHOLD_MS)
         ? [80, 200, 255]
         : [230, 240, 255];
     } else {
       out.morseBtnLedRgb = [12, 16, 24];
       if (st.wasDown) {
-        // Button just released: classify dot vs dash
         const sym = (st.pressMs >= cfg.MORSE_TX_DASH_THRESHOLD_MS) ? '-' : '.';
         st.currentSymbols += sym;
         st.pressMs = 0;
         st.releaseMs = 0;
       } else if (st.currentSymbols.length > 0 || st.decodedLetters.length > 0) {
         st.releaseMs += dtMs;
-
-        // End of a letter?
         if (st.currentSymbols.length > 0 && st.releaseMs >= cfg.MORSE_TX_LETTER_GAP_MS) {
           const ch = decodeMorseLetter(st.currentSymbols);
           st.decodedLetters += ch;
-          out.eventLog.push(`Morse TX decoded '${st.currentSymbols}' -> '${ch}' (buf: ${st.decodedLetters})`);
+          out.eventLog.push(`Morse TX decoded '${st.currentSymbols}' -> '${ch}'`);
           st.currentSymbols = '';
 
-          // Auto-evaluate as soon as expected reply length is reached!
           if (st.decodedLetters.length >= st.expectedReply.length) {
             const attempt = st.decodedLetters;
             st.decodedLetters = '';
             st.releaseMs = 0;
             if (attempt === st.expectedReply) {
               st.solved = true;
-              out.eventLog.push(`MORSE SOLVED! Replied "${attempt}" to "${st.word}".`);
+              out.eventLog.push(`STAGE 4 COMPLETE -> RF reply "${attempt}" accepted.`);
               return { solvedNow: true, strike: false };
             } else {
+              out.coreDisplay.faultText = 'RF HANDSHAKE FAIL';
               out.eventLog.push(`MORSE STRIKE! Tapped "${attempt}", expected "${st.expectedReply}"`);
               return { solvedNow: false, strike: true };
             }
           }
         }
-
-        // Timeout clears stale partial buffer
         if (st.decodedLetters.length > 0 && st.releaseMs >= cfg.MORSE_TX_WORD_GAP_MS) {
           st.decodedLetters = '';
           st.currentSymbols = '';
@@ -130,7 +124,7 @@
     }
 
     st.wasDown = inp.morseBtnDown;
-    out.coreScreen.morseBuffer = (st.decodedLetters + ' ' + st.currentSymbols).trim();
+    out.coreDisplay.morseBuffer = (st.decodedLetters + ' ' + st.currentSymbols).trim();
     return { solvedNow: false, strike: false };
   }
 

@@ -1,7 +1,6 @@
 // ============================================================================
-// sim/core/puzzle_keypad.js — Step 6b: 12-Key Capacitive Touch Final PIN
-// Enter the 4-digit disarm code. '*' clears, '#' submits (or auto-submits at 4
-// digits if desired — here '#' submits OR auto-submits on 4th digit!).
+// sim/core/puzzle_keypad.js — Stage 5: Final Override PIN Auth (12-Key Pad)
+// Active only once Stages 1..4 have completed sequentially.
 // ============================================================================
 (function (root) {
   'use strict';
@@ -16,13 +15,13 @@
     };
   }
 
-  function updateKeypadPuzzle(st, inp, out, otherModulesSolved) {
+  function updateKeypadPuzzle(st, inp, out, active) {
     const Sfx = BombSim.SoundEffect;
     const Haptic = BombSim.HapticEffect;
 
-    out.coreScreen.keypadEntry = st.solved ? 'ARM OFF' : st.entry.padEnd(4, '_');
+    out.coreDisplay.keypadEntry = st.entry;
 
-    if (st.solved || !inp.keypadKeyPressed) {
+    if (!active || st.solved || !inp.keypadKeyPressed) {
       return { solvedNow: false, strike: false };
     }
 
@@ -32,7 +31,7 @@
 
     if (key === '*') {
       st.entry = '';
-      out.coreScreen.keypadEntry = '____';
+      out.coreDisplay.keypadEntry = '';
       return { solvedNow: false, strike: false };
     }
 
@@ -40,29 +39,23 @@
       if (st.entry.length < 4) {
         st.entry += key;
       }
-      out.coreScreen.keypadEntry = st.entry.padEnd(4, '_');
+      out.coreDisplay.keypadEntry = st.entry;
       return { solvedNow: false, strike: false };
     }
 
     if (key === '#') {
       if (st.entry.length < 4) {
-        out.eventLog.push(`KEYPAD: Enter 4 digits before pressing # (have "${st.entry}")`);
         return { solvedNow: false, strike: false };
-      }
-      if (!otherModulesSolved) {
-        st.entry = '';
-        out.eventLog.push('KEYPAD STRIKE! Disarm all 4 other modules before entering final PIN!');
-        return { solvedNow: false, strike: true };
       }
       if (st.entry === st.targetPin) {
         st.solved = true;
-        out.coreScreen.keypadEntry = 'DISARMED';
-        out.eventLog.push(`KEYPAD SOLVED! Final PIN ${st.targetPin} accepted.`);
+        out.eventLog.push(`STAGE 5 COMPLETE -> Override PIN ${st.targetPin} accepted.`);
         return { solvedNow: true, strike: false };
       } else {
         const bad = st.entry;
         st.entry = '';
-        out.coreScreen.keypadEntry = '____';
+        out.coreDisplay.keypadEntry = '';
+        out.coreDisplay.faultText = 'AUTH DENIED';
         out.eventLog.push(`KEYPAD STRIKE! Wrong PIN "${bad}" (expected ${st.targetPin})`);
         return { solvedNow: false, strike: true };
       }

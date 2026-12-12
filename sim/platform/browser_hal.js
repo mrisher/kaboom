@@ -35,9 +35,7 @@
     const L = BombSim.CAD_LAYOUT;
     const dom = {};
 
-    // Interactive patch editing state
-    let selectedWireColor = -1; // Wire currently being re-patched
-    let pendingFromPin = -1;    // First socket clicked while re-patching
+    let pendingPin = -1; // First socket clicked while inserting a jumper bridge
     let hapticTimer = 0;
 
     // 1. 4-Digit 7-Segment Clock
@@ -47,7 +45,7 @@
     dom.clock.innerHTML = `<span class="clock-ghost">88:88</span><span class="clock-val">--:--</span>`;
     stageEl.appendChild(dom.clock);
 
-    // 2. 5-LED RGB Strip (Kitronik 35129)
+    // 2. 5-LED RGB Strip (Kitronik 35129 = 5-Strike Hazard Bar)
     dom.led5 = document.createElement('div');
     dom.led5.className = 'hw-widget hw-ledbar hw-led5';
     applyBox(dom.led5, mmRectToPct(L.led5.x, L.led5.y, L.led5.w, L.led5.h));
@@ -60,7 +58,7 @@
     }
     stageEl.appendChild(dom.led5);
 
-    // 3. 10-LED RGB Stick (Grove 31274)
+    // 3. 10-LED RGB Stick (Grove 31274 = Nitroglycerine Agitation Bar)
     dom.led10 = document.createElement('div');
     dom.led10.className = 'hw-widget hw-ledbar hw-led10';
     applyBox(dom.led10, mmRectToPct(L.led10.x, L.led10.y, L.led10.w, L.led10.h));
@@ -73,31 +71,15 @@
     }
     stageEl.appendChild(dom.led10);
 
-    // 4. M5Stack CoreS3 2.0" IPS Screen
-    dom.cores3 = document.createElement('div');
-    dom.cores3.className = 'hw-widget hw-cores3';
-    applyBox(dom.cores3, mmRectToPct(L.cores3.x, L.cores3.y, L.cores3.w, L.cores3.h));
-    dom.cores3.innerHTML = `
-      <div class="cs3-strikes">
-        <span class="strike-box">X</span>
-        <span class="strike-box">X</span>
-        <span class="strike-box">X</span>
-      </div>
-      <div class="cs3-status">STANDBY</div>
-      <div class="cs3-sub">OPEN LID TO ARM</div>
-      <div class="cs3-live">
-        <span class="cs3-pin">PIN: ____</span>
-        <span class="cs3-morse"></span>
-      </div>
-      <div class="cs3-mods">
-        <span class="mod-pill">PTC</span>
-        <span class="mod-pill">SMN</span>
-        <span class="mod-pill">SAF</span>
-        <span class="mod-pill">MRS</span>
-        <span class="mod-pill">PIN</span>
-      </div>
-    `;
-    stageEl.appendChild(dom.cores3);
+    // 4. M5Stack CoreS3 2.0" IPS Screen -> True 320x240 Diegetic CRT Canvas!
+    dom.cores3Wrap = document.createElement('div');
+    dom.cores3Wrap.className = 'hw-widget hw-cores3-wrap';
+    applyBox(dom.cores3Wrap, mmRectToPct(L.cores3.x, L.cores3.y, L.cores3.w, L.cores3.h));
+    dom.cores3Canvas = document.createElement('canvas');
+    dom.cores3Canvas.className = 'hw-cores3-canvas';
+    dom.cores3Wrap.appendChild(dom.cores3Canvas);
+    stageEl.appendChild(dom.cores3Wrap);
+    const coreRenderer = BombSim.createCoreS3Renderer(dom.cores3Canvas);
 
     // 5. Simon 3x Horizontal Illuminated LED Buttons
     dom.simonBtns = [];
@@ -121,7 +103,7 @@
     // 6. 24-LED Circular Ring + Interactive Safe Dial Knob
     dom.ringLeds = [];
     for (let i = 0; i < 24; i++) {
-      const angDeg = 90 - i * 15; // 12 o'clock = 0, clockwise
+      const angDeg = 90 - i * 15;
       const angRad = (angDeg * Math.PI) / 180;
       const lx = L.dial.x + L.dial.ringR * Math.cos(angRad);
       const ly = L.dial.y + L.dial.ringR * Math.sin(angRad);
@@ -149,7 +131,7 @@
     });
     stageEl.appendChild(dom.dialKnob);
 
-    // 7. FH206 2x6 Patchboard Socket Grid + SVG Jumper Overlay
+    // 7. Empty-Start FH206 2x6 Patchboard Socket Grid + SVG Jumper Overlay
     dom.patchGrid = document.createElement('div');
     dom.patchGrid.className = 'hw-widget hw-patch-grid';
     applyBox(dom.patchGrid, mmRectToPct(L.patch.x, L.patch.y, L.patch.w, L.patch.h));
@@ -158,7 +140,7 @@
 
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 6; col++) {
-        const pinIdx = row * 6 + col; // 0..5 = A1..A6, 6..11 = B1..B6
+        const pinIdx = row * 6 + col; // 0..5 = 0xA1..0xA6, 6..11 = 0xB1..0xB6
         const pinX = L.patch.x + (col - 2.5) * L.patch.pitch;
         const pinY = L.patch.y + (row === 0 ? 1.27 : -1.27);
         const cx = L.CENTER_X_PX + pinX * L.PX_PER_MM;
@@ -169,7 +151,7 @@
         sock.type = 'button';
         sock.className = 'patch-socket';
         sock.dataset.pin = String(pinIdx);
-        sock.title = `Socket ${BombSim.pinName(pinIdx)}`;
+        sock.title = `Socket ${BombSim.pinName(pinIdx)} (click two sockets to bridge)`;
         sock.addEventListener('click', () => handleSocketClick(pinIdx));
         dom.patchGrid.appendChild(sock);
         dom.patchSockets.push(sock);
@@ -177,7 +159,6 @@
     }
     stageEl.appendChild(dom.patchGrid);
 
-    // SVG layer for curved solid-core jumper wires
     const svgNS = 'http://www.w3.org/2000/svg';
     dom.wireSvg = document.createElementNS(svgNS, 'svg');
     dom.wireSvg.setAttribute('class', 'hw-wire-svg');
@@ -242,127 +223,104 @@
     dom.lidOpenBtn = dom.lidCover.querySelector('.lid-open-btn');
     stageEl.appendChild(dom.lidCover);
 
-    // --- Patchboard interactive logic ---
+    // --- Empty-Start Patchboard Bridge Controls ---
     let onPatchUiUpdate = null;
 
-    function handleSocketClick(pinIdx) {
-      // If we are holding a selected wire, plug into pinIdx
-      if (selectedWireColor >= 0) {
-        const w = inp.patchWires.find(x => x.colorId === selectedWireColor);
-        if (!w) return;
-        // Reject if pin is already occupied by another wire
-        const occupied = inp.patchWires.some(
-          x => x.colorId !== selectedWireColor && (x.fromPin === pinIdx || x.toPin === pinIdx)
-        );
-        if (occupied) return;
-
-        if (pendingFromPin < 0) {
-          pendingFromPin = pinIdx;
-          w.fromPin = pinIdx;
-          w.toPin = -1;
-        } else if (pendingFromPin !== pinIdx) {
-          w.fromPin = pendingFromPin;
-          w.toPin = pinIdx;
-          selectedWireColor = -1;
-          pendingFromPin = -1;
-          inp.patchChanged = true;
-        }
-        renderPatchWires();
-        if (onPatchUiUpdate) onPatchUiUpdate();
-        return;
-      }
-
-      // Otherwise, clicking a socket with a wire pulls that wire!
-      const w = inp.patchWires.find(x => x.fromPin === pinIdx || x.toPin === pinIdx);
-      if (w) {
-        pullWire(w.colorId);
-      }
+    function isPinOccupied(pinIdx) {
+      return inp.patchBridges.some(b => b.fromPin === pinIdx || b.toPin === pinIdx);
     }
 
-    function pullWire(colorId) {
-      const w = inp.patchWires.find(x => x.colorId === colorId);
-      if (!w) return;
-      w.fromPin = -1;
-      w.toPin = -1;
-      selectedWireColor = -1;
-      pendingFromPin = -1;
-      inp.patchChanged = true;
+    function addBridge(pinA, pinB) {
+      if (pinA === pinB || pinA < 0 || pinB < 0) return false;
+      if (isPinOccupied(pinA) || isPinOccupied(pinB)) return false;
+      const br = { fromPin: pinA, toPin: pinB };
+      inp.patchBridges.push(br);
+      inp.patchAdded = br;
+      pendingPin = -1;
+      renderPatchWires();
+      if (onPatchUiUpdate) onPatchUiUpdate();
+      return true;
+    }
+
+    function removeBridgeAt(idx) {
+      if (idx < 0 || idx >= inp.patchBridges.length) return;
+      const [removed] = inp.patchBridges.splice(idx, 1);
+      inp.patchRemoved = removed;
+      pendingPin = -1;
       renderPatchWires();
       if (onPatchUiUpdate) onPatchUiUpdate();
     }
 
-    function startRepatch(colorId) {
-      const w = inp.patchWires.find(x => x.colorId === colorId);
-      if (!w) return;
-      w.fromPin = -1;
-      w.toPin = -1;
-      selectedWireColor = colorId;
-      pendingFromPin = -1;
+    function handleSocketClick(pinIdx) {
+      // Clicking an already-occupied socket removes that jumper
+      const existingIdx = inp.patchBridges.findIndex(b => b.fromPin === pinIdx || b.toPin === pinIdx);
+      if (existingIdx >= 0) {
+        removeBridgeAt(existingIdx);
+        return;
+      }
+
+      if (pendingPin < 0) {
+        pendingPin = pinIdx;
+      } else if (pendingPin === pinIdx) {
+        pendingPin = -1; // Cancel
+      } else {
+        addBridge(pendingPin, pinIdx);
+        return;
+      }
       renderPatchWires();
       if (onPatchUiUpdate) onPatchUiUpdate();
     }
 
     function renderPatchWires() {
       dom.wireSvg.innerHTML = '';
-      dom.patchSockets.forEach(s => {
+      dom.patchSockets.forEach((s, idx) => {
         s.classList.remove('occupied', 'pending', 'selectable');
-        if (selectedWireColor >= 0) s.classList.add('selectable');
+        if (idx === pendingPin) s.classList.add('pending');
+        else if (isPinOccupied(idx)) s.classList.add('occupied');
+        else if (pendingPin >= 0) s.classList.add('selectable');
       });
 
-      inp.patchWires.forEach(w => {
-        const col = BombSim.WIRE_COLORS[w.colorId].hex;
-        if (w.fromPin >= 0) {
-          dom.patchSockets[w.fromPin].classList.add(w.toPin < 0 ? 'pending' : 'occupied');
-        }
-        if (w.toPin >= 0) {
-          dom.patchSockets[w.toPin].classList.add('occupied');
-        }
-        if (w.fromPin >= 0 && w.toPin >= 0) {
-          const p1 = socketCentersPx[w.fromPin];
-          const p2 = socketCentersPx[w.toPin];
-          const midX = (p1.x + p2.x) / 2 + (w.colorId - 1.5) * 7;
-          const midY = (p1.y + p2.y) / 2 - 22 - w.colorId * 5;
+      inp.patchBridges.forEach((b, idx) => {
+        const col = BombSim.JUMPER_COLORS[idx % BombSim.JUMPER_COLORS.length];
+        const p1 = socketCentersPx[b.fromPin];
+        const p2 = socketCentersPx[b.toPin];
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2 - 22 - idx * 7;
 
-          const path = document.createElementNS(svgNS, 'path');
-          path.setAttribute('d', `M ${p1.x} ${p1.y} Q ${midX} ${midY} ${p2.x} ${p2.y}`);
-          path.setAttribute('stroke', col);
-          path.setAttribute('stroke-width', '5.5');
-          path.setAttribute('fill', 'none');
-          path.setAttribute('stroke-linecap', 'round');
-          path.setAttribute('class', 'jumper-wire');
-          path.style.pointerEvents = 'stroke';
-          path.style.cursor = 'pointer';
-          path.addEventListener('click', () => pullWire(w.colorId));
-          dom.wireSvg.appendChild(path);
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d', `M ${p1.x} ${p1.y} Q ${midX} ${midY} ${p2.x} ${p2.y}`);
+        path.setAttribute('stroke', col);
+        path.setAttribute('stroke-width', '5.5');
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke-linecap', 'round');
+        path.style.pointerEvents = 'stroke';
+        path.style.cursor = 'pointer';
+        path.addEventListener('click', () => removeBridgeAt(idx));
+        dom.wireSvg.appendChild(path);
 
-          // Plug endpoints
-          [p1, p2].forEach(pt => {
-            const c = document.createElementNS(svgNS, 'circle');
-            c.setAttribute('cx', pt.x);
-            c.setAttribute('cy', pt.y);
-            c.setAttribute('r', '4.2');
-            c.setAttribute('fill', col);
-            c.setAttribute('stroke', '#111');
-            c.setAttribute('stroke-width', '1.4');
-            dom.wireSvg.appendChild(c);
-          });
-        }
+        [p1, p2].forEach(pt => {
+          const c = document.createElementNS(svgNS, 'circle');
+          c.setAttribute('cx', pt.x);
+          c.setAttribute('cy', pt.y);
+          c.setAttribute('r', '4.2');
+          c.setAttribute('fill', col);
+          c.setAttribute('stroke', '#111');
+          c.setAttribute('stroke-width', '1.4');
+          dom.wireSvg.appendChild(c);
+        });
       });
     }
 
-    // --- Render OutputState every tick ---
     function render(out, engine) {
-      // Lid overlay
       dom.lidCover.classList.toggle('hidden', !inp.lidClosed);
 
       // Clock
       const txt = out.clockText;
       const sep = out.clockColon ? ':' : ' ';
-      const clockVal = dom.clock.querySelector('.clock-val');
-      clockVal.textContent = txt.slice(0, 2) + sep + txt.slice(2, 4);
+      dom.clock.querySelector('.clock-val').textContent = txt.slice(0, 2) + sep + txt.slice(2, 4);
       dom.clock.classList.toggle('urgent', out.clockBlink);
 
-      // 5-LED Strip [0..4] & 10-LED Stick [5..14]
+      // 5-LED Strike Hazard Bar [0..4] & 10-LED Nitroglycerine Bar [5..14]
       for (let i = 0; i < 5; i++) {
         const [r, g, b] = out.stripRgb[i];
         const lit = r + g + b > 40;
@@ -376,27 +334,17 @@
         dom.led10Cells[k].style.boxShadow = lit ? `0 0 10px rgb(${r},${g},${b})` : 'none';
       }
 
-      // CoreS3 screen
-      const cs = out.coreScreen;
-      const strikeEls = dom.cores3.querySelectorAll('.strike-box');
-      strikeEls.forEach((el, idx) => el.classList.toggle('lit', idx < cs.strikes));
-      dom.cores3.querySelector('.cs3-status').textContent = cs.statusLine;
-      dom.cores3.querySelector('.cs3-sub').textContent = cs.subLine;
-      dom.cores3.querySelector('.cs3-pin').textContent = `PIN: ${cs.keypadEntry || '____'}`;
-      dom.cores3.querySelector('.cs3-morse').textContent = cs.morseBuffer ? `TX: ${cs.morseBuffer}` : '';
-      const modEls = dom.cores3.querySelectorAll('.mod-pill');
-      modEls.forEach((el, idx) => el.classList.toggle('solved', !!cs.modulesSolved[idx]));
-      dom.cores3.classList.toggle('phase-defused', cs.phase === BombSim.GamePhase.DEFUSED);
-      dom.cores3.classList.toggle('phase-exploded', cs.phase === BombSim.GamePhase.EXPLODED);
+      // CoreS3 320x240 Diegetic CRT Canvas
+      coreRenderer.render(out.coreDisplay);
 
-      // Simon button LEDs
+      // Simon Buttons
       dom.simonBtns.forEach((btn, idx) => {
         const br = out.simonLed[idx];
         btn.classList.toggle('lit', br > 0.5);
         btn.style.opacity = String(0.65 + br * 0.35);
       });
 
-      // 24-LED Circular Ring + Dial angle
+      // 24-LED Circular Ring & Dial Knob
       for (let i = 0; i < 24; i++) {
         const br = out.ringLed[i];
         dom.ringLeds[i].style.opacity = String(Math.max(0.08, br));
@@ -418,17 +366,15 @@
       dom.morseBtn.style.boxShadow = bLit ? `inset 0 0 14px rgb(${br2},${bg2},${bb2}), 0 0 12px rgb(${br2},${bg2},${bb2})` : '';
 
       // Sound & Haptic cues
-      if (out.soundCue) {
-        audioSynth.playSound(out.soundCue);
-      }
+      if (out.soundCue) audioSynth.playSound(out.soundCue);
       if (out.hapticCue) {
         const H = BombSim.HapticEffect;
-        const isBig = out.hapticCue === H.STRIKE || out.hapticCue === H.WARNING;
+        const isBig = out.hapticCue === H.STRIKE || out.hapticCue === H.WARNING || out.hapticCue === H.RELAY_CLACK;
         stageEl.classList.remove('shake-soft', 'shake-hard');
         void stageEl.offsetWidth;
         stageEl.classList.add(isBig ? 'shake-hard' : 'shake-soft');
         clearTimeout(hapticTimer);
-        hapticTimer = setTimeout(() => stageEl.classList.remove('shake-soft', 'shake-hard'), isBig ? 320 : 90);
+        hapticTimer = setTimeout(() => stageEl.classList.remove('shake-soft', 'shake-hard'), isBig ? 260 : 80);
       }
     }
 
@@ -436,10 +382,10 @@
       dom,
       render,
       renderPatchWires,
-      pullWire,
-      startRepatch,
-      getPatchSelection: () => ({ selectedWireColor, pendingFromPin }),
-      clearPatchSelection: () => { selectedWireColor = -1; pendingFromPin = -1; renderPatchWires(); },
+      addBridge,
+      removeBridgeAt,
+      clearPatchBoard: () => { inp.patchBridges.length = 0; pendingPin = -1; renderPatchWires(); },
+      getPendingPin: () => pendingPin,
       setOnPatchUiUpdate: fn => { onPatchUiUpdate = fn; },
     };
   }

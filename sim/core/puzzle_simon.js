@@ -1,71 +1,59 @@
 // ============================================================================
-// sim/core/puzzle_simon.js — Step 4: 3-Button Simon (Red=0, Yellow=1, Blue=2)
-// Uses KTaNE-style rule translation based on Serial Vowel + Current Strikes!
+// sim/core/puzzle_simon.js — Stage 2: 3-Button Simon + CoreS3 Cryptic Glyph
+// Translation table is selected by the weird vector glyph displayed on CoreS3
+// and whether current strikes are EVEN (0/2/4) or ODD (1/3).
 // ============================================================================
 (function (root) {
   'use strict';
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  // Translation tables: flashColor (0=R, 1=Y, 2=B) -> expectedPressColor
-  const TABLE_VOWEL = [
-    [2, 0, 1], // 0 strikes: R->B, Y->R, B->Y
-    [1, 2, 0], // 1 strike:  R->Y, Y->B, B->R
-    [0, 2, 1], // 2 strikes: R->R, Y->B, B->Y
-  ];
-
-  const TABLE_NO_VOWEL = [
-    [1, 2, 0], // 0 strikes: R->Y, Y->B, B->R
-    [2, 1, 0], // 1 strike:  R->B, Y->Y, B->R
-    [1, 0, 2], // 2 strikes: R->Y, Y->R, B->B
-  ];
-
-  function translateSimonColor(flashColor, serialHasVowel, strikes) {
-    const row = Math.min(2, Math.max(0, strikes));
-    return serialHasVowel ? TABLE_VOWEL[row][flashColor] : TABLE_NO_VOWEL[row][flashColor];
+  function translateSimonColor(flashColor, glyphId, strikes) {
+    const g = BombSim.SIMON_GLYPHS[glyphId % BombSim.SIMON_GLYPHS.length];
+    return (strikes % 2 === 0) ? g.even[flashColor] : g.odd[flashColor];
   }
 
   function createSimonState(config) {
     return {
       solved: false,
+      glyphId: config.simonGlyphId,
       sequence: config.simonSequence.slice(),
-      serialHasVowel: config.serialHasVowel,
-      stage: 1,           // Current sequence length 1..4
-      inputIdx: 0,        // Player's progress in current stage
-      flashIdx: 0,        // Index currently flashing
-      flashTimerMs: 600,  // Countdown for flash playback
+      stage: 1,
+      inputIdx: 0,
+      flashIdx: 0,
+      flashTimerMs: 650,
       flashLit: false,
-      idleMs: 0,          // Replays flash sequence when idle
+      idleMs: 0,
       feedbackBtn: -1,
       feedbackMs: 0,
     };
   }
 
-  function updateSimonPuzzle(st, inp, out, strikes, dtMs) {
+  function updateSimonPuzzle(st, inp, out, strikes, dtMs, active) {
     const cfg = BombSim.GAME_CONFIG;
     const Sfx = BombSim.SoundEffect;
     const btnSfx = [Sfx.SIMON_R, Sfx.SIMON_Y, Sfx.SIMON_B];
 
-    // Default LEDs off
     out.simonLed[0] = 0;
     out.simonLed[1] = 0;
     out.simonLed[2] = 0;
+    out.coreDisplay.simonGlyphId = st.glyphId;
+    out.coreDisplay.simonFlashingColor = -1;
 
-    if (st.solved) {
-      // Gentle steady glow on all 3 LEDs when solved
-      out.simonLed[0] = 0.25;
-      out.simonLed[1] = 0.25;
-      out.simonLed[2] = 0.25;
+    if (!active) {
+      if (st.solved) {
+        out.simonLed[0] = 0.2;
+        out.simonLed[1] = 0.2;
+        out.simonLed[2] = 0.2;
+      }
       return { solvedNow: false, strike: false };
     }
 
-    // Handle active button feedback glow
     if (st.feedbackMs > 0) {
       st.feedbackMs = Math.max(0, st.feedbackMs - dtMs);
       if (st.feedbackBtn >= 0) out.simonLed[st.feedbackBtn] = 1.0;
     }
 
-    // Check player button presses (0=R, 1=Y, 2=B)
     for (let b = 0; b < 3; b++) {
       if (inp.simonBtnPressed[b]) {
         st.idleMs = 0;
@@ -74,36 +62,35 @@
         out.simonLed[b] = 1.0;
         out.soundCue = btnSfx[b];
 
-        const expected = translateSimonColor(st.sequence[st.inputIdx], st.serialHasVowel, strikes);
+        const expected = translateSimonColor(st.sequence[st.inputIdx], st.glyphId, strikes);
         if (b === expected) {
           st.inputIdx++;
           if (st.inputIdx >= st.stage) {
             if (st.stage >= cfg.SIMON_MAX_STAGE) {
               st.solved = true;
-              out.eventLog.push('SIMON SOLVED! All 4 stages complete.');
+              out.eventLog.push('STAGE 2 COMPLETE -> Relay switching to Stage 3 (Safe).');
               return { solvedNow: true, strike: false };
             }
             st.stage++;
             st.inputIdx = 0;
             st.flashIdx = 0;
             st.flashLit = false;
-            st.flashTimerMs = 800; // Brief pause before next longer sequence
-            out.eventLog.push(`Simon stage ${st.stage - 1} cleared -> stage ${st.stage}/${cfg.SIMON_MAX_STAGE}`);
+            st.flashTimerMs = 800;
+            out.eventLog.push(`Simon sequence ${st.stage - 1}/${cfg.SIMON_MAX_STAGE} accepted.`);
           }
         } else {
-          // Strike! Reset player input for current stage and replay sequence
           st.inputIdx = 0;
           st.flashIdx = 0;
           st.flashLit = false;
           st.flashTimerMs = 1000;
           const names = ['RED', 'YELLOW', 'BLUE'];
+          out.coreDisplay.faultText = 'SEQUENCE REJECTED';
           out.eventLog.push(`SIMON STRIKE! Pressed ${names[b]}, expected ${names[expected]}`);
           return { solvedNow: false, strike: true };
         }
       }
     }
 
-    // Playback flash sequence while player isn't actively pressing
     if (st.feedbackMs === 0) {
       st.idleMs += dtMs;
       if (st.inputIdx === 0 || st.idleMs > 3000) {
@@ -126,7 +113,9 @@
           }
         }
         if (st.flashLit && st.flashIdx < st.stage) {
-          out.simonLed[st.sequence[st.flashIdx]] = 1.0;
+          const c = st.sequence[st.flashIdx];
+          out.simonLed[c] = 1.0;
+          out.coreDisplay.simonFlashingColor = c;
         }
       }
     }
@@ -134,8 +123,6 @@
     return { solvedNow: false, strike: false };
   }
 
-  BombSim.SIMON_TABLE_VOWEL = TABLE_VOWEL;
-  BombSim.SIMON_TABLE_NO_VOWEL = TABLE_NO_VOWEL;
   BombSim.translateSimonColor = translateSimonColor;
   BombSim.createSimonState = createSimonState;
   BombSim.updateSimonPuzzle = updateSimonPuzzle;

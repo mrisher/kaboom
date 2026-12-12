@@ -76,7 +76,7 @@ Verified against GoTronic Order n°000696398 and component datasheets:
   - `G8` → **Single-Pin Daisy-Chained LED Bars (15 LEDs total, zero extra IO pins!):**
     1. Connect `Port B` (`5V`, `GND`, `G8`) via a Grove→Male Dupont cable to the **input end** of the **5-LED ZIP Stick (`35129`)** (`5V`, `GND`, `DIN`).
     2. Solder 3 short wires (~15–20 mm, using `FCR60`) from the **output end** of the **5-LED ZIP Stick** (`5V`, `GND`, `DOUT`) to a Grove pigtail plugged into the **10-LED Grove Stick (`31274`)** (`5V`, `GND`, `SIG`).
-    3. Drive all 15 pixels as a single WS2812/NeoPixel strip on `G8`: **pixels `0–4`** = 5-LED bar (5-module defusal status—1 green LED per solved puzzle), **pixels `5–14`** = 10-LED bar (angle-independent nitroglycerine motion/agitation guard—reacts only to angular speed `> 45°/s` so you can safely flip the box 180° to read the bottom OLED).
+    3. Drive all 15 pixels as a single WS2812/NeoPixel strip on `G8`: **pixels `0–4`** = 5-LED bar (**5-Strike Hazard Counter** under 5 escalating slanted hazard bars; 5th strike detonates), **pixels `5–14`** = 10-LED bar (**angle-independent Nitroglycerine motion/agitation guard**—reacts only to angular speed `> 45°/s` so you can safely flip the box 180° to read the bottom OLED).
   - `G9` → Front-center Magnetic Reed Switch (`31349`).
 - **CoreS3 `Port C` (UART `G17`/`G18`):** 12-Key Capacitive Touch Keypad (`36630`).
 
@@ -148,7 +148,7 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 57.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×30 bolt) |
 | Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 53.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 65.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |
 | Front Catch Magnet Lugs | `X = ±32.0`, `Y ≈ -77.5` | `Ø6.2 × 3.2` pockets in both box and lid (`32 mm` away from center reed switch) |
-| Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate), font `Helvetica:style=Bold` |
+| Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate), font `Menlo:style=Bold` |
 
 ### Module Positions, Cutouts & Underside Retention Geometry
 
@@ -162,9 +162,9 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | **5-LED RGB Strip** (`35129` / `03893`) | `[-17.0, 67.0]` | `30.8 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`8 mm`) |
 | **10-LED RGB Stick** (`104020131`) | `[53.0, 67.0]` | `72.4 × 10.4` | Cradle `82.4 × 10.4`, `h = 4.0`, `-X` cable notch (`8 mm`) |
 | **Simon Red / Yellow / Blue** (`111020044/45/46`) | `[16, 37]`, `[48, 37]`, `[80, 37]` | `13.4 × 13.4` each (`32 mm` pitch) | Vertical Grove standoffs `0 × 20` pitch, `h = 6.0` each |
-| **FH206 2×6 Patch Panel** (`FH206`) | `[5.0, -10.0]` | `15.8 × 5.5` | Tight friction collar `15.8 × 5.5`, `wall = 2.2`, `h = 6.5` |
-| **Morse 8 mm RGB LED** (`104020048`) | `[-13.3, -46.0]` | `Ø8.4` | Grove standoffs `20 × 0` pitch, `h = 6.0` |
-| **Morse TX Mech Keycap** (`111020049`) | `[13.2, -46.0]` | `18.6 × 18.6` | Cradle `20.4 × 20.4`, `h = 5.5`, bottom cable notch (`12 mm`) |
+| **FH206 2×6 Patch Panel** (`FH206`) | `[7.0, -10.0]` | `15.8 × 5.5` | Tight friction collar `15.8 × 5.5`, `wall = 2.2`, `h = 6.5` |
+| **Morse 8 mm RGB LED** (`104020048`) | `[-13.8, -46.0]` | `Ø8.4` | Grove standoffs `20 × 0` pitch, `h = 6.0` |
+| **Morse TX Mech Keycap** (`111020049`) | `[13.7, -46.0]` | `18.6 × 18.6` | Cradle `20.4 × 20.4`, `h = 5.5`, bottom cable notch (`12 mm`) |
 | **DRV2605L Haptic Motor** (`105020011`) | `[-26.0, -25.0]` | *(underside only)* | Cradle `20.4 × 20.4`, `h = 5.0`, top cable notch + `20 × 0` standoffs (`h = 3.5`) |
 | **12-Key Touch Keypad** (`101020636`) | `[72.0, -32.0]` | `54.0 × 75.0` | Cradle `58.4 × 79.4`, `h = 5.5`, top cable notch (`16 mm`) |
 | **Bottom-Corner 0.96" OLED** (`104020249`) | `[68.0, 56.0]` *(bottom floor)* | `23.4 × 12.8` (`+1.0 mm` 45° outer viewing chamfer) | Interior floor cradle `43.4 × 24.4`, `h = 5.5`, `-X` cable notch (`14 mm`) |
@@ -175,9 +175,9 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
   - 12 o'clock pointer triangle at `R = 23.0..26.8 mm` (`0` index).
   - 23 remaining radial ticks every `15°`: major ticks (every 3rd LED) `R = 23.0..26.6 mm` (`1.15 mm` wide); minor ticks `R = 23.0..25.0 mm` (`0.85 mm` wide).
   - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`3.6 mm` bold font).
-- **5-LED Progression Bar (`led5_pos = [-17, 67]`):**
-  - Lowercase Greek progression **`α  β  γ  δ  ε`** inlaid above the 5-LED window (`dy = +7.6 mm`, `6.16 mm` center-to-center pitch matching the 5 LEDs, `3.8 mm` bold font).
-- **Patch Panel (`patch_pos = [5, -10]`):**
-  - Outer rounded frame centered at `[2.5, -10.0]` (`42.0 × 28.0 mm` outer / `40.0 × 26.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED left edge at `X = -17.5` and Morse TX right edge at `X = +22.5`).
-  - `A` in upper-left corner (`[-12.5, 0.0]` world) and `B` in lower-left corner (`[-12.5, -20.0]` world), `3.6 mm` bold font.
-  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.6 mm` label spacing (`±11.5 mm`) for crisp `1–6` numbers (`3.3 mm` bold font).
+- **5-LED Strike Hazard Bar (`led5_pos = [-17, 67]`):**
+  - 5 escalating slanted hazard bars (`3.2 mm` wide, heights `1.6 → 5.2 mm`, `+17°` slant) inlaid above the 5-LED window at `6.16 mm` center-to-center pitch.
+- **Patch Panel (`patch_pos = [7, -10]`):**
+  - Outer rounded frame centered at `[2.5, -10.0]` (`43.0 × 28.0 mm` outer / `41.0 × 26.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED left edge at `X = -18.0` and Morse TX right edge at `X = +23.0`).
+  - Monospace **`0xA`** in upper-left corner and **`0xB`** in lower-left corner (`Menlo:style=Bold`, `3.1 mm`).
+  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.6 mm` label spacing (`±11.5 mm`) for crisp `1–6` numbers (`3.2 mm` bold monospace).

@@ -40,7 +40,7 @@ hinge_x_offset = 65;     // Rear hinge X positions (±)
 
 /* [Multi-Color PLA Inlay Settings (mm)] */
 inlay_depth = 0.6;       // 3 layers at 0.20 mm layer height (print faceplate face-down)
-inlay_font = "Helvetica:style=Bold";
+inlay_font = "Menlo:style=Bold";
 
 /* [Module X,Y Positions from Center (mm)] */
 // Left column: Clock -> CoreS3 -> Safe Dial + 24-LED Ring
@@ -58,9 +58,9 @@ btn_yel_pos   = [ 48,  37]; // Simon Yellow LED button (111020045)
 btn_blu_pos   = [ 80,  37]; // Simon Blue LED button (111020046)
 
 // Center: FH206 2x6 Patch Panel -> Morse Beacon + Mech Keycap (aligned flush to Patch frame)
-patch_pos     = [  5, -10]; // Center: Single FH206 2x6 dual-row female header (15.7x5.4 mm)
-morse_led_pos = [-13.3, -46]; // Lower-center-left: 8mm RGB Morse LED (left edge flush with Patch inner border)
-morse_btn_pos = [ 13.2, -46]; // Lower-center-right: Grove Mech Keycap TX (right edge flush with Patch inner border)
+patch_pos     = [  7, -10]; // Center: Single FH206 2x6 dual-row female header (15.7x5.4 mm)
+morse_led_pos = [-13.8, -46]; // Lower-center-left: 8mm RGB Morse LED (left edge flush with Patch inner border)
+morse_btn_pos = [ 13.7, -46]; // Lower-center-right: Grove Mech Keycap TX (right edge flush with Patch inner border)
 
 // Underside Haptic Motor Position (Grove DRV2605L 105020011, 20x20 mm PCB, tightly coupled to faceplate)
 haptic_pos    = [-26, -25]; // Right beside Safe Dial & CoreS3 for crisp tactile detents
@@ -183,47 +183,54 @@ module dial_indicators_2d() {
 
 module patch_indicators_2d() {
     translate(patch_pos) {
-        // Outer framing box around FH206 patch panel (inner span x = -22.5 .. +17.5 -> world -17.5 .. +22.5)
-        translate([-2.5, 0])
+        // Outer framing box around FH206 patch panel (inner span x = -25.0 .. +16.0 -> world -18.0 .. +23.0)
+        translate([-4.5, 0])
             difference() {
-                offset(r = 1.5) square([39.0, 25.0], center = true);
-                offset(r = 0.5) square([39.0, 25.0], center = true);
+                offset(r = 1.5) square([40.0, 25.0], center = true);
+                offset(r = 0.5) square([40.0, 25.0], center = true);
             }
 
-        // Fanned pin leaders + crisp numbers 1..6 (Row A top, Row B bottom)
+        // Fanned pin leaders + crisp numbers 1..6 (Row 0xA top, Row 0xB bottom)
         // FH206 pins are 2.54 mm pitch -> x = -6.35 .. +6.35
         // Numbers spread to 4.6 mm pitch -> x = -11.5 .. +11.5 for crisp 0.4 mm nozzle printing
         for (col = [0 : 5]) {
             pin_x = (col - 2.5) * 2.54;
             lbl_x = (col - 2.5) * 4.6;
 
-            // Top Row (A) leader tick + column number
+            // Top Row (0xA) leader tick + column number
             line_2d([pin_x, 3.8], [lbl_x, 7.0], w = 0.85);
             translate([lbl_x, 10.0])
-                text(str(col + 1), size = 3.3, halign = "center", valign = "center", font = inlay_font);
+                text(str(col + 1), size = 3.2, halign = "center", valign = "center", font = inlay_font);
 
-            // Bottom Row (B) leader tick + column number
+            // Bottom Row (0xB) leader tick + column number
             line_2d([pin_x, -3.8], [lbl_x, -7.0], w = 0.85);
             translate([lbl_x, -10.0])
-                text(str(col + 1), size = 3.3, halign = "center", valign = "center", font = inlay_font);
+                text(str(col + 1), size = 3.2, halign = "center", valign = "center", font = inlay_font);
         }
 
-        // "A" in upper-left corner (aligned with top 1..6 row) and "B" in lower-left corner (aligned with bottom 1..6 row)
-        translate([-17.5, 10.0])
-            text("A", size = 3.6, halign = "center", valign = "center", font = inlay_font);
-        translate([-17.5, -10.0])
-            text("B", size = 3.6, halign = "center", valign = "center", font = inlay_font);
+        // "0xA" in upper-left corner and "0xB" in lower-left corner (monospace)
+        translate([-19.2, 10.0])
+            text("0xA", size = 3.1, halign = "center", valign = "center", font = inlay_font);
+        translate([-19.2, -10.0])
+            text("0xB", size = 3.1, halign = "center", valign = "center", font = inlay_font);
     }
 }
 
 module led5_indicators_2d() {
-    // 5-step lowercase Greek progression aligned to the 5 LEDs on Kitronik 35129 (pitch 6.16 mm)
-    glyphs = ["α", "β", "γ", "δ", "ε"];
+    // 5 escalating slanted hazard bars above the 5-LED Strike Counter (pitch 6.16 mm)
     translate(led5_pos) {
         for (i = [0 : 4]) {
             gx = (i - 2) * 6.16;
-            translate([gx, 7.6])
-                text(glyphs[i], size = 3.8, halign = "center", valign = "center", font = inlay_font);
+            bh = 1.6 + i * 0.9; // 1.6, 2.5, 3.4, 4.3, 5.2 mm
+            bw = 3.2;
+            skew = 0.30;        // Slanted hazard angle
+            translate([gx, 5.8])
+                polygon([
+                    [-bw/2,              0],
+                    [ bw/2,              0],
+                    [ bw/2 + bh * skew,  bh],
+                    [-bw/2 + bh * skew,  bh]
+                ]);
         }
     }
 }

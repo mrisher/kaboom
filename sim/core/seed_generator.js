@@ -1,120 +1,133 @@
 // ============================================================================
-// sim/core/seed_generator.js — Deterministic Bomb Spec & Solution Generator
-// Given a 32-bit seed, derives serial number, ports, and all 5 puzzle configs.
-// Both CoreS3 and Cardputer Adv can run this identical function!
+// sim/core/seed_generator.js — Deterministic TM-31 Bomb Spec Generator
+// Given a 32-bit seed, derives Model Series/Lot, OLED features, and exact
+// multi-step rules for all 5 sequential stages (shared by CoreS3 & Cardputer).
 // ============================================================================
 (function (root) {
   'use strict';
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // No I/O ambiguity on 0.96" OLED
-  const VOWELS  = 'AEU';
-
-  function hasVowel(str) {
-    for (let i = 0; i < str.length; i++) {
-      if (VOWELS.indexOf(str[i]) !== -1) return true;
-    }
-    return false;
-  }
-
+  // Pin encoding: 0..5 = 0xA1..0xA6, 6..11 = 0xB1..0xB6
   function pinName(pinIdx) {
-    if (pinIdx < 0) return 'UNPLUGGED';
-    if (pinIdx < 6) return 'A' + (pinIdx + 1);
-    return 'B' + (pinIdx - 5);
+    if (pinIdx < 0 || pinIdx > 11) return '--';
+    return pinIdx < 6 ? ('0xA' + (pinIdx + 1)) : ('0xB' + (pinIdx - 5));
   }
 
-  /**
-   * Generates a complete deterministic BombConfig from a 32-bit seed.
-   */
+  function pinRow(pinIdx) { return pinIdx < 6 ? 0 : 1; }   // 0=0xA, 1=0xB
+  function pinCol(pinIdx) { return (pinIdx % 6) + 1; }     // 1..6
+  function makePin(row, col) { return row * 6 + (col - 1); }
+
+  function swapRow(pinIdx) {
+    return makePin(1 - pinRow(pinIdx), pinCol(pinIdx));
+  }
+
+  function mirrorCol(pinIdx) {
+    return makePin(pinRow(pinIdx), 7 - pinCol(pinIdx));
+  }
+
+  function sameBridge(a, b) {
+    return (a.fromPin === b.fromPin && a.toPin === b.toPin) ||
+           (a.fromPin === b.toPin && a.toPin === b.fromPin);
+  }
+
+  // Step 1 Lookup Table (Cols 1-3, Power Bus Shunt): seriesIndex (0=MK2..3=MK5) x SER(on/off)
+  const STEP1_TABLE = [
+    // MK2: SER+ -> 0xA1-0xA3, SER- -> 0xA1-0xB2
+    { on: [makePin(0, 1), makePin(0, 3)], off: [makePin(0, 1), makePin(1, 2)] },
+    // MK3: SER+ -> 0xA2-0xB3, SER- -> 0xB1-0xB3
+    { on: [makePin(0, 2), makePin(1, 3)], off: [makePin(1, 1), makePin(1, 3)] },
+    // MK4: SER+ -> 0xA2-0xA3, SER- -> 0xA3-0xB1
+    { on: [makePin(0, 2), makePin(0, 3)], off: [makePin(0, 3), makePin(1, 1)] },
+    // MK5: SER+ -> 0xB1-0xB2, SER- -> 0xA2-0xB1
+    { on: [makePin(1, 1), makePin(1, 2)], off: [makePin(0, 2), makePin(1, 1)] },
+  ];
+
+  // Step 2 Lookup Table (Cols 4-6, Logic Bus Bypass): PAR(on/off) x USB(on/off)
+  function lookupStep2Raw(parOn, usbOn) {
+    if (parOn && usbOn)   return [makePin(0, 4), makePin(0, 6)]; // 0xA4-0xA6
+    if (parOn && !usbOn)  return [makePin(0, 4), makePin(1, 5)]; // 0xA4-0xB5
+    if (!parOn && usbOn)  return [makePin(0, 5), makePin(1, 6)]; // 0xA5-0xB6
+    return [makePin(1, 4), makePin(1, 6)];                       // 0xB4-0xB6
+  }
+
   function generateBombConfig(seed) {
     const rng = BombSim.createRng(seed >>> 0);
-    const PortFlag = BombSim.PortFlag;
-    const MORSE_TABLE = BombSim.MORSE_TABLE;
+    const FF = BombSim.FeatureFlag;
 
-    // 1. Serial Number: e.g. "K7A-492" (3 alphanum + '-' + 3 digits)
-    const c0 = LETTERS[rng.range(0, LETTERS.length)];
-    const c1 = String(rng.range(1, 10));
-    const c2 = LETTERS[rng.range(0, LETTERS.length)];
-    const d0 = rng.range(0, 10);
-    const d1 = rng.range(0, 10);
-    const d2 = rng.range(0, 10);
-    const serial = `${c0}${c1}${c2}-${d0}${d1}${d2}`;
-    const serialHasVowel = hasVowel(serial);
-    const lastDigit = d2;
-    const lastDigitOdd = (lastDigit % 2) === 1;
+    // 1. Model Series (MK2..MK5) & Manufacturing Lot (01..99)
+    const seriesNum = rng.range(2, 6); // 2, 3, 4, 5
+    const lotNum = rng.range(1, 100);  // 01..99
+    const lotStr = String(lotNum).padStart(2, '0');
+    const modelLot = `MK${seriesNum}-${lotStr}`;
+    const lotTens = Math.floor(lotNum / 10);
+    const lotOnes = lotNum % 10;
 
-    // 2. Port plate flags (1 to 3 ports present)
-    let portMask = 0;
-    if (rng.range(0, 2)) portMask |= PortFlag.PARALLEL;
-    if (rng.range(0, 2)) portMask |= PortFlag.SERIAL;
-    if (rng.range(0, 2)) portMask |= PortFlag.USB;
-    if (rng.range(0, 2)) portMask |= PortFlag.RJ45;
-    if (portMask === 0) portMask |= PortFlag.USB;
+    // 2. Enabled / Disabled Subsystems on Bottom OLED
+    const serOn = rng.range(0, 2) === 1;
+    const parOn = rng.range(0, 2) === 1;
+    const usbOn = rng.range(0, 2) === 1;
+    const netOn = rng.range(0, 2) === 1;
 
-    const portLabels = [];
-    if (portMask & PortFlag.PARALLEL) portLabels.push('PAR');
-    if (portMask & PortFlag.SERIAL)   portLabels.push('SER');
-    if (portMask & PortFlag.USB)      portLabels.push('USB');
-    if (portMask & PortFlag.RJ45)     portLabels.push('NET');
+    let featureMask = 0;
+    if (serOn) featureMask |= FF.SER;
+    if (parOn) featureMask |= FF.PAR;
+    if (usbOn) featureMask |= FF.USB;
+    if (netOn) featureMask |= FF.NET;
 
+    const features = [
+      { name: 'SER', on: serOn },
+      { name: 'PAR', on: parOn },
+      { name: 'USB', on: usbOn },
+      { name: 'NET', on: netOn },
+    ];
+    const enabledCount = features.filter(f => f.on).length;
     const barcodeBits = rng.nextU32();
 
-    // 3. Patchboard initial 4 jumpers on FH206 (A1..A6 = 0..5, B1..B6 = 6..11)
-    // Start with 4 clean jumpers across columns 0..3:
-    //   RED (0): A1-B1, BLUE (1): A2-B2, YELLOW (2): A3-B3, GREEN (3): A4-B4
-    const initialPatchWires = [
-      { colorId: 0, fromPin: 0, toPin: 6  }, // RED:    A1 <-> B1
-      { colorId: 1, fromPin: 1, toPin: 7  }, // BLUE:   A2 <-> B2
-      { colorId: 2, fromPin: 2, toPin: 8  }, // YELLOW: A3 <-> B3
-      { colorId: 3, fromPin: 3, toPin: 9  }, // GREEN:  A4 <-> B4
-    ];
+    // 3. Stage 1 — Empty-Start FH206 Patchboard Sequence + Errata
+    const busVoltage = rng.range(0, 2) === 1 ? 48 : 24;
+    const errata31RowSwap = (lotNum >= 50) && !usbOn; // Errata 3.1: swap 0xA<->0xB on Step 2
+    const errata74Mirror  = netOn;                    // Errata 7.4: mirror 1<->6, 2<->5, 3<->4 on ALL steps
 
-    // Patchboard rule (transparent & fun for Expert manual):
-    //   Rule 1: If PAR port present & last serial digit ODD -> Pull RED wire completely
-    //   Rule 2: Else if serial has a VOWEL -> Re-patch BLUE wire to A5 <-> B6
-    //   Rule 3: Else if SER port present -> Pull YELLOW wire completely
-    //   Rule 4: Otherwise -> Re-patch GREEN wire to A6 <-> B5
-    let patchRule;
-    if ((portMask & PortFlag.PARALLEL) && lastDigitOdd) {
-      patchRule = {
-        ruleId: 1,
-        action: 'PULL',
-        wireColorId: 0, // RED
-        targetA: -1,
-        targetB: -1,
-        summary: 'Pull RED wire (A1-B1)',
-      };
-    } else if (serialHasVowel) {
-      patchRule = {
-        ruleId: 2,
-        action: 'REPATCH',
-        wireColorId: 1, // BLUE
-        targetA: 4,     // A5
-        targetB: 11,    // B6
-        summary: 'Move BLUE wire to A5 <-> B6',
-      };
-    } else if (portMask & PortFlag.SERIAL) {
-      patchRule = {
-        ruleId: 3,
-        action: 'PULL',
-        wireColorId: 2, // YELLOW
-        targetA: -1,
-        targetB: -1,
-        summary: 'Pull YELLOW wire (A3-B3)',
-      };
-    } else {
-      patchRule = {
-        ruleId: 4,
-        action: 'REPATCH',
-        wireColorId: 3, // GREEN
-        targetA: 5,     // A6
-        targetB: 10,    // B5
-        summary: 'Move GREEN wire to A6 <-> B5',
-      };
+    const s1Entry = STEP1_TABLE[seriesNum - 2];
+    const raw1 = serOn ? s1Entry.on.slice() : s1Entry.off.slice();
+    let raw2 = lookupStep2Raw(parOn, usbOn).slice();
+
+    // Apply Errata 3.1 BEFORE Step 3 open-pin scan (so Step 3 checks actual physical occupied pins!)
+    if (errata31RowSwap) {
+      raw2 = [swapRow(raw2[0]), swapRow(raw2[1])];
     }
 
-    // 4. Simon sequence (length 4, values 0=R, 1=Y, 2=B)
+    const rawSteps = [
+      { label: 'SHUNT',  fromPin: raw1[0], toPin: raw1[1] },
+      { label: 'BYPASS', fromPin: raw2[0], toPin: raw2[1] },
+    ];
+
+    // Step 3 (ONLY on 48V bus): Lowest open 0xA pin in Cols 1-3 <-> Highest open 0xB pin in Cols 4-6
+    if (busVoltage === 48) {
+      const used = new Set([raw1[0], raw1[1], raw2[0], raw2[1]]);
+      let lowA = -1;
+      for (let c = 1; c <= 3; c++) {
+        const p = makePin(0, c);
+        if (!used.has(p)) { lowA = p; break; }
+      }
+      let highB = -1;
+      for (let c = 6; c >= 4; c--) {
+        const p = makePin(1, c);
+        if (!used.has(p)) { highB = p; break; }
+      }
+      rawSteps.push({ label: 'DISCHARGE', fromPin: lowA, toPin: highB });
+    }
+
+    // Apply Errata 7.4 (Mirrored Header) to all steps if NET+
+    const patchSteps = rawSteps.map(s => ({
+      label: s.label,
+      fromPin: errata74Mirror ? mirrorCol(s.fromPin) : s.fromPin,
+      toPin:   errata74Mirror ? mirrorCol(s.toPin)   : s.toPin,
+    }));
+
+    // 4. Stage 2 — Simon Glyph (0..5) + 4-step color sequence
+    const simonGlyphId = rng.range(0, BombSim.SIMON_GLYPHS.length);
     const simonSequence = [
       rng.range(0, 3),
       rng.range(0, 3),
@@ -122,39 +135,44 @@
       rng.range(0, 3),
     ];
 
-    // 5. Safe Cracker 3-step combo on 0..23 ring: CW -> CCW -> CW
-    // Derived cleanly from serial + port flags so Expert can compute or read it!
+    // 5. Stage 3 — Safe Cracker 3-step combo on 0..23 ring (CW -> CCW -> CW)
     const safeTargets = [
-      (d0 * 2 + 3) % 24,                         // Step 0 (CW)
-      (24 + ((d1 * 2 + 9) % 24)) % 24,           // Step 1 (CCW)
-      (d2 * 2 + (serialHasVowel ? 6 : 15)) % 24, // Step 2 (CW)
+      (lotTens * 2 + seriesNum) % 24,
+      (lotOnes * 2 + (serOn ? 11 : 5)) % 24,
+      ((lotTens + lotOnes) * 2 + (parOn ? 15 : 3)) % 24,
     ];
-    // Ensure consecutive targets are never identical
     if (safeTargets[1] === safeTargets[0]) safeTargets[1] = (safeTargets[1] + 6) % 24;
     if (safeTargets[2] === safeTargets[1]) safeTargets[2] = (safeTargets[2] + 6) % 24;
-    const safeDirs = [1, -1, 1]; // +1 = CW, -1 = CCW
+    const safeDirs = [1, -1, 1];
 
-    // 6. Morse word & reply code
-    const morseEntry = MORSE_TABLE[rng.range(0, MORSE_TABLE.length)];
+    // 6. Stage 4 — Morse word & reply
+    const morseEntry = BombSim.MORSE_TABLE[rng.range(0, BombSim.MORSE_TABLE.length)];
 
-    // 7. Final 4-Digit Disarm PIN:
-    //    Digit 1: First serial digit (c1)
-    //    Digit 2: Last serial digit (d2)
-    //    Digit 3: Count of ports on bottom plate (1..4)
-    //    Digit 4: Morse table PIN digit
-    const finalPin = `${c1}${d2}${portLabels.length}${morseEntry.pinDigit}`;
+    // 7. Stage 5 — Final 4-Digit Override PIN
+    //    [Model Series 2-5] [Lot Last Digit 0-9] [Enabled Feature Count 0-4] [Morse PIN #4]
+    const finalPin = `${seriesNum}${lotOnes}${enabledCount}${morseEntry.pinDigit}`;
 
     return {
       seed: seed >>> 0,
-      serial,
-      serialHasVowel,
-      lastDigit,
-      lastDigitOdd,
-      portMask,
-      portLabels,
+      seriesNum,
+      lotNum,
+      lotStr,
+      lotTens,
+      lotOnes,
+      modelLot,
+      serOn,
+      parOn,
+      usbOn,
+      netOn,
+      featureMask,
+      features,
+      enabledCount,
       barcodeBits,
-      initialPatchWires,
-      patchRule,
+      busVoltage,
+      errata31RowSwap,
+      errata74Mirror,
+      patchSteps,
+      simonGlyphId,
       simonSequence,
       safeTargets,
       safeDirs,
@@ -164,6 +182,7 @@
   }
 
   BombSim.pinName = pinName;
+  BombSim.sameBridge = sameBridge;
   BombSim.generateBombConfig = generateBombConfig;
 
   if (typeof module !== 'undefined' && module.exports) {

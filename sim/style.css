@@ -155,81 +155,17 @@ body {
   transition: background-color 60ms linear;
 }
 
-/* 4. CoreS3 2.0" IPS Screen */
-.hw-cores3 {
-  background: linear-gradient(180deg, #0b1220, #070b14);
+/* 4. CoreS3 2.0" IPS Screen (320x240 Diegetic CRT Canvas) */
+.hw-cores3-wrap {
+  background: #030508;
   border: 2px solid #1e293b;
   border-radius: 4px;
-  padding: 5%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow: hidden;
-  container-type: inline-size;
 }
-.hw-cores3.phase-defused  { background: linear-gradient(180deg, #072814, #04160b); border-color: #22c55e; }
-.hw-cores3.phase-exploded { background: linear-gradient(180deg, #3a0808, #1c0303); border-color: #ef4444; }
-
-.cs3-strikes {
-  display: flex;
-  justify-content: space-between;
-  gap: 6%;
-}
-.strike-box {
-  flex: 1;
-  text-align: center;
-  font-weight: 900;
-  font-size: clamp(9px, 1.3vw, 18px);
-  padding: 2% 0;
-  border: 1px solid #3b171b;
-  border-radius: 3px;
-  color: rgba(239, 68, 68, 0.2);
-  background: rgba(0,0,0,0.35);
-}
-.strike-box.lit {
-  color: #ff3b3b;
-  border-color: #ef4444;
-  background: rgba(239, 68, 68, 0.25);
-  text-shadow: 0 0 8px #ef4444;
-}
-.cs3-status {
-  text-align: center;
-  font-weight: 800;
-  font-size: clamp(8px, 1.05vw, 14px);
-  color: #f8fafc;
-}
-.cs3-sub {
-  text-align: center;
-  font-size: clamp(7px, 0.8vw, 10px);
-  color: #94a3b8;
-}
-.cs3-live {
-  display: flex;
-  justify-content: space-between;
-  font-size: clamp(7px, 0.85vw, 11px);
-  color: #38bdf8;
-  padding: 2% 4%;
-  background: rgba(15, 23, 42, 0.7);
-  border-radius: 3px;
-}
-.cs3-mods {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
-}
-.mod-pill {
-  text-align: center;
-  font-size: clamp(6px, 0.65vw, 9px);
-  font-weight: 700;
-  padding: 2px 0;
-  border-radius: 2px;
-  background: #1e293b;
-  color: #64748b;
-}
-.mod-pill.solved {
-  background: #16a34a;
-  color: #ffffff;
+.hw-cores3-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* 5. Simon Illuminated Pushbuttons */
@@ -511,31 +447,24 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #38bdf8;
+  gap: 6px;
   font-size: 12px;
   font-weight: 700;
 }
-.oled-barcode {
-  display: flex;
-  align-items: center;
-  gap: 1.5px;
-  height: 18px;
-}
-.oled-barcode span {
-  display: inline-block;
-  height: 100%;
-  background: #38bdf8;
-}
+.oled-feat.on  { color: #38bdf8; }
+.oled-feat.off { color: #334155; text-decoration: line-through; }
 
-/* Wire Tray */
+/* Wire Tray & Quick Patch Builder */
 .wire-tray {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+.wire-empty { font-size: 11px; color: #8b949e; padding: 4px 0; }
+.wire-hint  { font-size: 11px; color: #38bdf8; padding: 4px 6px; background: rgba(56,189,248,0.12); border-radius: 4px; }
 .wire-row {
   display: grid;
-  grid-template-columns: 12px 54px 1fr auto auto;
+  grid-template-columns: 12px 54px 1fr auto;
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
@@ -544,6 +473,32 @@ body {
   border-radius: 6px;
   font-size: 12px;
 }
+.patch-builder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pin-sel {
+  flex: 1;
+  background: #0d1117;
+  color: #e6edf3;
+  border: 1px solid #30363d;
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+.errata-box {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid #b45309;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #fde68a;
+}
+.glyph-svg { color: #38bdf8; vertical-align: middle; }
 .wire-row.active { border-color: #38bdf8; }
 .wire-dot { width: 10px; height: 10px; border-radius: 50%; }
 .wire-pins { color: #8b949e; font-size: 11px; }

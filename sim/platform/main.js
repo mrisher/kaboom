@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/platform/main.js — Browser Simulation Runner (Fixed 50 Hz / 20 ms Loop)
-// Connects BrowserHAL + Lab Controls + Cardputer Adv panel to BombSim engine.
+// Connects BrowserHAL + Lab Controls + TM-31 Cardputer Adv panel to engine.
 // ============================================================================
 (function () {
   'use strict';
@@ -11,14 +11,6 @@
   const out = BombSim.createOutputState();
   const audioSynth = BombSim.createAudioSynth();
   const engine = BombSim.createGameEngine(0x424f4d42);
-
-  // Copy initial jumpers into HAL input
-  function syncInitialWires() {
-    inp.patchWires = engine.config.initialPatchWires.map(w => ({ ...w }));
-    hal.clearPatchSelection();
-    renderWireTray();
-  }
-
   const hal = BombSim.createBrowserHAL(stageEl, audioSynth, inp);
 
   // --- Side Panel Elements ---
@@ -33,15 +25,27 @@
   const chkAlwaysOled = document.getElementById('chk-always-oled');
   const oledScreen = document.getElementById('bottom-oled-screen');
   const wireTray = document.getElementById('wire-tray');
+  const selPinA = document.getElementById('sel-pin-a');
+  const selPinB = document.getElementById('sel-pin-b');
+  const btnAddBridge = document.getElementById('btn-add-bridge');
   const manualContainer = document.getElementById('manual-content');
   const cheatContainer = document.getElementById('cheat-content');
   const serialLog = document.getElementById('serial-log');
   const hapticBadge = document.getElementById('haptic-badge');
 
+  // Populate quick socket dropdowns (0xA1..0xA6, 0xB1..0xB6)
+  for (let p = 0; p < 12; p++) {
+    const label = BombSim.pinName(p);
+    selPinA.add(new Option(label, String(p)));
+    selPinB.add(new Option(label, String(p)));
+  }
+  selPinA.value = '0';
+  selPinB.value = '2';
+
   manualContainer.innerHTML = BombSim.renderExpertManualHtml();
   seedInput.value = '0x' + engine.config.seed.toString(16).toUpperCase();
 
-  // Tabs (Manual / GM Solutions / Serial Log)
+  // Tabs (TM-31 Manual / GM Solutions / Serial Log)
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -51,20 +55,64 @@
     });
   });
 
-  // Lid Open/Close controls
+  function renderWireTray() {
+    const pending = hal.getPendingPin();
+    wireTray.innerHTML = '';
+
+    if (pending >= 0) {
+      const hint = document.createElement('div');
+      hint.className = 'wire-hint';
+      hint.textContent = `Holding jumper end in ${BombSim.pinName(pending)} — click a second socket on the faceplate...`;
+      wireTray.appendChild(hint);
+    }
+
+    if (inp.patchBridges.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'wire-empty';
+      empty.textContent = 'Patchboard empty — click 2 sockets on 0xA/0xB or use quick patch below.';
+      wireTray.appendChild(empty);
+      return;
+    }
+
+    inp.patchBridges.forEach((b, idx) => {
+      const col = BombSim.JUMPER_COLORS[idx % BombSim.JUMPER_COLORS.length];
+      const row = document.createElement('div');
+      row.className = 'wire-row';
+      row.innerHTML = `
+        <span class="wire-dot" style="background:${col}"></span>
+        <span class="wire-name">WIRE ${idx + 1}</span>
+        <code class="wire-pins">${BombSim.pinName(b.fromPin)} ↔ ${BombSim.pinName(b.toPin)}</code>
+        <button type="button" class="mini-btn btn-pull">Remove</button>
+      `;
+      row.querySelector('.btn-pull').addEventListener('click', () => hal.removeBridgeAt(idx));
+      wireTray.appendChild(row);
+    });
+  }
+  hal.setOnPatchUiUpdate(renderWireTray);
+
+  btnAddBridge.addEventListener('click', () => {
+    const a = parseInt(selPinA.value, 10);
+    const b = parseInt(selPinB.value, 10);
+    hal.addBridge(a, b);
+  });
+
+  function resetPhysicalBoard() {
+    hal.clearPatchBoard();
+    renderWireTray();
+    tiltSlider.value = '0';
+    inp.tiltDeg = 0;
+    inp.angularRateDegS = 0;
+  }
+
   function toggleLid() {
     const closing = !inp.lidClosed;
     inp.lidClosed = closing;
     inp.ambientLightLux = closing ? 0 : 350;
     if (closing) {
-      // Tick once immediately so engine resets seed, then resync jumpers
       engine.tick(inp, out, BombSim.TICK_MS);
       BombSim.clearEdgeInputs(inp);
       seedInput.value = '0x' + engine.config.seed.toString(16).toUpperCase();
-      syncInitialWires();
-      tiltSlider.value = '0';
-      inp.tiltDeg = 0;
-      inp.angularRateDegS = 0;
+      resetPhysicalBoard();
     }
     updateLidButton();
   }
@@ -81,9 +129,7 @@
     const parsed = parseInt(seedInput.value.trim(), 16) || parseInt(seedInput.value.trim(), 10) || 1;
     engine.reset(parsed >>> 0);
     inp.lidClosed = true;
-    inp.tiltDeg = 0;
-    tiltSlider.value = '0';
-    syncInitialWires();
+    resetPhysicalBoard();
     updateLidButton();
     appendLog(`Loaded custom seed 0x${engine.config.seed.toString(16).toUpperCase()}`);
   });
@@ -93,7 +139,7 @@
     btnMute.textContent = audioSynth.isMuted() ? 'Audio: OFF' : 'Audio: ON';
   });
 
-  // IMU Tilt Slider (calculates real angular velocity deg/s from slider movement!)
+  // Flip/Tilt Slider (angle-independent nitroglycerine velocity calculation!)
   let prevTilt = 0;
   let tiltChangedAt = performance.now();
   let jerkInjectMs = 0;
@@ -109,38 +155,11 @@
     tiltChangedAt = now;
   });
 
-  btnJerk.addEventListener('click', () => {
-    jerkInjectMs = 650;
-  });
+  btnJerk.addEventListener('click', () => { jerkInjectMs = 650; });
 
-  // Wire Tray helper (shows all 4 jumpers + Pull / Re-patch buttons)
-  function renderWireTray() {
-    const sel = hal.getPatchSelection();
-    wireTray.innerHTML = '';
-    inp.patchWires.forEach(w => {
-      const info = BombSim.WIRE_COLORS[w.colorId];
-      const row = document.createElement('div');
-      row.className = 'wire-row' + (sel.selectedWireColor === w.colorId ? ' active' : '');
-      const statusText = (w.fromPin >= 0 && w.toPin >= 0)
-        ? `${BombSim.pinName(w.fromPin)}↔${BombSim.pinName(w.toPin)}`
-        : (w.fromPin >= 0 ? `${BombSim.pinName(w.fromPin)}→?` : 'PULLED');
-      row.innerHTML = `
-        <span class="wire-dot" style="background:${info.hex}"></span>
-        <span class="wire-name">${info.name}</span>
-        <code class="wire-pins">${statusText}</code>
-        <button type="button" class="mini-btn btn-pull">Pull</button>
-        <button type="button" class="mini-btn btn-move">${sel.selectedWireColor === w.colorId ? 'Pick 2 pins' : 'Move'}</button>
-      `;
-      row.querySelector('.btn-pull').addEventListener('click', () => hal.pullWire(w.colorId));
-      row.querySelector('.btn-move').addEventListener('click', () => hal.startRepatch(w.colorId));
-      wireTray.appendChild(row);
-    });
-  }
-  hal.setOnPatchUiUpdate(renderWireTray);
-
-  // Keyboard shortcuts for ergonomic testing
+  // Keyboard shortcuts
   window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Space') {
       e.preventDefault();
       inp.morseBtnDown = true;
@@ -188,18 +207,12 @@
       oledScreen.innerHTML = `<div class="oled-hidden">Flip/tilt box slowly (&ge; 50°, &lt; 45°/s)<br/>to inspect bottom-corner OLED</div>`;
       return;
     }
-    // Build deterministic barcode bars from 32-bit barcodeBits
-    let bars = '';
-    for (let i = 0; i < 24; i++) {
-      const bit = (out.bottomOled.barcodeBits >>> i) & 1;
-      bars += `<span style="width:${bit ? 3 : 1.5}px;opacity:${bit ? 1 : 0.35}"></span>`;
-    }
+    const featHtml = out.bottomOled.features.map(
+      f => `<span class="oled-feat ${f.on ? 'on' : 'off'}">${f.name}${f.on ? '+' : '-'}</span>`
+    ).join(' ');
     oledScreen.innerHTML = `
-      <div class="oled-yellow">SN: ${out.bottomOled.serial}</div>
-      <div class="oled-blue">
-        <div class="oled-ports">${out.bottomOled.ports.map(p => `[${p}]`).join(' ')}</div>
-        <div class="oled-barcode">${bars}</div>
-      </div>
+      <div class="oled-yellow">MODEL: ${out.bottomOled.modelLot}</div>
+      <div class="oled-blue">${featHtml}</div>
     `;
   }
 
@@ -213,7 +226,6 @@
     lastFrame = now;
     accumMs += frameDt;
 
-    // Decay slider angular velocity smoothly when user pauses slider
     if (jerkInjectMs > 0) {
       jerkInjectMs = Math.max(0, jerkInjectMs - frameDt);
       inp.angularRateDegS = 145;
@@ -226,11 +238,9 @@
       engine.tick(inp, out, BombSim.TICK_MS);
       BombSim.clearEdgeInputs(inp);
 
-      if (out.eventLog.length > 0) {
-        out.eventLog.forEach(appendLog);
-      }
+      if (out.eventLog.length > 0) out.eventLog.forEach(appendLog);
       if (out.hapticCue) {
-        const names = ['IDLE', 'DETENT', 'TAP', 'SOLVED', 'WARN', 'STRIKE!', 'HEARTBEAT'];
+        const names = ['IDLE', 'DETENT', 'RELAY', 'STAGE RELAY', 'WARN', 'STRIKE!', 'HEARTBEAT'];
         hapticBadge.textContent = `DRV2605L: ${names[out.hapticCue] || 'PULSE'}`;
         hapticBadge.classList.add('active');
         setTimeout(() => hapticBadge.classList.remove('active'), 220);
@@ -241,7 +251,6 @@
       uiTickCounter++;
     }
 
-    // Update slower side-panel readouts (~10 Hz)
     if (uiTickCounter % 5 === 0) {
       tiltReadout.textContent = `${inp.tiltDeg.toFixed(0)}°`;
       rateReadout.textContent = `${inp.angularRateDegS.toFixed(0)}°/s`;
@@ -253,7 +262,7 @@
     requestAnimationFrame(loop);
   }
 
-  syncInitialWires();
+  resetPhysicalBoard();
   updateLidButton();
   engine.tick(inp, out, 0);
   hal.render(out, engine);

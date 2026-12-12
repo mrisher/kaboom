@@ -1,5 +1,5 @@
 // ============================================================================
-// sim/test_engine.js — Headless Node verification of pure sim/core/ engine
+// sim/test_engine.js — Headless Node verification of sequential 5-stage engine
 // Run with: node sim/test_engine.js
 // ============================================================================
 'use strict';
@@ -29,63 +29,89 @@ function step(engine, inp, out, count = 1) {
   }
 }
 
-function testFullDefusalFlow() {
+function testPatchInvariantsAcross200Seeds() {
+  let saw48V = 0, sawE31 = 0, sawE74 = 0, sawBothErrata = 0;
+  for (let s = 1; s <= 200; s++) {
+    const cfg = BombSim.generateBombConfig((s * 0x9e3779b1) >>> 0);
+    assert.ok(cfg.patchSteps.length === (cfg.busVoltage === 48 ? 3 : 2));
+    if (cfg.busVoltage === 48) saw48V++;
+    if (cfg.errata31RowSwap) sawE31++;
+    if (cfg.errata74Mirror) sawE74++;
+    if (cfg.errata31RowSwap && cfg.errata74Mirror) sawBothErrata++;
+
+    // Every required bridge must use distinct valid pins 0..11 with ZERO overlap
+    const usedPins = new Set();
+    for (const st of cfg.patchSteps) {
+      assert.ok(st.fromPin >= 0 && st.fromPin <= 11, `bad fromPin ${st.fromPin}`);
+      assert.ok(st.toPin >= 0 && st.toPin <= 11, `bad toPin ${st.toPin}`);
+      assert.notStrictEqual(st.fromPin, st.toPin, 'self-bridge');
+      assert.ok(!usedPins.has(st.fromPin), `pin collision on seed ${s}`);
+      assert.ok(!usedPins.has(st.toPin), `pin collision on seed ${s}`);
+      usedPins.add(st.fromPin);
+      usedPins.add(st.toPin);
+    }
+  }
+  assert.ok(saw48V > 20 && sawE31 > 10 && sawE74 > 20 && sawBothErrata > 5);
+  console.log(`PASS testPatchInvariantsAcross200Seeds (48V=${saw48V}, E3.1=${sawE31}, E7.4=${sawE74}, both=${sawBothErrata})`);
+}
+
+function testFullSequential5StageDefusal() {
   const engine = BombSim.createGameEngine(0xCAFEBABE);
   const inp = BombSim.createInputState();
   const out = BombSim.createOutputState();
 
-  // Initialize patch wires from engine config
-  inp.patchWires = engine.config.initialPatchWires.map(w => ({ ...w }));
-
-  // 1. Starts armed with lid closed
-  step(engine, inp, out, 5);
+  // 1. Starts closed -> open lid -> wait out boot transition
+  step(engine, inp, out, 3);
   assert.strictEqual(engine.phase, BombSim.GamePhase.ARMED_CLOSED);
 
-  // 2. Open lid -> RUNNING
   inp.lidClosed = false;
-  step(engine, inp, out, 1);
+  step(engine, inp, out, 20); // 400 ms clears boot glitch
   assert.strictEqual(engine.phase, BombSim.GamePhase.RUNNING);
+  assert.strictEqual(engine.stage, BombSim.StageId.PATCH);
 
-  // 3. Careful tilt -> bottom OLED readable, no IMU strike
-  inp.tiltDeg = 60;
-  inp.angularRateDegS = 20; // < 45 deg/s
+  // 2. Careful 180-deg flip -> bottom OLED readable, 0 strikes!
+  inp.tiltDeg = 180;
+  inp.angularRateDegS = 25;
   step(engine, inp, out, 10);
   assert.strictEqual(out.bottomOled.visible, true);
   assert.strictEqual(engine.strikes, 0);
   inp.tiltDeg = 0;
   inp.angularRateDegS = 0;
-  step(engine, inp, out, 5);
 
-  // 4. Solve Patchboard according to deterministic rule
-  const rule = engine.config.patchRule;
-  const targetWire = inp.patchWires.find(w => w.colorId === rule.wireColorId);
-  if (rule.action === 'PULL') {
-    targetWire.fromPin = -1;
-    targetWire.toPin = -1;
-  } else {
-    targetWire.fromPin = rule.targetA;
-    targetWire.toPin = rule.targetB;
-  }
-  inp.patchChanged = true;
+  // 3. Stage 1 (PATCH): test out-of-order rejection first (Step 2 before Step 1 = 1 strike!)
+  const steps = engine.config.patchSteps;
+  inp.patchAdded = { fromPin: steps[1].fromPin, toPin: steps[1].toPin };
   step(engine, inp, out, 1);
-  assert.strictEqual(engine.patch.solved, true, 'Patch should be solved');
+  assert.strictEqual(engine.strikes, 1, 'Out-of-order bypass before shunt must strike');
 
-  // 5. Solve Simon (stages 1..4)
+  // Now patch in exact required order
+  for (let i = 0; i < steps.length; i++) {
+    const br = { fromPin: steps[i].fromPin, toPin: steps[i].toPin };
+    inp.patchBridges.push(br);
+    inp.patchAdded = br;
+    step(engine, inp, out, 2);
+  }
+  assert.strictEqual(engine.patch.solved, true);
+  assert.strictEqual(engine.stage, BombSim.StageId.SIMON);
+  step(engine, inp, out, 25); // Wait out 450 ms CRT glitch transition
+
+  // 4. Stage 2 (SIMON with cryptic glyph + odd strikes=1!)
   for (let stage = 1; stage <= 4; stage++) {
     for (let i = 0; i < stage; i++) {
       const flashColor = engine.config.simonSequence[i];
-      const pressColor = BombSim.translateSimonColor(flashColor, engine.config.serialHasVowel, engine.strikes);
+      const pressColor = BombSim.translateSimonColor(flashColor, engine.config.simonGlyphId, engine.strikes);
       inp.simonBtnPressed[pressColor] = true;
       step(engine, inp, out, 2);
     }
   }
-  assert.strictEqual(engine.simon.solved, true, 'Simon should be solved');
+  assert.strictEqual(engine.simon.solved, true);
+  assert.strictEqual(engine.stage, BombSim.StageId.SAFE);
+  step(engine, inp, out, 25);
 
-  // 6. Solve Safe Cracker (3 alternating turns: CW -> CCW -> CW + hold 850 ms)
+  // 5. Stage 3 (SAFE Cracker CW -> CCW -> CW)
   for (let s = 0; s < 3; s++) {
     const dir = engine.config.safeDirs[s];
     const target = engine.config.safeTargets[s];
-    // Turn step by step in required direction until reaching target
     let guard = 0;
     do {
       inp.encoderDelta = dir;
@@ -93,84 +119,76 @@ function testFullDefusalFlow() {
       guard++;
     } while (engine.safe.pos !== target && guard < 30);
     assert.strictEqual(engine.safe.pos, target);
-    // Hold for 900 ms (45 ticks)
-    step(engine, inp, out, 45);
+    step(engine, inp, out, 45); // Hold 900 ms
   }
-  assert.strictEqual(engine.safe.solved, true, 'Safe should be solved');
+  assert.strictEqual(engine.safe.solved, true);
+  assert.strictEqual(engine.stage, BombSim.StageId.MORSE);
+  step(engine, inp, out, 25);
 
-  // 7. Solve Morse TX by tapping the expected 2-letter reply
+  // 6. Stage 4 (MORSE TX)
   const reply = engine.config.morseEntry.reply;
   for (let li = 0; li < reply.length; li++) {
     const code = BombSim.MORSE_ALPHA[reply[li]];
     for (let si = 0; si < code.length; si++) {
-      const holdTicks = (code[si] === '-') ? 18 : 5; // 360 ms dash vs 100 ms dot
       inp.morseBtnDown = true;
-      step(engine, inp, out, holdTicks);
+      step(engine, inp, out, code[si] === '-' ? 18 : 5);
       inp.morseBtnDown = false;
-      step(engine, inp, out, 5); // 100 ms intra-letter gap
+      step(engine, inp, out, 5);
     }
-    step(engine, inp, out, 46); // 920 ms inter-letter gap -> decodes letter
+    step(engine, inp, out, 46);
   }
-  assert.strictEqual(engine.morse.solved, true, 'Morse should be solved');
+  assert.strictEqual(engine.morse.solved, true);
+  assert.strictEqual(engine.stage, BombSim.StageId.KEYPAD);
+  step(engine, inp, out, 25);
 
-  // 8. Enter Final 4-digit PIN + '#'
-  const pin = engine.config.finalPin;
-  for (let i = 0; i < pin.length; i++) {
-    inp.keypadKeyPressed = pin[i];
+  // 7. Stage 5 (FINAL OVERRIDE PIN)
+  for (const ch of engine.config.finalPin + '#') {
+    inp.keypadKeyPressed = ch;
     step(engine, inp, out, 2);
   }
-  inp.keypadKeyPressed = '#';
-  step(engine, inp, out, 1);
+  assert.strictEqual(engine.keypad.solved, true);
+  assert.strictEqual(engine.phase, BombSim.GamePhase.DEFUSED);
 
-  assert.strictEqual(engine.keypad.solved, true, 'Keypad should be solved');
-  assert.strictEqual(engine.phase, BombSim.GamePhase.DEFUSED, 'Bomb should be DEFUSED');
-
-  // 9. Close lid -> resets with a brand-new seed
+  // 8. Lid close resets cleanly with new seed
   const prevSeed = engine.config.seed;
   inp.lidClosed = true;
   step(engine, inp, out, 1);
   assert.strictEqual(engine.phase, BombSim.GamePhase.ARMED_CLOSED);
-  assert.notStrictEqual(engine.config.seed, prevSeed, 'Closing lid should advance seed');
+  assert.strictEqual(engine.stage, BombSim.StageId.PATCH);
+  assert.notStrictEqual(engine.config.seed, prevSeed);
 
-  console.log(`PASS testFullDefusalFlow (serial=${engine.config.serial}, pin=${pin})`);
+  console.log(`PASS testFullSequential5StageDefusal (model=${engine.config.modelLot}, steps=${steps.length}, pin=${engine.config.finalPin})`);
 }
 
-function testImuStrikeAndExplosion() {
+function testFiveStrikesDetonation() {
   const engine = BombSim.createGameEngine(0x12345678);
   const inp = BombSim.createInputState();
   const out = BombSim.createOutputState();
-  inp.patchWires = engine.config.initialPatchWires.map(w => ({ ...w }));
 
-  // Open lid
   inp.lidClosed = false;
-  step(engine, inp, out, 1);
+  step(engine, inp, out, 20);
 
-  // Jerk bomb hard (> 45 deg/s) until IMU strike triggers
-  inp.angularRateDegS = 140;
-  step(engine, inp, out, 40); // 800 ms -> heat exceeds 100
-  assert.strictEqual(engine.strikes, 1, 'Violent shake should cause 1 IMU strike');
-  inp.angularRateDegS = 0;
+  // Pick a guaranteed-wrong bridge for Step 1
+  const s0 = engine.config.patchSteps[0];
+  const badBridge = { fromPin: 0, toPin: 11 };
+  if (BombSim.sameBridge(badBridge, s0)) badBridge.toPin = 10;
 
-  // Trigger 2 more wrong PIN strikes -> EXPLODED
-  for (let k = 0; k < 2; k++) {
-    for (const ch of '0000#') {
-      inp.keypadKeyPressed = ch;
-      step(engine, inp, out, 1);
-    }
+  for (let k = 1; k <= 4; k++) {
+    inp.patchAdded = badBridge;
+    step(engine, inp, out, 1);
+    assert.strictEqual(engine.strikes, k);
+    assert.strictEqual(engine.phase, BombSim.GamePhase.RUNNING, `Should still run at ${k}/5 strikes`);
   }
-  assert.strictEqual(engine.strikes, 3);
-  assert.strictEqual(engine.phase, BombSim.GamePhase.EXPLODED, '3 strikes should detonate bomb');
-  console.log('PASS testImuStrikeAndExplosion');
+
+  // 5th strike -> DETONATED!
+  inp.patchAdded = badBridge;
+  step(engine, inp, out, 1);
+  assert.strictEqual(engine.strikes, 5);
+  assert.strictEqual(engine.phase, BombSim.GamePhase.EXPLODED, '5th strike must detonate');
+  console.log('PASS testFiveStrikesDetonation');
 }
 
-function testDeterminismAcrossSeeds() {
-  const a = BombSim.generateBombConfig(0xDEADBEEF);
-  const b = BombSim.generateBombConfig(0xDEADBEEF);
-  assert.deepStrictEqual(a, b, 'Same seed must produce identical config for CoreS3 & Cardputer');
-  console.log(`PASS testDeterminismAcrossSeeds (serial=${a.serial}, patch=${a.patchRule.summary})`);
-}
-
-testDeterminismAcrossSeeds();
-testFullDefusalFlow();
-testImuStrikeAndExplosion();
-console.log('ALL SIM CORE TESTS PASSED!');
+testPatchInvariantsAcross200Seeds();
+testFullSequential5StageDefusal();
+testFiveStrikesDetonation();
+console.log('ALL SEQUENTIAL CORE TESTS PASSED!');

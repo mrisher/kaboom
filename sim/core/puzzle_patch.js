@@ -1,5 +1,8 @@
 // ============================================================================
-// sim/core/puzzle_patch.js — Step 3: FH206 2x6 Patchboard Puzzle
+// sim/core/puzzle_patch.js — Stage 1: Empty-Start FH206 2x6 Bus Patching
+// Player inserts plain solid-core jumpers in exact sequence:
+//   Step 1: Power Bus Shunt -> Step 2: Logic Bus Bypass -> (Step 3: 48V Discharge)
+// Order matters! Plugging a wrong bridge or out-of-order bridge trips a strike.
 // ============================================================================
 (function (root) {
   'use strict';
@@ -9,60 +12,72 @@
   function createPatchState(config) {
     return {
       solved: false,
-      rule: config.patchRule,
-      initialWires: config.initialPatchWires.map(w => ({ ...w })),
+      steps: config.patchSteps.map(s => ({ ...s })),
+      stepIdx: 0,
+      shuntEngaged: false,
+      bypassEngaged: false,
     };
   }
 
-  function wireMatchesTarget(w, pinA, pinB) {
-    return (w.fromPin === pinA && w.toPin === pinB) ||
-           (w.fromPin === pinB && w.toPin === pinA);
-  }
+  function updatePatchPuzzle(st, inp, out, active) {
+    out.coreDisplay.shuntEngaged = st.shuntEngaged;
+    out.coreDisplay.bypassEngaged = st.bypassEngaged;
+    out.coreDisplay.patchStepCount = st.steps.length;
+    out.coreDisplay.patchStepDone = st.stepIdx;
 
-  function updatePatchPuzzle(st, inp, out) {
-    if (st.solved || !inp.patchChanged) return { solvedNow: false, strike: false };
+    if (!active || st.solved) {
+      return { solvedNow: false, strike: false, softRelay: false };
+    }
 
-    const rule = st.rule;
-    const wires = inp.patchWires;
+    // Evaluate newly inserted bridge
+    if (inp.patchAdded) {
+      const added = inp.patchAdded;
+      const expected = st.steps[st.stepIdx];
 
-    // Check if any OTHER wire (non-target wire) was disturbed from its initial position
-    for (let i = 0; i < st.initialWires.length; i++) {
-      const initW = st.initialWires[i];
-      if (initW.colorId === rule.wireColorId) continue;
-      const curW = wires.find(w => w.colorId === initW.colorId);
-      if (!curW || !wireMatchesTarget(curW, initW.fromPin, initW.toPin)) {
-        out.eventLog.push(`PATCH STRIKE! Wrong wire disturbed (${BombSim.WIRE_COLORS[initW.colorId].name})`);
-        return { solvedNow: false, strike: true };
+      if (BombSim.sameBridge(added, expected)) {
+        st.stepIdx++;
+        if (st.stepIdx >= 1) st.shuntEngaged = true;
+        if (st.stepIdx >= 2) st.bypassEngaged = true;
+        out.coreDisplay.shuntEngaged = st.shuntEngaged;
+        out.coreDisplay.bypassEngaged = st.bypassEngaged;
+        out.coreDisplay.patchStepDone = st.stepIdx;
+
+        out.eventLog.push(
+          `PATCH ${expected.label} ENGAGED: ${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)}`
+        );
+
+        if (st.stepIdx >= st.steps.length) {
+          st.solved = true;
+          out.eventLog.push('STAGE 1 COMPLETE -> Relay switching to Stage 2.');
+          return { solvedNow: true, strike: false, softRelay: false };
+        }
+        return { solvedNow: false, strike: false, softRelay: true };
+      } else {
+        // Check if player jumped ahead to Step 2/3 before Step 1
+        const outOfOrder = st.steps.slice(st.stepIdx + 1).some(s => BombSim.sameBridge(added, s));
+        out.coreDisplay.faultText = outOfOrder ? 'INTERLOCK ORDER FAULT' : 'BUS SHORT DETECTED';
+        out.eventLog.push(
+          `PATCH STRIKE! Plugged ${BombSim.pinName(added.fromPin)}↔${BombSim.pinName(added.toPin)} ` +
+          (outOfOrder ? '(out of order — shunt first!)' : `(expected ${BombSim.pinName(expected.fromPin)}↔${BombSim.pinName(expected.toPin)})`)
+        );
+        return { solvedNow: false, strike: true, softRelay: false };
       }
     }
 
-    const targetW = wires.find(w => w.colorId === rule.wireColorId);
-    if (!targetW) return { solvedNow: false, strike: false };
-
-    if (rule.action === 'PULL') {
-      if (targetW.fromPin === -1 && targetW.toPin === -1) {
-        st.solved = true;
-        out.eventLog.push(`PATCH SOLVED! (${rule.summary})`);
-        return { solvedNow: true, strike: false };
-      }
-    } else if (rule.action === 'REPATCH') {
-      // Allow unplugging temporarily without striking; evaluate once plugged into two sockets
-      if (targetW.fromPin >= 0 && targetW.toPin >= 0) {
-        const initW = st.initialWires.find(w => w.colorId === rule.wireColorId);
-        if (wireMatchesTarget(targetW, rule.targetA, rule.targetB)) {
-          st.solved = true;
-          out.eventLog.push(`PATCH SOLVED! (${rule.summary})`);
-          return { solvedNow: true, strike: false };
-        } else if (!wireMatchesTarget(targetW, initW.fromPin, initW.toPin)) {
-          out.eventLog.push(
-            `PATCH STRIKE! Re-patched to ${BombSim.pinName(targetW.fromPin)}-${BombSim.pinName(targetW.toPin)} instead of ${BombSim.pinName(rule.targetA)}-${BombSim.pinName(rule.targetB)}`
-          );
-          return { solvedNow: false, strike: true };
+    // If player pulls out an already-engaged shunt/bypass wire while still on Stage 1, roll back cleanly
+    if (inp.patchRemoved && st.stepIdx > 0) {
+      for (let i = 0; i < st.stepIdx; i++) {
+        if (BombSim.sameBridge(inp.patchRemoved, st.steps[i])) {
+          st.stepIdx = i;
+          st.shuntEngaged = st.stepIdx >= 1;
+          st.bypassEngaged = st.stepIdx >= 2;
+          out.eventLog.push(`PATCH: Removed ${st.steps[i].label} bridge — bus reopened.`);
+          break;
         }
       }
     }
 
-    return { solvedNow: false, strike: false };
+    return { solvedNow: false, strike: false, softRelay: false };
   }
 
   BombSim.createPatchState = createPatchState;

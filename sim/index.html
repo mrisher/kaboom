@@ -47,8 +47,14 @@
       </div>
 
       <div class="panel">
-        <h3>FH206 Patch Jumpers (2×6)</h3>
+        <h3>FH206 Patchboard (0xA / 0xB — Starts Empty)</h3>
         <div id="wire-tray" class="wire-tray"></div>
+        <div class="patch-builder">
+          <select id="sel-pin-a" class="pin-sel"></select>
+          <span style="color:#8b949e">↔</span>
+          <select id="sel-pin-b" class="pin-sel"></select>
+          <button type="button" id="btn-add-bridge" class="btn" style="padding:4px 10px;font-size:12px;">Patch</button>
+        </div>
       </div>
 
       <div class="panel">
@@ -79,6 +85,7 @@
   <script defer src="core/game_engine.js"></script>
 
   <!-- Browser-only platform layer (replaced by CoreS3 Arduino/ESP-IDF HAL on hardware) -->
+  <script defer src="platform/cores3_canvas.js"></script>
   <script defer src="platform/audio_synth.js"></script>
   <script defer src="platform/cardputer_panel.js"></script>
   <script defer src="platform/browser_hal.js"></script>
