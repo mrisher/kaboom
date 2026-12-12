@@ -60,13 +60,13 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
 
   // 3. Diagnostic Bus (Patchbay)
   const uint8_t baseProbeCol = static_cast<uint8_t>(cfg.seriesNum - 1);
-  const bool errata1 = diff.patchAllowErrata1 && netOn;
+  const bool errata1 = diff.patchAllowErrata() && netOn;
   const uint8_t probeCol = static_cast<uint8_t>(baseProbeCol + (errata1 ? 2 : 0));
   const PatchBridge probeBr = { static_cast<int8_t>(probeCol - 1), static_cast<int8_t>(probeCol - 1 + 6) };
 
   const PatchReadingDef& reading = PATCH_READINGS[rng.range(0, 4)];
-  const bool errata2 = diff.patchAllowErrata2 && serOn;
-  const bool mustLeave = diff.patchAlwaysLeaveProbe
+  const bool errata2 = diff.patchAllowErrata() && serOn;
+  const bool mustLeave = diff.patchAlwaysLeaveProbe()
     ? true
     : (errata2 ? !reading.leaveDefault : reading.leaveDefault);
 
@@ -86,31 +86,31 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
 
   // 4. Three-Phase Channel Handshake (Simon)
   cfg.simonGlyphId = static_cast<uint8_t>(rng.range(0, 6));
-  cfg.simonSeqLen = diff.simonMaxStage;
-  for (uint8_t i = 0; i < diff.simonMaxStage; ++i) {
+  cfg.simonSeqLen = diff.simonRounds;
+  for (uint8_t i = 0; i < diff.simonRounds; ++i) {
     cfg.simonSequence[i] = static_cast<uint8_t>(rng.range(0, 3));
   }
 
   // 5. Word Combination Dial (Safe)
-  cfg.safeStepCount = diff.safeTumblers;
-  if (diff.safeUseHomophones) {
+  cfg.safeStepCount = diff.dialStops;
+  if (diff.dialUseHomophones()) {
     SafeWordDef pool[16];
     for (int i = 0; i < 16; ++i) pool[i] = SAFE_WORDS_HOMOPHONE[i];
     shuffleArray(pool, 16, rng);
-    for (uint8_t i = 0; i < diff.safeTumblers; ++i) {
+    for (uint8_t i = 0; i < diff.dialStops; ++i) {
       SafeWordDef e = pool[i];
-      if (diff.safeNetReversesDir && netOn) e.dir = static_cast<int8_t>(-e.dir);
-      if (!diff.safeAllowDeltas) e.isDelta = false;
+      if (diff.dialNetReversesDir() && netOn) e.dir = static_cast<int8_t>(-e.dir);
+      if (!diff.dialAllowDeltas()) e.isDelta = false;
       cfg.safeSteps[i] = e;
     }
   } else {
     SafeWordDef pool[8];
     for (int i = 0; i < 8; ++i) pool[i] = SAFE_WORDS_EASY[i];
     shuffleArray(pool, 8, rng);
-    for (uint8_t i = 0; i < diff.safeTumblers; ++i) {
+    for (uint8_t i = 0; i < diff.dialStops; ++i) {
       SafeWordDef e = pool[i];
-      if (diff.safeNetReversesDir && netOn) e.dir = static_cast<int8_t>(-e.dir);
-      if (!diff.safeAllowDeltas) e.isDelta = false;
+      if (diff.dialNetReversesDir() && netOn) e.dir = static_cast<int8_t>(-e.dir);
+      if (!diff.dialAllowDeltas()) e.isDelta = false;
       cfg.safeSteps[i] = e;
     }
   }
@@ -120,10 +120,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   shuffleArray(cfg.morse.grid, 9, rng);
   cfg.morse.beaconColor = MORSE_COLORS[rng.range(0, 4)];
 
-  uint8_t shiftDist = 0;
-  if (diff.morseUseColorOffset) {
-    shiftDist = (diff.morseAllowDoubleShift && serOn) ? 2 : 1;
-  }
+  const uint8_t shiftDist = diff.morseUseColorOffset() ? 1 : 0;
   const int minRow = cfg.morse.beaconColor.dRow < 0 ? shiftDist : 0;
   const int maxRow = cfg.morse.beaconColor.dRow > 0 ? (2 - shiftDist) : 2;
   const int minCol = cfg.morse.beaconColor.dCol < 0 ? shiftDist : 0;
@@ -156,7 +153,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
 
     char keys[12];
     uint32_t keyPoolLen = 4;
-    if (diff.stroopIncludeSymbols) {
+    if (diff.stroopIncludeSymbols()) {
       const char full[12] = { '1','2','3','4','5','6','7','8','9','*','0','#' };
       for (int i = 0; i < 12; ++i) keys[i] = full[i];
       keyPoolLen = 12;
@@ -301,7 +298,7 @@ SimonState createSimonState(const BombConfig& cfg) {
   SimonState st = {};
   st.glyphId = cfg.simonGlyphId;
   st.maxStage = cfg.simonSeqLen;
-  st.allowInversion = cfg.difficulty.simonStrikeInversion;
+  st.allowInversion = cfg.difficulty.simonInvertPhase;
   for (uint8_t i = 0; i < cfg.simonSeqLen; ++i) st.sequence[i] = cfg.simonSequence[i];
   return st;
 }
@@ -403,7 +400,7 @@ uint8_t currentSafeTargetPos(const SafeState& st) {
 SafeState createSafeState(const BombConfig& cfg) {
   SafeState st = {};
   st.stepCount = cfg.safeStepCount;
-  st.holdTargetMs = cfg.difficulty.safeHoldMs;
+  st.holdTargetMs = cfg.difficulty.dialHoldMs;
   for (uint8_t i = 0; i < cfg.safeStepCount; ++i) st.steps[i] = cfg.safeSteps[i];
   return st;
 }
@@ -497,7 +494,7 @@ MorseState createMorseState(const BombConfig& cfg) {
 
 PuzzleResult updateMorsePuzzle(MorseState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active) {
   for (int i = 0; i < 9; ++i) out.coreDisplay.morseGrid[i] = st.cfg.grid[i];
-  out.coreDisplay.morseShowRawDots = st.diff.morseShowRawDotsOnScreen;
+  out.coreDisplay.morseShowRawDots = st.diff.morseShowRawDots();
   out.coreDisplay.morseShowReplyCode = (st.diff.id <= 1);
 
   if (!active) {
@@ -594,8 +591,8 @@ KeypadState createKeypadState(const BombConfig& cfg) {
   KeypadState st = {};
   st.roundCount = cfg.stroopRoundCount;
   st.parOn = (cfg.featureMask & FEATURE_PAR) != 0;
-  st.parMirrorsSlots = cfg.difficulty.stroopParMirrorsSlots;
-  st.resetOnStrike = cfg.difficulty.stroopResetOnStrike;
+  st.parMirrorsSlots = cfg.difficulty.stroopParMirrorsSlots();
+  st.resetOnStrike = cfg.difficulty.stroopResetOnStrike();
   for (uint8_t i = 0; i < cfg.stroopRoundCount; ++i) st.rounds[i] = cfg.stroopRounds[i];
   return st;
 }

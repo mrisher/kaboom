@@ -135,7 +135,7 @@ static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) 
     for (uint8_t i = 0; i < round; ++i) {
       uint8_t flashCol = eng.config.simonSequence[i];
       uint8_t pressCol = translateSimonColor(flashCol, eng.config.simonGlyphId,
-                                             eng.strikes, eng.config.difficulty.simonStrikeInversion);
+                                             eng.strikes, eng.config.difficulty.simonInvertPhase);
       inp.simonBtnPressed[pressCol] = true;
       stepEngine(eng, inp, out, 20);
     }
@@ -183,7 +183,7 @@ static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) 
 
     // Hold on target until locked
     uint32_t waited = 0;
-    while (waited < eng.config.difficulty.safeHoldMs + 100 && eng.stage == StageId::SAFE && eng.safe.step == s) {
+    while (waited < eng.config.difficulty.dialHoldMs + 100 && eng.stage == StageId::SAFE && eng.safe.step == s) {
       stepEngine(eng, inp, out, 20);
       waited += 20;
     }
@@ -227,7 +227,7 @@ static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) 
   bool parOn = (eng.config.featureMask & FEATURE_PAR) != 0;
   for (uint8_t r = 0; r < eng.config.stroopRoundCount; ++r) {
     StroopExpected exp = computeStroopExpected(eng.config.stroopRounds[r], parOn,
-                                               eng.config.difficulty.stroopParMirrorsSlots);
+                                               eng.config.difficulty.stroopParMirrorsSlots());
     inp.keypadKeyPressed = exp.key;
     stepEngine(eng, inp, out, 20);
   }
@@ -262,7 +262,7 @@ static void testHardStrikeCapAndImu() {
 static void dumpParitySummary(uint32_t seed, DifficultyId diff, const char* label) {
   BombConfig c = generateBombConfig(seed, diff);
   bool parOn = (c.featureMask & FEATURE_PAR) != 0;
-  StroopExpected s0 = computeStroopExpected(c.stroopRounds[0], parOn, c.difficulty.stroopParMirrorsSlots);
+  StroopExpected s0 = computeStroopExpected(c.stroopRounds[0], parOn, c.difficulty.stroopParMirrorsSlots());
   std::printf("PARITY|%s|0x%08X|%s|mask=%u|probe=%d-%d|read=%s|leave=%d|shunt=%d-%d|glyph=%u|safe0=%s|morse=%s->%s(%s)|stroop0=%s/%u->%c\n",
     label,
     seed,

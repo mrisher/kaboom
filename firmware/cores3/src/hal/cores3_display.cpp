@@ -3,6 +3,7 @@
 // 320x240 DMA Sprite Diegetic CRT Renderer — mirrors sim/platform/cores3_canvas.js
 // ============================================================================
 #include "cores3_display.h"
+#include "glyph_bitmaps.h"
 #include <cmath>
 #include <cstdio>
 
@@ -49,66 +50,6 @@ void CoreS3Display::drawGlitch(uint32_t t) {
   canvas.setTextDatum(MC_DATUM);
   canvas.setTextSize(2);
   canvas.drawString("RELAY SYNC...", 160, 120);
-}
-
-void CoreS3Display::drawSimonGlyph(uint8_t glyphId, int cx, int cy, int r, uint16_t c) {
-  auto thickLine = [&](int x0, int y0, int x1, int y1) {
-    canvas.drawWideLine(x0, y0, x1, y1, 3.5f, c);
-  };
-
-  switch (glyphId % 6) {
-    case 0: // RETICLE
-      canvas.drawCircle(cx, cy, static_cast<int>(r * 0.78f), c);
-      canvas.drawCircle(cx, cy, static_cast<int>(r * 0.78f) - 1, c);
-      canvas.drawCircle(cx, cy, static_cast<int>(r * 0.78f) + 1, c);
-      thickLine(cx - r, cy, cx - r / 3, cy);
-      thickLine(cx + r / 3, cy, cx + r, cy);
-      thickLine(cx, cy - r, cx, cy - r / 3);
-      thickLine(cx, cy + r / 3, cx, cy + r);
-      canvas.fillCircle(cx, cy, 7, c);
-      break;
-    case 1: // PRISM
-      thickLine(cx, cy - r * 65 / 100, cx + r * 85 / 100, cy + r * 78 / 100);
-      thickLine(cx + r * 85 / 100, cy + r * 78 / 100, cx - r * 85 / 100, cy + r * 78 / 100);
-      thickLine(cx - r * 85 / 100, cy + r * 78 / 100, cx, cy - r * 65 / 100);
-      thickLine(cx, cy - r * 65 / 100, cx, cy + r * 78 / 100);
-      canvas.fillCircle(cx, cy - r * 90 / 100, 6, c);
-      break;
-    case 2: // TRIDENT
-      thickLine(cx - r * 65 / 100, cy - r * 75 / 100, cx - r * 65 / 100, cy + 3);
-      thickLine(cx - r * 65 / 100, cy + 3, cx + r * 65 / 100, cy + 3);
-      thickLine(cx + r * 65 / 100, cy + 3, cx + r * 65 / 100, cy - r * 75 / 100);
-      thickLine(cx, cy - r * 90 / 100, cx, cy + r * 80 / 100);
-      thickLine(cx - r * 55 / 100, cy + r * 52 / 100, cx + r * 55 / 100, cy + r * 52 / 100);
-      break;
-    case 3: // HOURGLASS
-      thickLine(cx - r * 75 / 100, cy - r * 78 / 100, cx + r * 75 / 100, cy - r * 78 / 100);
-      thickLine(cx + r * 75 / 100, cy - r * 78 / 100, cx - r * 75 / 100, cy + r * 78 / 100);
-      thickLine(cx - r * 75 / 100, cy + r * 78 / 100, cx + r * 75 / 100, cy + r * 78 / 100);
-      thickLine(cx + r * 75 / 100, cy + r * 78 / 100, cx - r * 75 / 100, cy - r * 78 / 100);
-      thickLine(cx - r * 92 / 100, cy, cx - r * 45 / 100, cy);
-      thickLine(cx + r * 45 / 100, cy, cx + r * 92 / 100, cy);
-      break;
-    case 4: // COIL
-      thickLine(cx, cy - r * 88 / 100, cx + r * 88 / 100, cy);
-      thickLine(cx + r * 88 / 100, cy, cx, cy + r * 88 / 100);
-      thickLine(cx, cy + r * 88 / 100, cx - r * 88 / 100, cy);
-      thickLine(cx - r * 88 / 100, cy, cx, cy - r * 88 / 100);
-      thickLine(cx - r * 58 / 100, cy, cx - r * 30 / 100, cy - r * 28 / 100);
-      thickLine(cx - r * 30 / 100, cy - r * 28 / 100, cx, cy + r * 28 / 100);
-      thickLine(cx, cy + r * 28 / 100, cx + r * 30 / 100, cy - r * 28 / 100);
-      thickLine(cx + r * 30 / 100, cy - r * 28 / 100, cx + r * 58 / 100, cy);
-      break;
-    case 5: // ORBIT
-    default:
-      canvas.drawCircle(cx, cy, static_cast<int>(r * 0.68f), c);
-      canvas.drawCircle(cx, cy, static_cast<int>(r * 0.68f) - 1, c);
-      canvas.drawCircle(cx, cy, static_cast<int>(r * 0.68f) + 1, c);
-      thickLine(cx - r * 88 / 100, cy + r * 88 / 100, cx + r * 88 / 100, cy - r * 88 / 100);
-      canvas.fillCircle(cx - r * 72 / 100, cy - r * 72 / 100, 7, c);
-      canvas.fillCircle(cx + r * 72 / 100, cy + r * 72 / 100, 7, c);
-      break;
-  }
 }
 
 void CoreS3Display::render(const CoreDisplayState& d) {
@@ -200,7 +141,8 @@ void CoreS3Display::render(const CoreDisplayState& d) {
   // --- STAGE 2: SIMON STEADY GLYPH + PHASE RELAY ---
   } else if (d.stage == StageId::SIMON) {
     drawGrid(COL_GRID_B);
-    drawSimonGlyph(d.simonGlyphId, 160, 104, 58, COL_CYAN);
+    canvas.drawBitmap(160 - GLYPH_BMP_W / 2, 104 - GLYPH_BMP_H / 2,
+                      GLYPH_BITMAPS[d.simonGlyphId % 6], GLYPH_BMP_W, GLYPH_BMP_H, COL_CYAN);
 
     canvas.fillRect(14, 192, 292, 34, COL_DARKBOX);
     canvas.setTextDatum(ML_DATUM);

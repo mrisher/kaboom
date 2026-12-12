@@ -11,90 +11,146 @@ namespace bomb {
 
 constexpr uint32_t TICK_MS = 20; // 50 Hz fixed simulation loop
 
-enum class DifficultyId : uint8_t {
-  EASY   = 0,
-  NORMAL = 1,
-  HARD   = 2,
-};
+enum class DifficultyId : uint8_t { EASY = 0, NORMAL = 1, HARD = 2 };
+
+// Semantic difficulty levels (readable presets instead of raw boolean flags)
+enum class PatchLevel  : uint8_t { BASIC, FULL_ERRATA };
+enum class DialLevel   : uint8_t { NATO_ABS, HOMOPHONES, HOMOPHONES_NET_FLIP };
+enum class MorseLevel  : uint8_t { SHOW_DOTS, REPLY_CODE, COLOR_SHIFT };
+enum class StroopLevel : uint8_t { DIGITS_ONLY, STANDARD, HARD_PAR_MIRROR };
 
 struct DifficultyConfig {
-  uint8_t  id;
-  const char* name;
-  uint32_t initialTimeMs;
-  uint8_t  maxStrikes;
-  float    strikeTimeMult;
-  float    imuSafeRateDegS;
-  float    imuHeatGainScale;
-  float    imuHeatDecayPerS;
+  uint8_t     id                = 1;
+  const char* name              = "NORMAL";
+  uint32_t    initialTimeMs     = 5u * 60u * 1000u;
+  uint8_t     maxStrikes        = 5;
+  float       strikeTimeMult    = 0.14f;
 
-  // Stage 1: Patchbay (Live Multimeter Probing)
-  bool     patchAllowErrata1;
-  bool     patchAllowErrata2;
-  bool     patchAlwaysLeaveProbe;
+  // Nitroglycerine Agitation Guard
+  float       imuSafeRateDegS   = 45.0f;
+  float       imuHeatGainScale  = 1.8f;
+  float       imuHeatDecayPerS  = 28.0f;
 
-  // Stage 2: Simon (3-Phase Channel Handshake)
-  uint8_t  simonMaxStage;
-  bool     simonStrikeInversion;
-  uint32_t simonFlashOnMs;
-  uint32_t simonFlashGapMs;
+  // Per-subsystem difficulty settings
+  PatchLevel  patchLevel        = PatchLevel::FULL_ERRATA;
 
-  // Stage 3: Safe Cracker
-  uint8_t  safeTumblers;
-  bool     safeAllowDeltas;
-  bool     safeUseHomophones;
-  bool     safeNetReversesDir;
-  uint32_t safeHoldMs;
+  uint8_t     simonRounds       = 4;
+  bool        simonInvertPhase  = true;
+  uint32_t    simonFlashOnMs    = 420;
+  uint32_t    simonFlashGapMs   = 220;
 
-  // Stage 4: Morse (3x3 Grid + RGB Beacon)
-  uint32_t morseUnitMs;
-  uint32_t morseTxDashMs;
-  uint32_t morseSubmitPauseMs;
-  bool     morseUseColorOffset;
-  bool     morseAllowDoubleShift;
-  bool     morseShowRawDotsOnScreen;
+  uint8_t     dialStops         = 3;
+  DialLevel   dialLevel         = DialLevel::HOMOPHONES;
+  uint32_t    dialHoldMs        = 850;
 
-  // Stage 5: Keypad (Stroop Override Test)
-  uint8_t  stroopRounds;
-  bool     stroopIncludeSymbols;
-  bool     stroopParMirrorsSlots;
-  bool     stroopResetOnStrike;
+  MorseLevel  morseLevel        = MorseLevel::REPLY_CODE;
+  uint32_t    morseUnitMs       = 240;
+  uint32_t    morseTxDashMs     = 240;
+  uint32_t    morseSubmitPauseMs = 1800;
+
+  uint8_t     stroopRounds      = 4;
+  StroopLevel stroopLevel       = StroopLevel::STANDARD;
+
+  // Derived capability helpers (keeps puzzle logic crisp)
+  constexpr bool patchAllowErrata()      const { return patchLevel == PatchLevel::FULL_ERRATA; }
+  constexpr bool patchAlwaysLeaveProbe() const { return patchLevel == PatchLevel::BASIC; }
+  constexpr bool dialUseHomophones()     const { return dialLevel != DialLevel::NATO_ABS; }
+  constexpr bool dialAllowDeltas()       const { return dialLevel != DialLevel::NATO_ABS; }
+  constexpr bool dialNetReversesDir()    const { return dialLevel == DialLevel::HOMOPHONES_NET_FLIP; }
+  constexpr bool morseUseColorOffset()   const { return morseLevel == MorseLevel::COLOR_SHIFT; }
+  constexpr bool morseShowRawDots()      const { return morseLevel == MorseLevel::SHOW_DOTS; }
+  constexpr bool stroopIncludeSymbols()  const { return stroopLevel != StroopLevel::DIGITS_ONLY; }
+  constexpr bool stroopParMirrorsSlots() const { return stroopLevel == StroopLevel::HARD_PAR_MIRROR; }
+  constexpr bool stroopResetOnStrike()   const { return stroopLevel == StroopLevel::HARD_PAR_MIRROR; }
 };
 
-// Modular Difficulty Profiles — adjust any parameter here to tune gameplay!
-constexpr DifficultyConfig DIFFICULTY_PROFILES[3] = {
-  // 0: EASY
-  {
-    0, "EASY",
-    7u * 60u * 1000u, 5, 0.08f,
-    70.0f, 1.2f, 36.0f,
-    false, false, true,
-    3, false, 500, 260,
-    2, false, false, false, 700,
-    320, 280, 2000, false, false, true,
-    3, false, false, false
-  },
-  // 1: NORMAL
-  {
-    1, "NORMAL",
-    5u * 60u * 1000u, 5, 0.14f,
-    45.0f, 1.8f, 28.0f,
-    true, true, false,
-    4, true, 420, 220,
-    3, true, true, false, 850,
-    240, 240, 1800, false, false, false,
-    4, true, false, false
-  },
-  // 2: HARD
-  {
-    2, "HARD",
-    4u * 60u * 1000u, 3, 0.25f,
-    35.0f, 2.3f, 22.0f,
-    true, true, false,
-    5, true, 320, 180,
-    3, true, true, true, 850,
-    185, 220, 1500, true, false, false,
-    5, true, true, true
+// Named-key Difficulty Profiles (C++17 constexpr — zero magic positional blocks!)
+constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
+  DifficultyConfig c{};
+  switch (id) {
+    case DifficultyId::EASY:
+      c.id                 = 0;
+      c.name               = "EASY";
+      c.initialTimeMs      = 7u * 60u * 1000u;
+      c.maxStrikes         = 5;
+      c.strikeTimeMult     = 0.08f;
+      c.imuSafeRateDegS    = 70.0f;
+      c.imuHeatGainScale   = 1.2f;
+      c.imuHeatDecayPerS   = 36.0f;
+      c.patchLevel         = PatchLevel::BASIC;
+      c.simonRounds        = 3;
+      c.simonInvertPhase   = false;
+      c.simonFlashOnMs     = 500;
+      c.simonFlashGapMs    = 260;
+      c.dialStops          = 2;
+      c.dialLevel          = DialLevel::NATO_ABS;
+      c.dialHoldMs         = 700;
+      c.morseLevel         = MorseLevel::SHOW_DOTS;
+      c.morseUnitMs        = 320;
+      c.morseTxDashMs      = 280;
+      c.morseSubmitPauseMs = 2000;
+      c.stroopRounds       = 3;
+      c.stroopLevel        = StroopLevel::DIGITS_ONLY;
+      break;
+
+    case DifficultyId::NORMAL:
+      // Default values above are NORMAL; listed explicitly for clarity:
+      c.id                 = 1;
+      c.name               = "NORMAL";
+      c.initialTimeMs      = 5u * 60u * 1000u;
+      c.maxStrikes         = 5;
+      c.strikeTimeMult     = 0.14f;
+      c.imuSafeRateDegS    = 45.0f;
+      c.imuHeatGainScale   = 1.8f;
+      c.imuHeatDecayPerS   = 28.0f;
+      c.patchLevel         = PatchLevel::FULL_ERRATA;
+      c.simonRounds        = 4;
+      c.simonInvertPhase   = true;
+      c.simonFlashOnMs     = 420;
+      c.simonFlashGapMs    = 220;
+      c.dialStops          = 3;
+      c.dialLevel          = DialLevel::HOMOPHONES;
+      c.dialHoldMs         = 850;
+      c.morseLevel         = MorseLevel::REPLY_CODE;
+      c.morseUnitMs        = 240;
+      c.morseTxDashMs      = 240;
+      c.morseSubmitPauseMs = 1800;
+      c.stroopRounds       = 4;
+      c.stroopLevel        = StroopLevel::STANDARD;
+      break;
+
+    case DifficultyId::HARD:
+      c.id                 = 2;
+      c.name               = "HARD";
+      c.initialTimeMs      = 4u * 60u * 1000u;
+      c.maxStrikes         = 3;
+      c.strikeTimeMult     = 0.25f;
+      c.imuSafeRateDegS    = 35.0f;
+      c.imuHeatGainScale   = 2.3f;
+      c.imuHeatDecayPerS   = 22.0f;
+      c.patchLevel         = PatchLevel::FULL_ERRATA;
+      c.simonRounds        = 5;
+      c.simonInvertPhase   = true;
+      c.simonFlashOnMs     = 320;
+      c.simonFlashGapMs    = 180;
+      c.dialStops          = 3;
+      c.dialLevel          = DialLevel::HOMOPHONES_NET_FLIP;
+      c.dialHoldMs         = 850;
+      c.morseLevel         = MorseLevel::COLOR_SHIFT;
+      c.morseUnitMs        = 185;
+      c.morseTxDashMs      = 220;
+      c.morseSubmitPauseMs = 1500;
+      c.stroopRounds       = 5;
+      c.stroopLevel        = StroopLevel::HARD_PAR_MIRROR;
+      break;
   }
+  return c;
+}
+
+constexpr DifficultyConfig DIFFICULTY_PROFILES[3] = {
+  makeDifficultyProfile(DifficultyId::EASY),
+  makeDifficultyProfile(DifficultyId::NORMAL),
+  makeDifficultyProfile(DifficultyId::HARD),
 };
 
 constexpr uint32_t STAGE_TRANSITION_MS    = 440;

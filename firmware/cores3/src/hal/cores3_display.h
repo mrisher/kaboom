@@ -20,7 +20,6 @@ private:
 
   void drawGrid(uint16_t color);
   void drawGlitch(uint32_t t);
-  void drawSimonGlyph(uint8_t glyphId, int cx, int cy, int r, uint16_t color);
 };
 
 } // namespace bomb
