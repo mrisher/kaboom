@@ -27,22 +27,22 @@
       return { slotIdx: actualSlot, key: boxes[actualSlot].key, reason: reason + suffix };
     };
 
-    // 1. Matching Word & Ink trap (e.g. GREEN written in GREEN) -> Slot 4
+    // 1. Matching Word & Color trap (e.g. GREEN in GREEN) -> Slot 4
     if (W === I) {
-      return bySlot(3, 'Word == Ink -> Slot 4');
+      return bySlot(3, 'Word == Color -> Slot 4');
     }
-    // 2. Word is RED -> box matching INK color (unless INK is YELLOW -> Slot 1)
+    // 2. Word is RED -> box matching COLOR (unless COLOR is YELLOW -> Slot 1)
     if (W === 0) {
-      if (I === 3) return bySlot(0, 'Word=RED & Ink=YELLOW -> Slot 1');
+      if (I === 3) return bySlot(0, 'Word=RED & Color=YELLOW -> Slot 1');
       return byBoxColor(I, `Word=RED -> ${BombSim.STROOP_COLORS[I].name} box`);
     }
-    // 3. Ink is BLUE -> Slot 3
+    // 3. Color is BLUE -> Slot 3
     if (I === 1) {
-      return bySlot(2, 'Ink=BLUE -> Slot 3');
+      return bySlot(2, 'Color=BLUE -> Slot 3');
     }
-    // 4. Ink is GREEN -> box matching the WORD
+    // 4. Color is GREEN -> box matching the WORD
     if (I === 2) {
-      return byBoxColor(W, `Ink=GREEN -> ${BombSim.STROOP_COLORS[W].name} box`);
+      return byBoxColor(W, `Color=GREEN -> ${BombSim.STROOP_COLORS[W].name} box`);
     }
     // 5. Otherwise -> Slot 2
     return bySlot(1, 'Default -> Slot 2');

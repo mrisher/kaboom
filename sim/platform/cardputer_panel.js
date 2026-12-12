@@ -84,12 +84,12 @@
 
       <div class="manual-section">
         <h4>Stage 5 — Stroop Override (${diff.stroopRounds} rounds on 12-Key Pad)</h4>
-        <p>CoreS3 shows a color <b>WORD</b> printed in an <b>INK</b> color above 4 color-framed key boxes (<b>Slots 1–4</b> left→right). First matching rule wins:</p>
+        <p>CoreS3 shows a <b>WORD</b> displayed in a <b>COLOR</b> above 4 color-framed key boxes (<b>Slots 1–4</b> left→right). First matching rule wins:</p>
         <ol>
-          <li>If <b>WORD == INK</b> (same color!) &rarr; press <b>Slot 4</b>.</li>
-          <li>Else if <b>WORD</b> is <b>RED</b> &rarr; if INK is <b>YELLOW</b> press <b>Slot 1</b>; otherwise press the key in the <b>INK-colored box</b>.</li>
-          <li>Else if <b>INK</b> is <b>BLUE</b> &rarr; press <b>Slot 3</b>.</li>
-          <li>Else if <b>INK</b> is <b>GREEN</b> &rarr; press the key in the <b>WORD-colored box</b>.</li>
+          <li>If <b>WORD == COLOR</b> (same!) &rarr; press <b>Slot 4</b>.</li>
+          <li>Else if <b>WORD</b> is <b>RED</b> &rarr; if <b>COLOR</b> is <b>YELLOW</b> press <b>Slot 1</b>; otherwise press the key in the box matching the <b>COLOR</b>.</li>
+          <li>Else if <b>COLOR</b> is <b>BLUE</b> &rarr; press <b>Slot 3</b>.</li>
+          <li>Else if <b>COLOR</b> is <b>GREEN</b> &rarr; press the key in the box matching the <b>WORD</b>.</li>
           <li>Otherwise &rarr; press <b>Slot 2</b>.</li>
         </ol>
         ${diff.stroopParMirrorsSlots ? `<div class="errata-box"><b>HARD Errata:</b> If <b>PAR+</b> on bottom OLED, mirror Slot numbers (<b>1↔4, 2↔3</b>). Strike resets to Round 1!</div>` : ''}
