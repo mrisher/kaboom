@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -41,6 +41,7 @@ hinge_x_offset = 65;     // Rear hinge X positions (±)
 /* [Multi-Color PLA Inlay Settings (mm)] */
 inlay_depth = 0.6;       // 3 layers at 0.20 mm layer height (print faceplate face-down)
 inlay_font = "Genos:style=Bold";
+inlay_font_xb = "Genos ExtraBold:style=ExtraBold";
 logo_font  = "Genos:style=Bold";
 
 /* [Module X,Y Positions from Center (mm)] */
@@ -326,6 +327,82 @@ module logo_test_base() {
 module logo_test_inlay() {
     linear_extrude(height = inlay_depth)
         logo_test_inlays_2d();
+}
+
+// ============================================================================
+// --- 6-ROW SMALL-FONT CALIBRATION SWATCH (76x68x2.0 mm, pre-flipped!) ---
+// Compares 6 variations of "0xA / 0xB / 1 2 3" side-by-side in one ~12 min
+// dual-color Bambu test print so you can pick the sharpest 0.4 mm nozzle font!
+//   Row 1: Genos Bold 4.2 mm, wide spacing (1.28)
+//   Row 2: Genos Bold 5.0 mm, spacing 1.18
+//   Row 3: Genos ExtraBold 4.6 mm, spacing 1.22
+//   Row 4: Genos Bold 4.5 mm + 0.12 mm stroke thickening, spacing 1.28
+//   Row 5: Genos Bold 4.6 mm, ALL-CAPS "0XA" / "0XB" (no tiny lowercase x)
+//   Row 6: Menlo Bold 4.0 mm, spacing 1.12 (wide-aperture monospace baseline)
+// ============================================================================
+module font_test_inlays_2d() {
+    row_ys = [25, 15, 5, -5, -15, -25];
+
+    // Mirrored in X so Z = 0 sits flush face-down on textured PEI build plate!
+    mirror([1, 0]) {
+        // Row index numbers 1..6 on the left edge (big 5.2 mm Genos Bold)
+        for (i = [0 : 5]) {
+            translate([-32.5, row_ys[i]])
+                text(str(i + 1), size = 5.2, halign = "center", valign = "center", font = logo_font);
+        }
+
+        // Row 1: Genos Bold 4.2 mm, wide kerning (spacing = 1.28)
+        translate([-16, row_ys[0]])
+            text("0xA  0xB", size = 4.2, halign = "left", valign = "center", font = inlay_font, spacing = 1.28);
+        translate([18, row_ys[0]])
+            text("1 2 3", size = 4.2, halign = "left", valign = "center", font = inlay_font, spacing = 1.15);
+
+        // Row 2: Genos Bold 5.0 mm, spacing 1.18
+        translate([-16, row_ys[1]])
+            text("0xA  0xB", size = 5.0, halign = "left", valign = "center", font = inlay_font, spacing = 1.18);
+        translate([18, row_ys[1]])
+            text("1 2 3", size = 5.0, halign = "left", valign = "center", font = inlay_font, spacing = 1.10);
+
+        // Row 3: Genos ExtraBold 4.6 mm, spacing 1.22
+        translate([-16, row_ys[2]])
+            text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.22);
+        translate([18, row_ys[2]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.12);
+
+        // Row 4: Genos Bold 4.5 mm + 0.12 mm stroke thickening, wide spacing 1.28
+        offset(delta = 0.12) {
+            translate([-16, row_ys[3]])
+                text("0xA  0xB", size = 4.5, halign = "left", valign = "center", font = inlay_font, spacing = 1.28);
+            translate([18, row_ys[3]])
+                text("1 2 3", size = 4.5, halign = "left", valign = "center", font = inlay_font, spacing = 1.18);
+        }
+
+        // Row 5: Genos Bold 4.6 mm, ALL-CAPS "0XA  0XB" (eliminates cramped lowercase x)
+        translate([-16, row_ys[4]])
+            text("0XA  0XB", size = 4.6, halign = "left", valign = "center", font = inlay_font, spacing = 1.18);
+        translate([18, row_ys[4]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font, spacing = 1.12);
+
+        // Row 6: Menlo Bold 4.0 mm (wide-aperture monospace baseline)
+        translate([-16, row_ys[5]])
+            text("0xA  0xB", size = 4.0, halign = "left", valign = "center", font = "Menlo:style=Bold", spacing = 1.12);
+        translate([18, row_ys[5]])
+            text("1 2 3", size = 4.0, halign = "left", valign = "center", font = "Menlo:style=Bold", spacing = 1.05);
+    }
+}
+
+module font_test_base() {
+    difference() {
+        rounded_rect(78.0, 66.0, 2.0, 3.5);
+        translate([0, 0, -0.05])
+            linear_extrude(height = inlay_depth + 0.05)
+                font_test_inlays_2d();
+    }
+}
+
+module font_test_inlay() {
+    linear_extrude(height = inlay_depth)
+        font_test_inlays_2d();
 }
 
 // Exportable companion STL for Bambu Studio multi-color assembly
@@ -842,4 +919,12 @@ if (part == "assembly") {
     logo_test_base();
 } else if (part == "logo_test_inlay") {
     logo_test_inlay();
+} else if (part == "font_test_preview") {
+    // Un-mirrored top-down visual preview of the 6 test rows
+    color("#4a5568") rounded_rect(78.0, 66.0, 1.4, 3.5);
+    color("#f8fafc") translate([0, 0, 1.4]) linear_extrude(0.6) mirror([1, 0]) font_test_inlays_2d();
+} else if (part == "font_test_base") {
+    font_test_base();
+} else if (part == "font_test_inlay") {
+    font_test_inlay();
 }

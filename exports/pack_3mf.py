@@ -76,9 +76,11 @@ def mesh_xml(obj_id, name, pindex, verts, tris):
     )
 
 
-def build_3mf(base_stl, inlay_stl, out_3mf):
+def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (Face-Down)", obj_name="VH96_DualColor_Test"):
     bv, bt = parse_stl(base_stl)
     iv, it = parse_stl(inlay_stl)
+    base_name = os.path.splitext(os.path.basename(base_stl))[0]
+    inlay_name = os.path.splitext(os.path.basename(inlay_stl))[0]
 
     content_types = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -96,15 +98,15 @@ def build_3mf(base_stl, inlay_stl, out_3mf):
     model = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
-        '  <metadata name="Title">VH96 Dual-Color Bambu Test Coupon (Face-Down)</metadata>\n'
+        f'  <metadata name="Title">{title}</metadata>\n'
         '  <resources>\n'
         '    <basematerials id="1">\n'
         '      <base name="Base_DarkGrey_PLA" displaycolor="#3F4856"/>\n'
         '      <base name="Inlay_White_PLA" displaycolor="#F8FAFC"/>\n'
         '    </basematerials>\n'
-        + mesh_xml(2, "vh96_test_base", 0, bv, bt) + "\n"
-        + mesh_xml(3, "vh96_test_inlay", 1, iv, it) + "\n"
-        '    <object id="4" name="VH96_DualColor_Test" type="model">\n'
+        + mesh_xml(2, base_name, 0, bv, bt) + "\n"
+        + mesh_xml(3, inlay_name, 1, iv, it) + "\n"
+        f'    <object id="4" name="{obj_name}" type="model">\n'
         '      <components>\n'
         '        <component objectid="2"/>\n'
         '        <component objectid="3"/>\n'
@@ -126,8 +128,13 @@ def build_3mf(base_stl, inlay_stl, out_3mf):
 
 
 if __name__ == "__main__":
-    build_3mf(
-        os.path.join(DIR, "vh96_test_base.stl"),
-        os.path.join(DIR, "vh96_test_inlay.stl"),
-        os.path.join(DIR, "vh96_bambu_dualcolor_test.3mf"),
-    )
+    pairs = [
+        ("vh96_test_base.stl", "vh96_test_inlay.stl", "vh96_bambu_dualcolor_test.3mf",
+         "VH96 Dual-Color Bambu Test Coupon (Face-Down)", "VH96_DualColor_Test"),
+        ("vh96_font_test_base.stl", "vh96_font_test_inlay.stl", "vh96_small_font_tests.3mf",
+         "VH96 6-Row Small Font Calibration Swatch (Face-Down)", "VH96_SmallFont_Tests"),
+    ]
+    for b, i, o, title, name in pairs:
+        bp, ip = os.path.join(DIR, b), os.path.join(DIR, i)
+        if os.path.exists(bp) and os.path.exists(ip):
+            build_3mf(bp, ip, os.path.join(DIR, o), title=title, obj_name=name)
