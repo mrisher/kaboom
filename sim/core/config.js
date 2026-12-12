@@ -58,9 +58,11 @@
       morseAllowDoubleShift: false,
       morseShowRawDotsOnScreen: true, // Grid cells show exact dots/dashes (e.g. ". --")
 
-      // Stage 5: Keypad (KTaNE Memory)
-      memoryRounds: 3,
-      memoryIncludeSymbols: false,    // Digits 1..4 only
+      // Stage 5: Keypad (Stroop Override Test)
+      stroopRounds: 3,
+      stroopIncludeSymbols: false,    // Digits 1..4 only
+      stroopParMirrorsSlots: false,
+      stroopResetOnStrike: false,
     },
 
     // 1: NORMAL (Standard KTaNE)
@@ -100,9 +102,11 @@
       morseAllowDoubleShift: false,
       morseShowRawDotsOnScreen: false,// Grid shows word + 2-letter reply code
 
-      // Stage 5: Keypad (Memory)
-      memoryRounds: 4,
-      memoryIncludeSymbols: true,     // Includes * and # keys!
+      // Stage 5: Keypad (Stroop Override Test)
+      stroopRounds: 4,
+      stroopIncludeSymbols: true,     // Includes 0-9, *, # keys!
+      stroopParMirrorsSlots: false,
+      stroopResetOnStrike: false,
     },
 
     // 2: HARD (Veterans)
@@ -142,9 +146,11 @@
       morseAllowDoubleShift: true,    // SER+ shifts 2 cells instead of 1!
       morseShowRawDotsOnScreen: false,
 
-      // Stage 5: Keypad (Memory)
-      memoryRounds: 5,
-      memoryIncludeSymbols: true,
+      // Stage 5: Keypad (Stroop Override Test)
+      stroopRounds: 5,
+      stroopIncludeSymbols: true,
+      stroopParMirrorsSlots: true,    // PAR+ mirrors Slots 1<->4, 2<->3!
+      stroopResetOnStrike: true,      // Strike resets back to Round 1!
     },
   ];
 
@@ -311,6 +317,14 @@
     Y: '-.--', Z: '--..',
   };
 
+  // Stage 5: Stroop Override Colors (distinct high-contrast CRT palette)
+  const STROOP_COLORS = [
+    { id: 0, name: 'RED',    hex: '#ef4444' },
+    { id: 1, name: 'BLUE',   hex: '#38bdf8' },
+    { id: 2, name: 'GREEN',  hex: '#4ade80' },
+    { id: 3, name: 'YELLOW', hex: '#fde047' },
+  ];
+
   const FeatureFlag = Object.freeze({
     SER: 1 << 0,
     PAR: 1 << 1,
@@ -336,6 +350,7 @@
   BombSim.MORSE_GRID_WORDS = MORSE_GRID_WORDS;
   BombSim.MORSE_COLORS = MORSE_COLORS;
   BombSim.MORSE_ALPHA = MORSE_ALPHA;
+  BombSim.STROOP_COLORS = STROOP_COLORS;
   BombSim.FeatureFlag = FeatureFlag;
   BombSim.JUMPER_COLORS = JUMPER_COLORS;
 

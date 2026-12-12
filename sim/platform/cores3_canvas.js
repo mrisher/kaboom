@@ -333,45 +333,57 @@
         }
 
       // ====================================================================
-      // STAGE 5: KEYPAD — KTaNE "Memory" Screen (Big Top Digit + 4 Key Boxes)
+      // STAGE 5: KEYPAD — Stroop Override Test (Color Word in Clashing Ink + 4 Colored Key Slots)
       // ====================================================================
       } else if (d.stage === Stage.KEYPAD) {
-        drawGrid('rgba(56, 189, 248, 0.12)');
+        drawGrid('rgba(148, 163, 184, 0.10)');
+        const palette = BombSim.STROOP_COLORS;
+        const inkHex = (palette[d.stroopInkId] || palette[0]).hex;
 
         // Round progress dots on right edge
-        for (let r = 0; r < d.memoryTotalRounds; r++) {
-          ctx.fillStyle = r < d.memoryRound ? '#4ade80' : (r === d.memoryRound ? '#38bdf8' : '#334155');
+        for (let r = 0; r < d.stroopTotalRounds; r++) {
+          ctx.fillStyle = r < d.stroopRound ? '#4ade80' : (r === d.stroopRound ? '#f8fafc' : '#334155');
           ctx.beginPath();
           ctx.arc(302, 34 + r * 22, 5.5, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Huge top Greek prompt (α, β, γ, δ)
-        ctx.fillStyle = '#07131f';
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
-        ctx.fillRect(24, 20, 256, 108);
-        ctx.strokeRect(24, 20, 256, 108);
+        // Top Stroop Word panel (color word painted in clashing ink!)
+        ctx.fillStyle = '#070c14';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.fillRect(18, 20, 266, 102);
+        ctx.strokeRect(18, 20, 266, 102);
 
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 76px Menlo, monospace';
+        ctx.fillStyle = inkHex;
+        ctx.shadowColor = inkHex;
+        ctx.shadowBlur = 10;
+        ctx.font = 'bold 50px Menlo, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(d.memoryPromptSymbol || 'α', 152, 99);
+        ctx.fillText(d.stroopWord || '---', 151, 90);
+        ctx.shadowBlur = 0;
 
-        // 4 shuffled key label boxes along bottom (Positions 1, 2, 3, 4)
-        const boxW = 58, boxH = 66, startX = 24, gap = 8;
+        // 4 Vividly Color-Tinted Keypad Key Boxes along bottom (Slots 1, 2, 3, 4)
+        const boxW = 60, boxH = 72, startX = 18, gap = 9;
         for (let i = 0; i < 4; i++) {
+          const b = d.stroopBoxes[i] || { key: '?', colorId: 0 };
+          const bHex = (palette[b.colorId] || palette[0]).hex;
           const bx = startX + i * (boxW + gap);
-          const by = 148;
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 2;
+          const by = 142;
+
+          ctx.fillStyle = '#0c121d';
+          ctx.strokeStyle = bHex;
+          ctx.lineWidth = 4;
           ctx.fillRect(bx, by, boxW, boxH);
           ctx.strokeRect(bx, by, boxW, boxH);
 
-          ctx.fillStyle = '#38bdf8';
+          // Colored top header bar on each box so box color is unmistakable!
+          ctx.fillStyle = bHex;
+          ctx.fillRect(bx, by, boxW, 12);
+
+          ctx.fillStyle = '#f8fafc';
           ctx.font = 'bold 34px Menlo, monospace';
-          ctx.fillText(d.memoryLabels[i] || '?', bx + boxW / 2, by + 46);
+          ctx.fillText(b.key, bx + boxW / 2, by + 54);
         }
       }
 

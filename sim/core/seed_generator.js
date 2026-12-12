@@ -159,22 +159,29 @@
       targetRawDots: targetCell.pattern.replace(/\s+/g, ''), // Gap-tolerant match string!
     };
 
-    // 7. Stage 5 — Keypad (KTaNE Memory, 3..5 rounds)
-    // Pick ONE fixed set of 4 keys per game (always including '4'), then shuffle
-    // those EXACT 4 keys each round so "same KEY as Round N" is ALWAYS on screen!
-    const MEMORY_PROMPTS = ['α', 'β', 'γ', 'δ'];
-    let gameKeySet;
-    if (diff.memoryIncludeSymbols) {
-      const others = shuffleWithRng(['1', '2', '3', '5', '6', '7', '8', '9', '*', '0', '#'], rng).slice(0, 3);
-      gameKeySet = ['4'].concat(others);
-    } else {
-      gameKeySet = ['1', '2', '3', '4'];
-    }
-    const memoryRounds = [];
-    for (let r = 0; r < diff.memoryRounds; r++) {
-      const promptIdx = rng.range(0, 4); // 0=α, 1=β, 2=γ, 3=δ
-      const labels = shuffleWithRng(gameKeySet, rng);
-      memoryRounds.push({ promptIdx, promptSymbol: MEMORY_PROMPTS[promptIdx], labels });
+    // 7. Stage 5 — Keypad (Stroop Override Test, 3..5 rounds)
+    // Each round: a color WORD printed in an INK color (80% clashing, 20% matching trap!)
+    // above 4 keypad key slots, each box tinted in one of the 4 distinct Stroop colors.
+    const stroopKeyPool = diff.stroopIncludeSymbols
+      ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
+      : ['1', '2', '3', '4'];
+    const stroopRounds = [];
+    for (let r = 0; r < diff.stroopRounds; r++) {
+      const wordColorId = rng.range(0, 4);
+      let inkColorId = rng.range(0, 4);
+      // Keep ~75-80% clashing Stroop pairs, ~20-25% matching traps
+      if (inkColorId === wordColorId && rng.range(0, 4) !== 0) {
+        inkColorId = (wordColorId + 1 + rng.range(0, 3)) % 4;
+      }
+      const boxKeys = shuffleWithRng(stroopKeyPool, rng).slice(0, 4);
+      const boxColors = shuffleWithRng([0, 1, 2, 3], rng);
+      const boxes = [0, 1, 2, 3].map(i => ({ key: boxKeys[i], colorId: boxColors[i] }));
+      stroopRounds.push({
+        wordColorId,
+        wordText: BombSim.STROOP_COLORS[wordColorId].name,
+        inkColorId,
+        boxes,
+      });
     }
 
     return {
@@ -195,7 +202,7 @@
       simonSequence,
       safeSteps,
       morse: morseConfig,
-      memoryRounds,
+      stroopRounds,
     };
   }
 

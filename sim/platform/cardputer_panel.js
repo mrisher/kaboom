@@ -24,8 +24,9 @@
       return `<tr><td><b>${w.word}</b></td><td>${action}</td></tr>`;
     }).join('');
 
+    const wordToMorse = w => w.split('').map(ch => BombSim.MORSE_ALPHA[ch] || '').join(' ').replace(/\./g, '·').replace(/-/g, '−');
     const morseRows = BombSim.MORSE_GRID_WORDS.map(m =>
-      `<tr><td><b>${m.word}</b></td><td><code>${m.reply}</code></td><td><code>${m.pattern.replace(/\./g, '·').replace(/-/g, '−')}</code></td></tr>`
+      `<tr><td><code>${wordToMorse(m.word)}</code></td><td><b>${m.word}</b></td><td><code>${m.reply}</code></td><td><code>${m.pattern.replace(/\./g, '·').replace(/-/g, '−')}</code></td></tr>`
     ).join('');
 
     return `
@@ -76,21 +77,22 @@
           : 'Find the Morsed word on the CoreS3 3×3 grid and tap the dots/dashes shown in that cell!'}<br/>
         <i>Keycap cue: Hold &lt;${diff.morseTxDashMs}ms = <b>DOT (white)</b> · Hold past cyan click = <b>DASH (cyan)</b> · Pause 1.3s to submit.</i></p>
         <table class="mini-table">
-          <thead><tr><th>Word</th><th>Code</th><th>Morse Tap</th></tr></thead>
+          <thead><tr><th>Beacon Morse</th><th>Word</th><th>Code</th><th>Reply Tap</th></tr></thead>
           <tbody>${morseRows}</tbody>
         </table>
       </div>
 
       <div class="manual-section">
-        <h4>Stage 5 — Memory (${diff.memoryRounds} rounds on 12-Key Pad)</h4>
-        <p>CoreS3 shows a Greek symbol (<b>α / β / γ / δ</b>) above 4 keypad keys (<b>Slots 1–4</b> left→right). Same 4 keys shuffle each round. Strike resets to Round 1!</p>
-        <ul>
-          <li><b>R1:</b> α/β→<b>2nd slot</b> · γ→<b>3rd slot</b> · δ→<b>4th slot</b></li>
-          <li><b>R2:</b> α→key <code>4</code> · β/δ→same <b>SLOT</b> as R1 · γ→<b>1st slot</b></li>
-          <li><b>R3:</b> α→same <b>KEY</b> as R2 · β→same <b>KEY</b> as R1 · γ→<b>3rd slot</b> · δ→key <code>4</code></li>
-          ${diff.memoryRounds >= 4 ? '<li><b>R4:</b> α→same <b>SLOT</b> as R1 · β→<b>1st slot</b> · γ/δ→same <b>SLOT</b> as R2</li>' : ''}
-          ${diff.memoryRounds >= 5 ? '<li><b>R5:</b> α→R1 <b>KEY</b> · β→R2 <b>KEY</b> · γ→R4 <b>KEY</b> · δ→R3 <b>KEY</b></li>' : ''}
-        </ul>
+        <h4>Stage 5 — Stroop Override (${diff.stroopRounds} rounds on 12-Key Pad)</h4>
+        <p>CoreS3 shows a color <b>WORD</b> printed in an <b>INK</b> color above 4 color-framed key boxes (<b>Slots 1–4</b> left→right). First matching rule wins:</p>
+        <ol>
+          <li>If <b>WORD == INK</b> (same color!) &rarr; press <b>Slot 4</b>.</li>
+          <li>Else if <b>WORD</b> is <b>RED</b> &rarr; if INK is <b>YELLOW</b> press <b>Slot 1</b>; otherwise press the key in the <b>INK-colored box</b>.</li>
+          <li>Else if <b>INK</b> is <b>BLUE</b> &rarr; press <b>Slot 3</b>.</li>
+          <li>Else if <b>INK</b> is <b>GREEN</b> &rarr; press the key in the <b>WORD-colored box</b>.</li>
+          <li>Otherwise &rarr; press <b>Slot 2</b>.</li>
+        </ol>
+        ${diff.stroopParMirrorsSlots ? `<div class="errata-box"><b>HARD Errata:</b> If <b>PAR+</b> on bottom OLED, mirror Slot numbers (<b>1↔4, 2↔3</b>). Strike resets to Round 1!</div>` : ''}
       </div>
     `;
   }
@@ -98,7 +100,7 @@
   function renderCheatSheetHtml(engine) {
     const cfg = engine.config;
     const diff = cfg.difficulty;
-    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: MEMORY'];
+    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: STROOP'];
     const colNames = ['RED', 'YEL', 'BLU'];
     const p = cfg.patch;
     const glyph = BombSim.SIMON_GLYPHS[cfg.simonGlyphId];
@@ -116,11 +118,12 @@
       return `${s.word}: <code>${detail}</code>${curTarget}`;
     }).join(' | ');
 
-    // Compute live expected Memory key for current round
-    const memCur = engine.keypad.rounds[Math.min(engine.keypad.roundIdx, engine.keypad.rounds.length - 1)];
-    const memExp = engine.keypad.solved
-      ? 'DONE'
-      : BombSim.computeMemoryExpected(engine.keypad.roundIdx, memCur.promptIdx, memCur.labels, engine.keypad.history);
+    // Compute live expected Stroop key for current round
+    const stCur = engine.keypad.rounds[Math.min(engine.keypad.roundIdx, engine.keypad.rounds.length - 1)];
+    const stExp = engine.keypad.solved
+      ? null
+      : BombSim.computeStroopExpected(stCur, cfg.parOn, diff.stroopParMirrorsSlots);
+    const inkName = BombSim.STROOP_COLORS[stCur.inkColorId].name;
 
     return `
       <div class="cheat-grid">
@@ -139,7 +142,7 @@
         <div><b>4. Morse:</b> Beacon <code>${cfg.morse.beaconWord}</code> (${cfg.morse.beaconColor.name}, shift=${cfg.morse.shiftDist})<br/>
           Target cell: <b>${cfg.morse.targetWord}</b> → Tap <code>${cfg.morse.targetReply}</code> (<code>${cfg.morse.targetPattern}</code>) ${engine.morse.solved ? '✅' : ''}
         </div>
-        <div><b>5. Memory (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, ${memCur.promptSymbol}):</b> ${memExp === 'DONE' ? '✅' : `Press key <code>${memExp.label}</code> (Slot ${memExp.posIndex + 1})`}</div>
+        <div><b>5. Stroop (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, "${stCur.wordText}" in ${inkName}):</b> ${!stExp ? '✅' : `Press <code>${stExp.key}</code> (Slot ${stExp.slotIdx + 1} — ${stExp.reason})`}</div>
       </div>
     `;
   }

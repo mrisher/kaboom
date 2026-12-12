@@ -75,7 +75,6 @@
         this.morse.solved  = this.stage > Stage.MORSE;
         this.keypad.solved = false;
         this.keypad.roundIdx = 0;
-        this.keypad.history.length = 0;
         this.transitionMs = 220;
       },
 

@@ -100,11 +100,17 @@
         morseTxIsDash: false,
         morseTxTapCount: 0,
 
-        // Stage 5 (Keypad: KTaNE Memory with Greek prompt α/β/γ/δ)
-        memoryPromptSymbol: 'α',
-        memoryLabels: ['1', '2', '3', '4'],
-        memoryRound: 0,
-        memoryTotalRounds: 4,
+        // Stage 5 (Keypad: Stroop Override Test)
+        stroopWord: 'RED',
+        stroopInkId: 1,
+        stroopBoxes: [
+          { key: '1', colorId: 0 },
+          { key: '2', colorId: 1 },
+          { key: '3', colorId: 2 },
+          { key: '4', colorId: 3 },
+        ],
+        stroopRound: 0,
+        stroopTotalRounds: 4,
       },
 
       hapticCue: 0,

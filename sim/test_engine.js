@@ -49,15 +49,16 @@ function testPatchCollisionFreedom300Seeds() {
       assert.ok(tRow >= 0 && tRow <= 2 && tCol >= 0 && tCol <= 2, `Morse wrapped out of bounds on diff=${d} seed=${s}!`);
       assert.strictEqual(tRow * 3 + tCol, m.targetIdx);
 
-      // Verify Memory invariant: every round has the exact same 4 keys + '4' is present!
-      const baseSet = cfg.memoryRounds[0].labels.slice().sort().join(',');
-      assert.ok(cfg.memoryRounds[0].labels.includes('4'), 'Memory key set must contain 4');
-      for (const mr of cfg.memoryRounds) {
-        assert.strictEqual(mr.labels.slice().sort().join(','), baseSet, 'Memory key set drifted between rounds!');
+      // Verify Stroop invariant: every round has 4 distinct box colors (0..3) and 4 distinct keys!
+      for (const sr of cfg.stroopRounds) {
+        const cols = new Set(sr.boxes.map(b => b.colorId));
+        const keys = new Set(sr.boxes.map(b => b.key));
+        assert.strictEqual(cols.size, 4, 'Stroop round must have all 4 distinct box colors');
+        assert.strictEqual(keys.size, 4, 'Stroop round must have 4 distinct keys');
       }
     }
   }
-  console.log('PASS test300SeedsInvariants (Patch + MorseNonWrap + MemoryKeySet)');
+  console.log('PASS test300SeedsInvariants (Patch + MorseNonWrap + StroopBoxes)');
 }
 
 function testFullDefusalAtDifficulty(diffId, seed) {
@@ -142,12 +143,11 @@ function testFullDefusalAtDifficulty(diffId, seed) {
   assert.strictEqual(engine.stage, BombSim.StageId.KEYPAD);
   step(engine, inp, out, 25);
 
-  // Stage 5: KTaNE Memory on 12-Key Keypad (Greek prompt α/β/γ/δ + strict key-presence invariant!)
+  // Stage 5: Stroop Override Test on 12-Key Keypad
   for (let r = 0; r < engine.keypad.rounds.length; r++) {
     const cur = engine.keypad.rounds[r];
-    const exp = BombSim.computeMemoryExpected(r, cur.promptIdx, cur.labels, engine.keypad.history);
-    assert.ok(cur.labels.includes(exp.label), 'Expected Memory key must be on screen!');
-    inp.keypadKeyPressed = exp.label;
+    const exp = BombSim.computeStroopExpected(cur, engine.config.parOn, diff.stroopParMirrorsSlots);
+    inp.keypadKeyPressed = exp.key;
     step(engine, inp, out, 2);
   }
   assert.strictEqual(engine.keypad.solved, true);
