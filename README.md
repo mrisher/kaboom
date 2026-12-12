@@ -2,7 +2,7 @@
 
 A physical, tactile **Keep Talking and Nobody Explodes**–style bomb defusal prop built around the **M5Stack CoreS3**, **M5Stack Cardputer Adv** (remote Expert / Game Master terminal over ESP-NOW), and the **Seeed Studio Grove** modular ecosystem.
 
-This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)), multi-color PLA inlay files (ready for face-down printing on a Bambu Lab X2D), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), wiring architecture, BOM verification notes, and full CAD measurements.
+This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)), multi-color PLA inlay files (ready for face-down printing on a Bambu Lab X2D), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), a hardware arrival & IMU calibration checklist ([`HARDWARE_CHECKLIST.md`](HARDWARE_CHECKLIST.md)), wiring architecture, BOM verification notes, and full CAD measurements.
 
 ![Open Assembly Preview](docs/images/assembly_open.png)
 
