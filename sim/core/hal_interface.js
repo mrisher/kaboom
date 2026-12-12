@@ -113,14 +113,20 @@
         stroopRound: 0,
         stroopTotalRounds: 4,
 
-        // Optional Radio Voice Dispatch (NATO Phonetic PIN)
-        voiceActivePair: 0,
+        // Optional Shortwave Numbers Station Tuner
+        voiceTunedChan: 0,
+        voiceSignal: 0.0,
+        voiceLocked: false,
         voiceSpeaking: false,
         voiceEntered: '',
       },
 
       hapticCue: 0,
       soundCue: 0,
+      radioActive: false,
+      radioSignal: 0.0,
+      radioDist: 12,
+      radioDialMoved: false,
       voiceSpeakChar: '',
       eventLog: [],
     };
@@ -140,6 +146,8 @@
   function clearTickCues(out) {
     out.hapticCue = 0;
     out.soundCue = 0;
+    out.radioActive = false;
+    out.radioDialMoved = false;
     out.voiceSpeakChar = '';
     out.eventLog.length = 0;
   }

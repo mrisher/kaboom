@@ -494,39 +494,51 @@
           ctx.fillText(b.key, bx + boxW / 2, by + 54);
         }
 
-      // --- OPTIONAL STAGE: RADIO VOICE DISPATCH (NATO PHONETIC PIN) ---
+      // --- OPTIONAL STAGE: SHORTWAVE NUMBERS STATION TUNER ---
       } else if (d.stage === Stage.VOICE_PIN) {
         drawGrid('rgba(56, 189, 248, 0.14)');
 
-        // Top Radio Audio Spectrum / VU Meter
+        // Top Shortwave Receiver Panel
         ctx.fillStyle = '#070c14';
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = d.voiceLocked ? '#4ade80' : '#38bdf8';
         ctx.lineWidth = 2;
-        ctx.fillRect(16, 14, 288, 92);
-        ctx.strokeRect(16, 14, 288, 92);
+        ctx.fillRect(14, 12, 292, 100);
+        ctx.strokeRect(14, 12, 292, 100);
 
-        ctx.fillStyle = d.voiceSpeaking ? '#4ade80' : '#38bdf8';
-        ctx.font = 'bold 12px Menlo, monospace';
+        const mhz = (4.10 + (d.voiceTunedChan || 0) * 0.20).toFixed(2);
+        ctx.fillStyle = d.voiceLocked ? '#4ade80' : '#fde047';
+        ctx.font = 'bold 20px Menlo, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(d.voiceSpeaking ? 'VOICE RX // ACTIVE' : 'VOICE RX // STANDBY', 26, 31);
+        ctx.fillText(`${mhz} MHz`, 24, 35);
 
-        // 4 Pair indicators
-        for (let p = 0; p < 4; p++) {
-          ctx.fillStyle = (p === d.voiceActivePair) ? '#4ade80' : '#334155';
-          ctx.beginPath();
-          ctx.arc(244 + p * 16, 27, 5, 0, Math.PI * 2);
-          ctx.fill();
+        ctx.fillStyle = d.voiceLocked ? '#4ade80' : '#f59e0b';
+        ctx.font = 'bold 12px Menlo, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(d.voiceLocked ? 'CARRIER LOCK' : 'TUNE DIAL', 296, 33);
+
+        // S-Meter Signal Strength Bar (10 segments)
+        const sig = d.voiceSignal || 0;
+        const segs = Math.round(sig * 10);
+        for (let s = 0; s < 10; s++) {
+          ctx.fillStyle = (s < segs)
+            ? (s >= 8 ? '#4ade80' : (s >= 4 ? '#facc15' : '#f59e0b'))
+            : '#1e293b';
+          ctx.fillRect(24 + s * 27, 46, 22, 8);
         }
 
-        // Animated 16-bar VU spectrum
-        for (let i = 0; i < 16; i++) {
-          const ph = t * 0.018 + i * 0.65;
-          const h = d.voiceSpeaking
-            ? (10 + Math.abs(Math.sin(ph) * Math.cos(ph * 0.43)) * 42)
-            : (4 + (i % 3 === 0 ? 2 : 0));
-          ctx.fillStyle = h > 36 ? '#f59e0b' : (d.voiceSpeaking ? '#4ade80' : '#334155');
-          ctx.fillRect(28 + i * 17, 98 - h, 11, h);
+        // Live Shortwave Receiver Waveform (jagged static off-station -> voice wave on lock)
+        ctx.strokeStyle = d.voiceLocked ? (d.voiceSpeaking ? '#4ade80' : '#38bdf8') : '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 22; x <= 298; x += 4) {
+          const ph = t * 0.025 + x * 0.14;
+          const noise = Math.sin(ph * 3.7) * Math.cos(ph * 7.3);
+          const voice = Math.sin(ph) * (d.voiceSpeaking ? 19 : 4);
+          const amp = d.voiceLocked ? (voice + noise * 3.5) : (noise * (14 - sig * 5));
+          const y = 84 + amp;
+          if (x === 22) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
+        ctx.stroke();
 
         // 4-Digit Override PIN Entry Boxes
         const entered = d.voiceEntered || '';

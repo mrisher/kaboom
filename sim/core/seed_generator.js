@@ -184,17 +184,18 @@
       });
     }
 
-    // 8. Optional Radio Voice Dispatch (20 NATO pairs -> 4-digit PIN)
-    const pairIndices = Array.from({ length: 20 }, (_, i) => i);
-    const pickedIdx = shuffleWithRng(pairIndices, rng).slice(0, 4);
-    const pairs = pickedIdx.map(i => BombSim.NATO_PAIRS[i]);
+    // 8. Optional Shortwave Numbers Station (3-Word NATO Phrase + Hidden Frequency -> 4-Digit Code)
+    const phraseIdx = rng.range(0, 16);
+    const targetChan = rng.range(4, 21); // 4..20 (at least 4 clicks away from 0)
+    const phr = BombSim.NATO_PHRASES[phraseIdx];
     const reversed = !!(diff.voiceUsbReversesPin && usbOn);
-    const digits = pairs.map(p => p.digit);
-    const expectedPin = (reversed ? digits.slice().reverse() : digits).join('');
+    const expectedPin = reversed ? phr.code.split('').reverse().join('') : phr.code;
     const voicePin = {
       enabled: !!diff.voicePinEnabled,
       reversed,
-      pairs,
+      phraseIdx,
+      targetChan,
+      words: phr.words.slice(),
       expectedPin,
     };
 

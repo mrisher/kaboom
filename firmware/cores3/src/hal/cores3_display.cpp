@@ -239,30 +239,46 @@ void CoreS3Display::render(const CoreDisplayState& d) {
       canvas.drawString(keyStr, bx + boxW / 2, by + 44);
     }
 
-  // --- OPTIONAL STAGE: RADIO VOICE DISPATCH (NATO PHONETIC PIN) ---
+  // --- OPTIONAL STAGE: SHORTWAVE NUMBERS STATION TUNER ---
   } else if (d.stage == StageId::VOICE_PIN) {
     drawGrid(COL_GRID_B);
-    canvas.fillRect(16, 14, 288, 92, COL_DARKBOX);
-    canvas.drawRect(16, 14, 288, 92, COL_CYAN);
+    canvas.fillRect(14, 12, 292, 100, COL_DARKBOX);
+    canvas.drawRect(14, 12, 292, 100, d.voiceLocked ? COL_GREEN : COL_CYAN);
 
-    // Header + 4 Pair indicators
+    // Top Shortwave Frequency Readout (4.10 .. 8.70 MHz) + Lock Badge
+    char freqBuf[20];
+    const int mhz100 = 410 + static_cast<int>(d.voiceTunedChan) * 20;
+    std::snprintf(freqBuf, sizeof(freqBuf), "%d.%02d MHz", mhz100 / 100, mhz100 % 100);
     canvas.setTextDatum(ML_DATUM);
-    canvas.setTextColor(d.voiceSpeaking ? COL_GREEN : COL_CYAN);
+    canvas.setTextColor(d.voiceLocked ? COL_GREEN : COL_YELLOW);
+    canvas.setTextSize(2.2);
+    canvas.drawString(freqBuf, 24, 30);
+
+    canvas.setTextDatum(MR_DATUM);
+    canvas.setTextColor(d.voiceLocked ? COL_GREEN : COL_AMBER);
     canvas.setTextSize(1.5);
-    canvas.drawString(d.voiceSpeaking ? "VOICE RX // ACTIVE" : "VOICE RX // STANDBY", 26, 28);
-    for (uint8_t p = 0; p < 4; ++p) {
-      uint16_t pc = (p == d.voiceActivePair) ? COL_GREEN : COL_SLATE;
-      canvas.fillCircle(244 + p * 16, 28, 5, pc);
+    canvas.drawString(d.voiceLocked ? "CARRIER LOCK" : "TUNE DIAL", 296, 30);
+
+    // S-Meter Signal Bar (10 segments)
+    const int segs = static_cast<int>(d.voiceSignal * 10.0f + 0.4f);
+    for (int s = 0; s < 10; ++s) {
+      uint16_t sc = (s < segs)
+        ? (s >= 8 ? COL_GREEN : (s >= 4 ? COL_YELLOW : COL_AMBER))
+        : COL_SLATE;
+      canvas.fillRect(24 + s * 27, 46, 22, 8, sc);
     }
 
-    // Animated 16-bar radio audio VU spectrum
-    for (int i = 0; i < 16; ++i) {
-      float phase = static_cast<float>(d.elapsedMs) * 0.018f + i * 0.65f;
-      int h = d.voiceSpeaking
-        ? (10 + static_cast<int>(std::fabs(std::sin(phase) * std::cos(phase * 0.43f)) * 42.0f))
-        : (4 + ((i % 3 == 0) ? 2 : 0));
-      uint16_t bc = (h > 36) ? COL_AMBER : (d.voiceSpeaking ? COL_GREEN : COL_SLATE);
-      canvas.fillRect(28 + i * 17, 98 - h, 11, h, bc);
+    // Live Shortwave Receiver Waveform (jagged static off-station -> voice wave on lock)
+    int prevX = 22, prevY = 82;
+    const uint16_t wfCol = d.voiceLocked ? (d.voiceSpeaking ? COL_GREEN : COL_CYAN) : COL_AMBER;
+    for (int x = 22; x <= 298; x += 6) {
+      float ph = static_cast<float>(d.elapsedMs) * 0.025f + static_cast<float>(x) * 0.14f;
+      float noise = std::sin(ph * 3.7f) * std::cos(ph * 7.3f);
+      float voice = std::sin(ph) * (d.voiceSpeaking ? 19.0f : 4.0f);
+      float amp = d.voiceLocked ? (voice + noise * 3.5f) : (noise * (14.0f - d.voiceSignal * 5.0f));
+      int iy = 82 + static_cast<int>(amp);
+      if (x > 22) canvas.drawLine(prevX, prevY, x, iy, wfCol);
+      prevX = x; prevY = iy;
     }
 
     // 4-Digit Override PIN Slots

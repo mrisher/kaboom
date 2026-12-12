@@ -85,7 +85,8 @@ private:
   void writeRingMY9221(const float ringLed[24]);
   void writeBottomOled(const BottomOledState& st);
   void playSound(SoundEffect sfx);
-  void playNatoWav(char ch);
+  void playNatoWav(char ch, float signalStrength);
+  void updateRadioTunerAudio(bool active, uint8_t dist, bool dialMoved);
   void playHaptic(HapticEffect eff);
 };
 

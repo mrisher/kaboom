@@ -358,8 +358,9 @@
         dom.ringLeds[i].style.opacity = String(Math.max(0.08, br));
         dom.ringLeds[i].style.boxShadow = br > 0.3 ? `0 0 ${Math.round(br * 12)}px rgba(255,255,255,${br})` : 'none';
       }
-      dom.dialKnob.querySelector('.dial-pointer').style.transform = `rotate(${engine.safe.pos * 15}deg)`;
-      dom.dialKnob.querySelector('.dial-cap').textContent = String(engine.safe.pos);
+      const dialPos = (engine.stage === BombSim.StageId.VOICE_PIN) ? engine.voicePin.tunedChan : engine.safe.pos;
+      dom.dialKnob.querySelector('.dial-pointer').style.transform = `rotate(${dialPos * 15}deg)`;
+      dom.dialKnob.querySelector('.dial-cap').textContent = String(dialPos);
 
       // Morse LED & TX Mech Keycap
       const [mr, mg, mb] = out.morseLedRgb;
@@ -373,9 +374,10 @@
       const bLit = br2 + bg2 + bb2 > 60;
       dom.morseBtn.style.boxShadow = bLit ? `inset 0 0 14px rgb(${br2},${bg2},${bb2}), 0 0 12px rgb(${br2},${bg2},${bb2})` : '';
 
-      // Sound, Voice WAV & Haptic cues
+      // Sound, Shortwave Tuner Audio, Voice WAV & Haptic cues
       if (out.soundCue) audioSynth.playSound(out.soundCue);
-      if (out.voiceSpeakChar) audioSynth.playNato(out.voiceSpeakChar);
+      audioSynth.updateRadioTuner(out.radioActive, out.radioSignal, out.radioDist, out.radioDialMoved);
+      if (out.voiceSpeakChar) audioSynth.playNato(out.voiceSpeakChar, out.radioSignal);
       if (out.hapticCue) {
         const H = BombSim.HapticEffect;
         const isBig = out.hapticCue === H.STRIKE || out.hapticCue === H.WARNING || out.hapticCue === H.RELAY_CLACK;

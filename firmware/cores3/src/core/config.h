@@ -269,19 +269,29 @@ constexpr SimonGlyphDef SIMON_GLYPHS[16] = {
   { 15, "TUNING",    { 1, 0, 2 }, { 0, 2, 1 } },
 };
 
-// Optional NATO Voice Dispatch Table (20 alphabetical pairs -> digits '0'..'9')
-struct NatoPairDef {
-  char a;
-  char b;
-  char digit;
+// Optional Shortwave Numbers Station Table (16 alphabetical 3-word phrases -> 4-digit code)
+struct NatoPhraseDef {
+  char words[3];
+  const char* code;
 };
 
-constexpr NatoPairDef NATO_PAIRS[20] = {
-  { 'A', 'X', '0' }, { 'B', 'R', '1' }, { 'C', 'H', '2' }, { 'D', 'E', '3' },
-  { 'E', 'K', '4' }, { 'F', 'O', '5' }, { 'G', 'L', '6' }, { 'H', 'T', '7' },
-  { 'J', 'U', '9' }, { 'K', 'Z', '9' }, { 'M', 'N', '8' }, { 'P', 'A', '6' },
-  { 'Q', 'R', '8' }, { 'S', 'I', '1' }, { 'T', 'A', '2' }, { 'U', 'N', '3' },
-  { 'V', 'I', '4' }, { 'W', 'H', '5' }, { 'Y', 'K', '7' }, { 'Z', 'O', '0' },
+constexpr NatoPhraseDef NATO_PHRASES[16] = {
+  { { 'A','D','E' }, "4821" }, // Alpha - Delta - Echo
+  { { 'A','S','T' }, "7309" }, // Alpha - Sierra - Tango
+  { { 'A','S','V' }, "1954" }, // Alpha - Sierra - Victor
+  { { 'B','K','T' }, "6042" }, // Bravo - Kilo - Tango
+  { { 'B','K','Z' }, "2718" }, // Bravo - Kilo - Zulu
+  { { 'C','H','O' }, "8530" }, // Charlie - Hotel - Oscar
+  { { 'C','M','R' }, "3196" }, // Charlie - Mike - Romeo
+  { { 'D','E','U' }, "5407" }, // Delta - Echo - Uniform
+  { { 'F','G','L' }, "9263" }, // Foxtrot - Golf - Lima
+  { { 'F','H','W' }, "0685" }, // Foxtrot - Hotel - Whiskey
+  { { 'I','J','K' }, "3849" }, // India - Juliet - Kilo
+  { { 'L','M','N' }, "7120" }, // Lima - Mike - November
+  { { 'O','P','Q' }, "4591" }, // Oscar - Papa - Quebec
+  { { 'R','S','U' }, "6374" }, // Romeo - Sierra - Uniform
+  { { 'V','W','X' }, "8015" }, // Victor - Whiskey - X-Ray
+  { { 'Y','Z','A' }, "2468" }, // Yankee - Zulu - Alpha
 };
 
 struct SafeWordDef {
@@ -489,8 +499,10 @@ struct CoreDisplayState {
   uint8_t stroopRound = 0;
   uint8_t stroopTotalRounds = 4;
 
-  // Radio Voice Dispatch (Optional NATO PIN)
-  uint8_t voiceActivePair = 0;     // 0..3 while speaking, 4 during repeat pause
+  // Shortwave Numbers Station (Optional NATO Voice Tuner)
+  uint8_t voiceTunedChan = 0;      // 0..23 -> 4.10 .. 8.70 MHz
+  float voiceSignal = 0.0f;        // 0.0 (static) .. 1.0 (carrier lock)
+  bool voiceLocked = false;
   bool voiceSpeaking = false;
   char voiceEntered[5] = {};
   uint8_t voiceEnteredLen = 0;
@@ -516,11 +528,19 @@ struct BombOutputs {
 
   HapticEffect hapticCue = HapticEffect::NONE;
   SoundEffect soundCue = SoundEffect::NONE;
-  char voiceSpeakChar = 0; // 'A'..'Z' or '!' (squelch) for 1 tick when starting a NATO WAV
+
+  // Shortwave Radio Receiver outputs (active during StageId::VOICE_PIN)
+  bool radioActive = false;
+  float radioSignal = 0.0f;        // 0.0..1.0 carrier strength
+  uint8_t radioDist = 12;          // 0..12 clicks from target station
+  bool radioDialMoved = false;     // 1-tick edge when encoder turned
+  char voiceSpeakChar = 0;         // 'A'..'Z', '!' (squelch), '~' (interval chime)
 
   void clearTickCues() {
     hapticCue = HapticEffect::NONE;
     soundCue = SoundEffect::NONE;
+    radioActive = false;
+    radioDialMoved = false;
     voiceSpeakChar = 0;
   }
 };

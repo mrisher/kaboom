@@ -99,17 +99,14 @@
       </div>
 
       <div class="manual-section">
-        <h4>Optional — Radio Voice Dispatch (NATO Pairs &rarr; 4-Digit PIN)</h4>
-        <p>Listen to 4 spoken pairs of NATO words. Look up each pair below and enter the 4-digit PIN on the keypad (<code>*</code> clears, <code>#</code> replays).${diff.voiceUsbReversesPin ? ' <span style="color:#fde68a"><b>HARD:</b> If <b>USB+</b>, enter the 4-digit PIN in <b>reverse order</b>!</span>' : ''}</p>
+        <h4>Optional — Shortwave Numbers Station (3-Word NATO &rarr; 4-Digit Code)</h4>
+        <p>Turn the <b>rotary dial</b> to scan shortwave frequencies until the tuning whistle locks onto a repeating <b>3-word NATO phrase</b>. Look up the 3-word phrase below and enter its 4-digit code on the keypad (<code>*</code> clears, <code>#</code> replays).${diff.voiceUsbReversesPin ? ' <span style="color:#fde68a"><b>HARD:</b> If <b>USB+</b>, enter the 4-digit code in <b>reverse order</b>!</span>' : ''}</p>
         <table class="mini-table">
-          <thead><tr><th>Pair</th><th>Dig</th><th>Pair</th><th>Dig</th><th>Pair</th><th>Dig</th><th>Pair</th><th>Dig</th></tr></thead>
+          <thead><tr><th style="text-align:left">3-Word Spoken Phrase</th><th>Code</th></tr></thead>
           <tbody>
-            ${[0, 1, 2, 3, 4].map(r => {
-              const cells = [0, 1, 2, 3].map(c => {
-                const p = BombSim.NATO_PAIRS[r + c * 5];
-                return `<td><code>${p.a}-${p.b}</code></td><td><b>${p.digit}</b></td>`;
-              }).join('');
-              return `<tr>${cells}</tr>`;
+            ${BombSim.NATO_PHRASES.map(p => {
+              const phrase = p.words.map(ch => BombSim.NATO_WORD_NAMES[ch]).join(' – ');
+              return `<tr><td style="text-align:left">${phrase}</td><td><b><code>${p.code}</code></b></td></tr>`;
             }).join('')}
           </tbody>
         </table>
@@ -163,8 +160,9 @@
           Target cell: <b>${cfg.morse.targetWord}</b> → Tap <code>${cfg.morse.targetReply}</code> (<code>${cfg.morse.targetPattern}</code>) ${engine.morse.solved ? '✅' : ''}
         </div>
         <div><b>5. Stroop (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, "${stCur.wordText}" in ${inkName}):</b> ${!stExp ? '✅' : `Press <code>${stExp.key}</code> (Slot ${stExp.slotIdx + 1} — ${stExp.reason})`}</div>
-        <div><b>6. Voice Dispatch (${cfg.voicePin.enabled ? 'ON' : 'OFF'}${cfg.voicePin.reversed ? ', USB+ REV' : ''}):</b>
-          Pairs: <code>${cfg.voicePin.pairs.map(pr => pr.a + '-' + pr.b).join(' · ')}</code> &rarr; PIN: <code>${cfg.voicePin.expectedPin}</code> ${engine.voicePin.solved ? '✅' : ''}
+        <div><b>6. Numbers Station (${cfg.voicePin.enabled ? 'ON' : 'OFF'}${cfg.voicePin.reversed ? ', USB+ REV' : ''}):</b>
+          Tune to <code>#${cfg.voicePin.targetChan} (${(4.10 + cfg.voicePin.targetChan * 0.20).toFixed(2)} MHz)</code><br/>
+          Phrase: <code>${cfg.voicePin.words.map(ch => BombSim.NATO_WORD_NAMES[ch]).join(' – ')}</code> &rarr; Code: <code>${cfg.voicePin.expectedPin}</code> ${engine.voicePin.solved ? '✅' : ''}
         </div>
       </div>
     `;

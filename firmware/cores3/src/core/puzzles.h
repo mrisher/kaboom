@@ -45,8 +45,10 @@ struct StroopRoundConfig {
 struct VoicePinConfig {
   bool enabled;
   bool reversed;
-  NatoPairDef pairs[4];
-  char expectedPin[5];
+  uint8_t phraseIdx;
+  uint8_t targetChan;     // Hidden shortwave frequency slot 4..20 (4.90 .. 8.10 MHz)
+  char words[3];          // 3-word NATO phrase (e.g. 'A','S','T')
+  char expectedPin[5];    // 4-digit code from manual (reversed if HARD USB+)
 };
 
 struct BombConfig {
@@ -192,9 +194,12 @@ PuzzleResult updateKeypadPuzzle(KeypadState& st, const BombInputs& inp, BombOutp
 struct VoicePinState {
   bool solved = false;
   VoicePinConfig cfg = {};
-  uint8_t step = 0;        // 0..7 = pair*2 + (0=A, 1=B), 8 = repeat pause
-  int32_t timerMs = 350;   // initial short delay before first word
-  uint32_t speakVisMs = 0; // VU meter pulse timer
+  uint8_t tunedChan = 0;   // Current rotary encoder frequency slot 0..23
+  bool wasLocked = false;
+  uint8_t step = 0;        // 0 = chime, 1..3 = words 0..2
+  int32_t timerMs = 350;
+  uint32_t speakVisMs = 0;
+  float pulsePhase = 0.0f;
   char entered[5] = {};
   uint8_t enteredLen = 0;
 };

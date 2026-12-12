@@ -217,9 +217,10 @@ void CoreS3HAL::applyOutputs(const BombOutputs& out) {
   // 5. Bottom-corner 0.96" Yellow/Blue OLED (only redraw when state changes!)
   if (hasOled) writeBottomOled(out.bottomOled);
 
-  // 6. Audio & Haptic Cues
+  // 6. Audio, Shortwave Tuner & Haptic Cues
   if (out.soundCue != SoundEffect::NONE) playSound(out.soundCue);
-  if (out.voiceSpeakChar != 0) playNatoWav(out.voiceSpeakChar);
+  updateRadioTunerAudio(out.radioActive, out.radioDist, out.radioDialMoved);
+  if (out.voiceSpeakChar != 0) playNatoWav(out.voiceSpeakChar, out.radioSignal);
   if (out.hapticCue != HapticEffect::NONE) playHaptic(out.hapticCue);
 }
 
@@ -271,10 +272,29 @@ void CoreS3HAL::playSound(SoundEffect sfx) {
   }
 }
 
-void CoreS3HAL::playNatoWav(char ch) {
+void CoreS3HAL::updateRadioTunerAudio(bool active, uint8_t dist, bool dialMoved) {
+  if (!active) return;
+  // Movie-style heterodyne tuning sine whistle on channel 1 as dial approaches station
+  if (dialMoved) {
+    const float sweepHz = (dist == 0) ? 0.0f : (380.0f + static_cast<float>(dist) * 260.0f);
+    if (sweepHz > 0.0f) M5.Speaker.tone(sweepHz, 120, 1, true);
+  } else if (dist >= 1 && dist <= 3) {
+    // Subtle continuous carrier beat-note whistle while parked 1..3 clicks off-frequency
+    static uint8_t tickDiv = 0;
+    if ((++tickDiv % 6) == 0) {
+      const float beatHz = (dist == 1) ? 460.0f : ((dist == 2) ? 980.0f : 1560.0f);
+      M5.Speaker.setChannelVolume(1, dist == 1 ? 65 : 40);
+      M5.Speaker.tone(beatHz, 130, 1, true);
+    }
+  }
+}
+
+void CoreS3HAL::playNatoWav(char ch, float signalStrength) {
   char path[24];
   if (ch == '!') {
     std::strcpy(path, "/nato/squelch.wav");
+  } else if (ch == '~') {
+    std::strcpy(path, "/nato/chime.wav");
   } else if (ch >= 'A' && ch <= 'Z') {
     std::snprintf(path, sizeof(path), "/nato/%c.wav", ch);
   } else {
@@ -282,7 +302,7 @@ void CoreS3HAL::playNatoWav(char ch) {
   }
 
   if (!hasSd) {
-    Serial.printf("[VOICE] (no SD) %s\n", path);
+    Serial.printf("[VOICE] (no SD) %s (sig=%.2f)\n", path, signalStrength);
     return;
   }
   File f = SD.open(path, FILE_READ);
@@ -297,7 +317,9 @@ void CoreS3HAL::playNatoWav(char ch) {
   const size_t sz = f.size();
   if (wavBuf && sz > 44 && sz <= MAX_WAV_BYTES) {
     f.read(wavBuf, sz);
-    M5.Speaker.playWav(wavBuf, sz);
+    const uint8_t vol = (ch == '!') ? 180 : static_cast<uint8_t>(40 + signalStrength * 190.0f);
+    M5.Speaker.setChannelVolume(0, vol);
+    M5.Speaker.playWav(wavBuf, sz, 1, 0, true);
   }
   f.close();
 }

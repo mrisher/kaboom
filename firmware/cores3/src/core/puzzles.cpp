@@ -174,18 +174,18 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
     for (int i = 0; i < 4; ++i) sr.boxes[i] = { keys[i], cols[i] };
   }
 
-  // 8. Optional Radio Voice Dispatch (NATO Phonetic Pairs -> 4-Digit PIN)
-  uint8_t pairOrder[20];
-  for (uint8_t i = 0; i < 20; ++i) pairOrder[i] = i;
-  shuffleArray(pairOrder, 20, rng);
+  // 8. Optional Shortwave Numbers Station (3-Word NATO Phrase + Hidden Frequency -> 4-Digit Code)
+  const uint8_t phraseIdx = static_cast<uint8_t>(rng.range(0, 16));
+  const uint8_t targetChan = static_cast<uint8_t>(rng.range(4, 21)); // 4..20 (away from start 0)
+  const NatoPhraseDef& phr = NATO_PHRASES[phraseIdx];
   cfg.voicePin.enabled = diff.voicePinEnabled();
   cfg.voicePin.reversed = diff.voiceUsbReversesPin() && usbOn;
-  for (uint8_t i = 0; i < 4; ++i) {
-    cfg.voicePin.pairs[i] = NATO_PAIRS[pairOrder[i]];
-  }
+  cfg.voicePin.phraseIdx = phraseIdx;
+  cfg.voicePin.targetChan = targetChan;
+  for (uint8_t i = 0; i < 3; ++i) cfg.voicePin.words[i] = phr.words[i];
   for (uint8_t i = 0; i < 4; ++i) {
     const uint8_t srcIdx = cfg.voicePin.reversed ? static_cast<uint8_t>(3 - i) : i;
-    cfg.voicePin.expectedPin[i] = cfg.voicePin.pairs[srcIdx].digit;
+    cfg.voicePin.expectedPin[i] = phr.code[srcIdx];
   }
   cfg.voicePin.expectedPin[4] = '\0';
 
@@ -642,7 +642,7 @@ PuzzleResult updateKeypadPuzzle(KeypadState& st, const BombInputs& inp, BombOutp
 }
 
 // ============================================================================
-// OPTIONAL STAGE — RADIO VOICE DISPATCH (NATO Phonetic Pairs -> 4-Digit PIN)
+// OPTIONAL STAGE — SHORTWAVE NUMBERS STATION (Rotary Tuner + 3-Word NATO PIN)
 // ============================================================================
 VoicePinState createVoicePinState(const BombConfig& cfg) {
   VoicePinState st = {};
@@ -651,46 +651,98 @@ VoicePinState createVoicePinState(const BombConfig& cfg) {
 }
 
 PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active) {
-  out.coreDisplay.voiceActivePair = (st.step < 8) ? static_cast<uint8_t>(st.step / 2) : 4;
+  if (!active || st.solved) {
+    return {};
+  }
+
+  // 1. Rotary Encoder Shortwave Tuning (0..23 -> 4.10 .. 8.70 MHz)
+  if (inp.encoderDelta != 0) {
+    int nextCh = (static_cast<int>(st.tunedChan) + inp.encoderDelta) % SAFE_STEPS;
+    if (nextCh < 0) nextCh += SAFE_STEPS;
+    st.tunedChan = static_cast<uint8_t>(nextCh);
+    out.radioDialMoved = true;
+    out.hapticCue = HapticEffect::DETENT_TICK;
+  }
+
+  const int rawDiff = std::abs(static_cast<int>(st.tunedChan) - static_cast<int>(st.cfg.targetChan));
+  const uint8_t dist = static_cast<uint8_t>((rawDiff <= 12) ? rawDiff : (24 - rawDiff));
+  float signal = 0.03f;
+  if (dist == 0)      signal = 1.00f;
+  else if (dist == 1) signal = 0.62f;
+  else if (dist == 2) signal = 0.34f;
+  else if (dist == 3) signal = 0.15f;
+  const bool locked = (dist == 0);
+
+  out.radioActive = true;
+  out.radioSignal = signal;
+  out.radioDist = dist;
+
+  out.coreDisplay.voiceTunedChan = st.tunedChan;
+  out.coreDisplay.voiceSignal = signal;
+  out.coreDisplay.voiceLocked = locked;
   out.coreDisplay.voiceSpeaking = st.speakVisMs > 0;
   std::memcpy(out.coreDisplay.voiceEntered, st.entered, sizeof(st.entered));
   out.coreDisplay.voiceEnteredLen = st.enteredLen;
 
-  if (!active || st.solved) return {};
+  // Drive 24-LED Circular Ring as a glowing shortwave frequency dial + lock eye
+  st.pulsePhase += static_cast<float>(dtMs) * 0.008f;
+  for (int i = 0; i < 24; ++i) out.ringLed[i] = 0.0f;
+  out.ringLed[st.tunedChan] = 1.0f;
+  if (dist <= 2) {
+    const float flare = locked
+      ? (0.45f + 0.35f * (0.5f + 0.5f * std::sin(st.pulsePhase)))
+      : (0.28f * signal);
+    out.ringLed[(st.tunedChan + 1) % 24] = flare;
+    out.ringLed[(st.tunedChan + 23) % 24] = flare;
+    if (locked) {
+      out.ringLed[(st.tunedChan + 2) % 24] = flare * 0.45f;
+      out.ringLed[(st.tunedChan + 22) % 24] = flare * 0.45f;
+    }
+  }
+
+  // Trigger crisp radio squelch + restart broadcast right when locking onto target frequency!
+  if (locked && !st.wasLocked) {
+    out.voiceSpeakChar = '!';
+    out.hapticCue = HapticEffect::BUTTON_TAP;
+    st.step = 0;
+    st.timerMs = 260;
+  }
+  st.wasLocked = locked;
 
   if (st.speakVisMs > 0) {
     st.speakVisMs = (st.speakVisMs > dtMs) ? (st.speakVisMs - dtMs) : 0;
     out.coreDisplay.voiceSpeaking = st.speakVisMs > 0;
   }
 
-  // 1. Voice broadcast scheduler (4 pairs of NATO words + long repeat pause)
-  st.timerMs -= static_cast<int32_t>(dtMs);
-  if (st.timerMs <= 0) {
-    if (st.step < 8) {
-      const uint8_t pairIdx = st.step / 2;
-      const bool secondWord = (st.step % 2) == 1;
-      out.voiceSpeakChar = secondWord ? st.cfg.pairs[pairIdx].b : st.cfg.pairs[pairIdx].a;
-      st.speakVisMs = 580;
-      out.coreDisplay.voiceActivePair = pairIdx;
-      out.coreDisplay.voiceSpeaking = true;
-      st.step++;
-      if (!secondWord) {
-        st.timerMs = 880;       // brief gap between word A and word B in a pair
-      } else if (st.step < 8) {
-        st.timerMs = 1550;      // distinct pause before next pair
+  // 2. Repeating 3-Word Numbers Station Broadcast (audible within +-2 clicks, crystal clear on lock)
+  if (dist <= 2) {
+    st.timerMs -= static_cast<int32_t>(dtMs);
+    if (st.timerMs <= 0) {
+      if (st.step == 0) {
+        out.voiceSpeakChar = '~'; // 3-note Numbers Station interval chime
+        st.speakVisMs = 460;
+        st.step = 1;
+        st.timerMs = 680;
       } else {
-        st.timerMs = 2600;      // long repeat pause after Pair 4
+        const uint8_t wIdx = static_cast<uint8_t>(st.step - 1);
+        out.voiceSpeakChar = st.cfg.words[wIdx];
+        st.speakVisMs = 600;
+        st.step++;
+        if (st.step <= 3) {
+          st.timerMs = 960;       // deliberate numbers-station gap between the 3 NATO words
+        } else {
+          st.step = 0;
+          st.timerMs = 2200;      // pause before repeating chime + 3-word phrase
+        }
       }
-    } else {
-      // Restart loop with brief radio squelch cue
-      out.voiceSpeakChar = '!';
-      st.step = 0;
-      st.timerMs = 360;
-      out.coreDisplay.voiceActivePair = 4;
+      out.coreDisplay.voiceSpeaking = true;
     }
+  } else {
+    st.step = 0;
+    st.timerMs = 300;
   }
 
-  // 2. 12-Key Override Keypad PIN Entry (* = clear, # = replay from Pair 1)
+  // 3. 12-Key Override Keypad PIN Entry (* = clear, # = replay phrase)
   const char k = inp.keypadKeyPressed;
   if (k == 0) return {};
 
@@ -703,9 +755,11 @@ PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, Bomb
     return {};
   }
   if (k == '#') {
-    out.voiceSpeakChar = '!';
-    st.step = 0;
-    st.timerMs = 260;
+    if (dist <= 2) {
+      out.voiceSpeakChar = '!';
+      st.step = 0;
+      st.timerMs = 220;
+    }
     return {};
   }
   if (k >= '0' && k <= '9' && st.enteredLen < 4) {
@@ -722,7 +776,7 @@ PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, Bomb
       } else {
         st.enteredLen = 0;
         std::memset(st.entered, 0, sizeof(st.entered));
-        setFault(out, "DISPATCH PIN FAULT");
+        setFault(out, "DISPATCH CODE FAULT");
         return { false, true, false };
       }
     }

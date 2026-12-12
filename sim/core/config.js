@@ -278,18 +278,24 @@
     { id: 15, code: 'TUNING',    desc: 'Tuning fork with twin resonance arcs',      normal: [1, 0, 2], inverted: [0, 2, 1] },
   ];
 
-  // Optional NATO Voice Dispatch Table (20 alphabetical pairs -> digits '0'..'9')
-  const NATO_PAIRS = [
-    { a: 'A', b: 'X', digit: '0' }, { a: 'B', b: 'R', digit: '1' },
-    { a: 'C', b: 'H', digit: '2' }, { a: 'D', b: 'E', digit: '3' },
-    { a: 'E', b: 'K', digit: '4' }, { a: 'F', b: 'O', digit: '5' },
-    { a: 'G', b: 'L', digit: '6' }, { a: 'H', b: 'T', digit: '7' },
-    { a: 'J', b: 'U', digit: '9' }, { a: 'K', b: 'Z', digit: '9' },
-    { a: 'M', b: 'N', digit: '8' }, { a: 'P', b: 'A', digit: '6' },
-    { a: 'Q', b: 'R', digit: '8' }, { a: 'S', b: 'I', digit: '1' },
-    { a: 'T', b: 'A', digit: '2' }, { a: 'U', b: 'N', digit: '3' },
-    { a: 'V', b: 'I', digit: '4' }, { a: 'W', b: 'H', digit: '5' },
-    { a: 'Y', b: 'K', digit: '7' }, { a: 'Z', b: 'O', digit: '0' },
+  // Optional Shortwave Numbers Station Table (16 alphabetical 3-word phrases -> 4-digit code)
+  const NATO_PHRASES = [
+    { words: ['A','D','E'], code: '4821' },
+    { words: ['A','S','T'], code: '7309' },
+    { words: ['A','S','V'], code: '1954' },
+    { words: ['B','K','T'], code: '6042' },
+    { words: ['B','K','Z'], code: '2718' },
+    { words: ['C','H','O'], code: '8530' },
+    { words: ['C','M','R'], code: '3196' },
+    { words: ['D','E','U'], code: '5407' },
+    { words: ['F','G','L'], code: '9263' },
+    { words: ['F','H','W'], code: '0685' },
+    { words: ['I','J','K'], code: '3849' },
+    { words: ['L','M','N'], code: '7120' },
+    { words: ['O','P','Q'], code: '4591' },
+    { words: ['R','S','U'], code: '6374' },
+    { words: ['V','W','X'], code: '8015' },
+    { words: ['Y','Z','A'], code: '2468' },
   ];
 
   const NATO_WORD_NAMES = {
@@ -394,7 +400,7 @@
   BombSim.SoundEffect = SoundEffect;
   BombSim.PATCH_READINGS = PATCH_READINGS;
   BombSim.SIMON_GLYPHS = SIMON_GLYPHS;
-  BombSim.NATO_PAIRS = NATO_PAIRS;
+  BombSim.NATO_PHRASES = NATO_PHRASES;
   BombSim.NATO_WORD_NAMES = NATO_WORD_NAMES;
   BombSim.SAFE_WORDS_EASY = SAFE_WORDS_EASY;
   BombSim.SAFE_WORDS_HOMOPHONE = SAFE_WORDS_HOMOPHONE;

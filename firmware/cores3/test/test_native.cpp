@@ -53,14 +53,10 @@ static void testInvariants300Seeds() {
         check(cfg.simonGlyphId < 6, "EASY/NORMAL simon glyph in 0..5");
       }
 
-      // 0b. NATO Voice Dispatch pairs unique + valid 4-digit PIN
+      // 0b. Shortwave Numbers Station targetChan in 4..20 & valid 4-digit PIN
+      check(cfg.voicePin.targetChan >= 4 && cfg.voicePin.targetChan <= 20, "voice targetChan away from 0");
       for (int p = 0; p < 4; ++p) {
         check(cfg.voicePin.expectedPin[p] >= '0' && cfg.voicePin.expectedPin[p] <= '9', "voice pin digit valid");
-        for (int p2 = p + 1; p2 < 4; ++p2) {
-          check(!(cfg.voicePin.pairs[p].a == cfg.voicePin.pairs[p2].a &&
-                  cfg.voicePin.pairs[p].b == cfg.voicePin.pairs[p2].b),
-                "voice pin pairs distinct");
-        }
       }
 
       // 1. Patchbay pins in bounds + zero collision if Probe #1 must stay plugged
@@ -254,21 +250,44 @@ static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) 
     stepEngine(eng, inp, out, 20);
   }
 
-  // --- Optional Stage 6: NATO Voice Dispatch ---
+  // --- Optional Stage 6: Shortwave Numbers Station Tuner ---
   if (eng.config.voicePin.enabled) {
     check(eng.stage == StageId::VOICE_PIN, "Stage 5 KEYPAD solved -> VOICE_PIN");
-    for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
+    for (int t = 0; t < 30; ++t) stepEngine(eng, inp, out, 20);
 
-    // Verify at least one NATO word is spoken by the scheduler (gap <= 880ms)
-    bool spokeWord = false;
-    for (int t = 0; t < 80; ++t) {
+    // Before tuning (at chan 0, dist >= 4), should be static only (no voice words!)
+    bool spokeOffFreq = false;
+    for (int t = 0; t < 40; ++t) {
       eng.tick(inp, out, 20);
+      if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeOffFreq = true;
+      inp.clearEdges();
+    }
+    check(!spokeOffFreq, "VOICE_PIN silent off-frequency");
+
+    // Tune rotary encoder to targetChan and verify lock + chime + NATO word!
+    int guard = 0;
+    bool gotSquelch = false;
+    while (eng.voicePin.tunedChan != eng.config.voicePin.targetChan && guard++ < 30) {
+      inp.encoderDelta = 1;
+      eng.tick(inp, out, 20);
+      if (out.voiceSpeakChar == '!') gotSquelch = true;
+      inp.clearEdges();
+    }
+    check(eng.voicePin.tunedChan == eng.config.voicePin.targetChan, "tuned rotary encoder to targetChan");
+    check(gotSquelch, "carrier lock triggered squelch cue");
+
+    bool gotChime = false;
+    bool spokeWord = false;
+    for (int t = 0; t < 90; ++t) {
+      eng.tick(inp, out, 20);
+      if (out.voiceSpeakChar == '~') gotChime = true;
       if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeWord = true;
       inp.clearEdges();
     }
-    check(spokeWord, "VOICE_PIN triggers spoken NATO wav cue");
+    check(gotChime, "locked station played interval chime");
+    check(spokeWord, "locked station spoke NATO word");
 
-    // Test '*' clear + '#' replay before entering exact 4-digit PIN
+    // Test '*' clear + '#' replay before entering exact 4-digit code
     inp.keypadKeyPressed = '9';
     stepEngine(eng, inp, out, 20);
     inp.keypadKeyPressed = '*';
@@ -314,7 +333,7 @@ static void dumpParitySummary(uint32_t seed, DifficultyId diff, const char* labe
   BombConfig c = generateBombConfig(seed, diff);
   bool parOn = (c.featureMask & FEATURE_PAR) != 0;
   StroopExpected s0 = computeStroopExpected(c.stroopRounds[0], parOn, c.difficulty.stroopParMirrorsSlots());
-  std::printf("PARITY|%s|0x%08X|%s|mask=%u|probe=%d-%d|read=%s|leave=%d|shunt=%d-%d|glyph=%u|safe0=%s|morse=%s->%s(%s)|stroop0=%s/%u->%c|voice=%c%c-%c%c-%c%c-%c%c=>%s\n",
+  std::printf("PARITY|%s|0x%08X|%s|mask=%u|probe=%d-%d|read=%s|leave=%d|shunt=%d-%d|glyph=%u|safe0=%s|morse=%s->%s(%s)|stroop0=%s/%u->%c|voice=ch%u:%c%c%c=>%s\n",
     label,
     seed,
     c.modelLot,
@@ -331,10 +350,8 @@ static void dumpParitySummary(uint32_t seed, DifficultyId diff, const char* labe
     c.stroopRounds[0].wordText,
     c.stroopRounds[0].inkColorId,
     s0.key,
-    c.voicePin.pairs[0].a, c.voicePin.pairs[0].b,
-    c.voicePin.pairs[1].a, c.voicePin.pairs[1].b,
-    c.voicePin.pairs[2].a, c.voicePin.pairs[2].b,
-    c.voicePin.pairs[3].a, c.voicePin.pairs[3].b,
+    c.voicePin.targetChan,
+    c.voicePin.words[0], c.voicePin.words[1], c.voicePin.words[2],
     c.voicePin.expectedPin
   );
 }

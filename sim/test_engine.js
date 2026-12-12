@@ -165,10 +165,16 @@ function testFullDefusalAtDifficulty(diffId, seed) {
   }
   assert.strictEqual(engine.keypad.solved, true);
 
-  // Optional Stage 6: NATO Voice Dispatch
+  // Optional Stage 6: Shortwave Numbers Station Tuner
   if (engine.config.voicePin.enabled) {
     assert.strictEqual(engine.stage, BombSim.StageId.VOICE_PIN);
     step(engine, inp, out, 25);
+    // Tune rotary encoder to hidden shortwave target channel
+    while (engine.voicePin.tunedChan !== engine.config.voicePin.targetChan) {
+      inp.encoderDelta = 1;
+      step(engine, inp, out, 1);
+    }
+    assert.strictEqual(out.coreDisplay.voiceLocked, true);
     for (const ch of engine.config.voicePin.expectedPin) {
       inp.keypadKeyPressed = ch;
       step(engine, inp, out, 2);
@@ -176,7 +182,7 @@ function testFullDefusalAtDifficulty(diffId, seed) {
     assert.strictEqual(engine.voicePin.solved, true);
   }
   assert.strictEqual(engine.phase, BombSim.GamePhase.DEFUSED);
-  console.log(`PASS testFullDefusalAtDifficulty [${diff.name}] (model=${engine.config.modelLot}, scope=${p.readingCode}, morse=${engine.config.morse.targetWord}/${raw}, voice=${engine.config.voicePin.enabled ? engine.config.voicePin.expectedPin : 'OFF'})`);
+  console.log(`PASS testFullDefusalAtDifficulty [${diff.name}] (model=${engine.config.modelLot}, scope=${p.readingCode}, morse=${engine.config.morse.targetWord}/${raw}, voice=${engine.config.voicePin.enabled ? ('ch' + engine.config.voicePin.targetChan + ':' + engine.config.voicePin.words.join('') + '=>' + engine.config.voicePin.expectedPin) : 'OFF'})`);
 }
 
 function testHardModeThreeStrikeCap() {

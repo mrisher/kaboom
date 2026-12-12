@@ -291,27 +291,23 @@ MORSE_ROWS = [
     ("··· &nbsp; · &nbsp; −",      "SET", "HI", "···· &nbsp; ··"),
 ]
 
-NATO_PAIRS = [
-    ("A-X", "Alpha &ndash; X-Ray",    "0"),
-    ("B-R", "Bravo &ndash; Romeo",    "1"),
-    ("C-H", "Charlie &ndash; Hotel",  "2"),
-    ("D-E", "Delta &ndash; Echo",     "3"),
-    ("E-K", "Echo &ndash; Kilo",      "4"),
-    ("F-O", "Foxtrot &ndash; Oscar",  "5"),
-    ("G-L", "Golf &ndash; Lima",      "6"),
-    ("H-T", "Hotel &ndash; Tango",    "7"),
-    ("J-U", "Juliet &ndash; Uniform", "9"),
-    ("K-Z", "Kilo &ndash; Zulu",      "9"),
-    ("M-N", "Mike &ndash; November",  "8"),
-    ("P-A", "Papa &ndash; Alpha",     "6"),
-    ("Q-R", "Quebec &ndash; Romeo",   "8"),
-    ("S-I", "Sierra &ndash; India",   "1"),
-    ("T-A", "Tango &ndash; Alpha",    "2"),
-    ("U-N", "Uniform &ndash; Nov.",   "3"),
-    ("V-I", "Victor &ndash; India",   "4"),
-    ("W-H", "Whiskey &ndash; Hotel",  "5"),
-    ("Y-K", "Yankee &ndash; Kilo",    "7"),
-    ("Z-O", "Zulu &ndash; Oscar",     "0"),
+NATO_PHRASES = [
+    ("ALPHA &ndash; DELTA &ndash; ECHO",      "4821"),
+    ("ALPHA &ndash; SIERRA &ndash; TANGO",    "7309"),
+    ("ALPHA &ndash; SIERRA &ndash; VICTOR",   "1954"),
+    ("BRAVO &ndash; KILO &ndash; TANGO",      "6042"),
+    ("BRAVO &ndash; KILO &ndash; ZULU",       "2718"),
+    ("CHARLIE &ndash; HOTEL &ndash; OSCAR",   "8530"),
+    ("CHARLIE &ndash; MIKE &ndash; ROMEO",    "3196"),
+    ("DELTA &ndash; ECHO &ndash; UNIFORM",    "5407"),
+    ("FOXTROT &ndash; GOLF &ndash; LIMA",     "9263"),
+    ("FOXTROT &ndash; HOTEL &ndash; WHISKEY", "0685"),
+    ("INDIA &ndash; JULIET &ndash; KILO",     "3849"),
+    ("LIMA &ndash; MIKE &ndash; NOVEMBER",    "7120"),
+    ("OSCAR &ndash; PAPA &ndash; QUEBEC",     "4591"),
+    ("ROMEO &ndash; SIERRA &ndash; UNIFORM",  "6374"),
+    ("VICTOR &ndash; WHISKEY &ndash; X-RAY",  "8015"),
+    ("YANKEE &ndash; ZULU &ndash; ALPHA",     "2468"),
 ]
 
 NATO_PHONETIC_REF = [
@@ -731,13 +727,13 @@ def render_voice_page(ed):
     if not ed["voice_enabled"]:
         return ""
     rows = []
-    for i in range(10):
-        left = NATO_PAIRS[i]
-        right = NATO_PAIRS[i + 10]
+    for i in range(8):
+        left = NATO_PHRASES[i]
+        right = NATO_PHRASES[i + 8]
         rows.append(
             f"<tr>"
-            f"<td><code>{left[0]}</code></td><td class='left'>{left[1]}</td><td><b><code>{left[2]}</code></b></td>"
-            f"<td style='border-left:2px solid #111'><code>{right[0]}</code></td><td class='left'>{right[1]}</td><td><b><code>{right[2]}</code></b></td>"
+            f"<td class='left'><b><code>{left[0]}</code></b></td><td><b><code>{left[1]}</code></b></td>"
+            f"<td class='left' style='border-left:2px solid #111'><b><code>{right[0]}</code></b></td><td><b><code>{right[1]}</code></b></td>"
             f"</tr>"
         )
     nato_cells = "".join(f"<div><b>{k}</b> &mdash; {w}</div>" for k, w in NATO_PHONETIC_REF)
@@ -745,7 +741,7 @@ def render_voice_page(ed):
     if ed["voice_usb_rev"]:
         usb_callout = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (USB+):</b> If <b><code>USB+</code></b> is active on the Underside Data Plate, enter the resulting 4-digit PIN in <b>REVERSE ORDER</b> (4th digit first, 1st digit last)!
+    <b class="tag">High-Threat Bulletin (USB+):</b> If <b><code>USB+</code></b> is active on the Underside Data Plate, enter the 4-digit code in <b>REVERSE ORDER</b> (4th digit first, 1st digit last)!
   </div>
         """
 
@@ -754,24 +750,24 @@ def render_voice_page(ed):
 <section class="page">
   <div class="page-header">
     <span>{ed['header_tag']}</span>
-    <span>RADIO VOICE DISPATCH</span>
+    <span>SHORTWAVE NUMBERS STATION</span>
   </div>
 
-  <h2>Radio Voice Dispatch (Phonetic PIN Cipher)</h2>
-  <p><i>Applies when the Diagnostic Monitor displays a live <code>VOICE RX</code> audio spectrum above four blank PIN slots.</i> The unit broadcasts <b>four spoken pairs</b> of phonetic callsigns (separated by brief pauses, followed by a radio squelch before repeating). Look up each two-letter pair alphabetically below and enter the resulting <b>4-digit PIN</b> on the <b>Override Keypad</b>.</p>
+  <h2>Shortwave Numbers Station (Radio Receiver)</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a shortwave frequency readout (<code>MHz</code>) and signal meter above four blank code slots.</i> Slowly turn the <b>Combination Dial</b> to scan the HF band &mdash; follow the rising signal meter and carrier tuning tone until the receiver achieves <b><code>CARRIER LOCK</code></b>. Listen to the repeating <b>3-word phonetic broadcast</b> (preceded by a 3-note interval chime), locate the exact phrase below, and enter its <b>4-digit code</b> on the <b>Override Keypad</b>.</p>
   <ul>
-    <li>Press <b><code>*</code></b> at any time to clear typed digits before the 4th entry.</li>
-    <li>Press <b><code>#</code></b> to immediately replay the broadcast from Pair 1.</li>
+    <li>Listen carefully to all three words &mdash; several callsigns share identical opening words!</li>
+    <li>Press <b><code>*</code></b> to clear typed digits before the 4th entry; press <b><code>#</code></b> to immediately replay the broadcast.</li>
   </ul>
 
   {usb_callout}
 
-  <h3>Alphabetical Callsign Pair Table</h3>
+  <h3>Alphabetical Numbers Station Dispatch Table</h3>
   <table>
     <thead>
       <tr>
-        <th style="width:58px">Pair</th><th class="left">Spoken Callsigns</th><th style="width:52px">Digit</th>
-        <th style="width:58px;border-left:2px solid #111">Pair</th><th class="left">Spoken Callsigns</th><th style="width:52px">Digit</th>
+        <th class="left">3-Word Broadcast Phrase</th><th style="width:62px">Code</th>
+        <th class="left" style="border-left:2px solid #111">3-Word Broadcast Phrase</th><th style="width:62px">Code</th>
       </tr>
     </thead>
     <tbody>
@@ -785,7 +781,7 @@ def render_voice_page(ed):
   </div>
 
   <div class="footer-note">
-    <span>{ed['header_tag']} // RADIO VOICE DISPATCH</span>
+    <span>{ed['header_tag']} // SHORTWAVE NUMBERS STATION</span>
     <span>PAGE 4 OF {ed['total_pages']}</span>
   </div>
 </section>
