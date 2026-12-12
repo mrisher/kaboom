@@ -31,6 +31,16 @@ GLYPHS = [
     ("glyph_3_hourglass.svg", "GLYPH_BMP_HOURGLASS"),
     ("glyph_4_coil.svg",      "GLYPH_BMP_COIL"),
     ("glyph_5_orbit.svg",     "GLYPH_BMP_ORBIT"),
+    ("glyph_6_anvil.svg",     "GLYPH_BMP_ANVIL"),
+    ("glyph_7_radar.svg",     "GLYPH_BMP_RADAR"),
+    ("glyph_8_shield.svg",    "GLYPH_BMP_SHIELD"),
+    ("glyph_9_crown.svg",     "GLYPH_BMP_CROWN"),
+    ("glyph_10_anchor.svg",   "GLYPH_BMP_ANCHOR"),
+    ("glyph_11_eye.svg",      "GLYPH_BMP_EYE"),
+    ("glyph_12_keyhole.svg",  "GLYPH_BMP_KEYHOLE"),
+    ("glyph_13_bolt.svg",     "GLYPH_BMP_BOLT"),
+    ("glyph_14_compass.svg",  "GLYPH_BMP_COMPASS"),
+    ("glyph_15_tuning.svg",   "GLYPH_BMP_TUNING"),
 ]
 
 
@@ -91,7 +101,8 @@ def main():
         lines.append("};")
         lines.append("")
 
-    lines.append("constexpr const uint8_t* GLYPH_BITMAPS[6] = {")
+    lines.append(f"constexpr uint8_t GLYPH_BMP_COUNT = {len(GLYPHS)};")
+    lines.append(f"constexpr const uint8_t* GLYPH_BITMAPS[{len(GLYPHS)}] = {{")
     for _, sym in GLYPHS:
         lines.append(f"  {sym},")
     lines.append("};")

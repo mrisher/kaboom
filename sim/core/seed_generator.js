@@ -100,8 +100,8 @@
       shuntBridge,
     };
 
-    // 4. Stage 2 — Simon (3-Phase Schematic Glyph)
-    const simonGlyphId = rng.range(0, BombSim.SIMON_GLYPHS.length);
+    // 4. Stage 2 — Simon (6 glyphs on EASY/NORMAL, 16 glyphs on HARD)
+    const simonGlyphId = rng.range(0, diff.simonGlyphPool || 6);
     const simonSequence = [];
     for (let i = 0; i < diff.simonMaxStage; i++) {
       simonSequence.push(rng.range(0, 3));
@@ -184,6 +184,20 @@
       });
     }
 
+    // 8. Optional Radio Voice Dispatch (20 NATO pairs -> 4-digit PIN)
+    const pairIndices = Array.from({ length: 20 }, (_, i) => i);
+    const pickedIdx = shuffleWithRng(pairIndices, rng).slice(0, 4);
+    const pairs = pickedIdx.map(i => BombSim.NATO_PAIRS[i]);
+    const reversed = !!(diff.voiceUsbReversesPin && usbOn);
+    const digits = pairs.map(p => p.digit);
+    const expectedPin = (reversed ? digits.slice().reverse() : digits).join('');
+    const voicePin = {
+      enabled: !!diff.voicePinEnabled,
+      reversed,
+      pairs,
+      expectedPin,
+    };
+
     return {
       seed: seed >>> 0,
       difficulty: diff,
@@ -203,6 +217,7 @@
       safeSteps,
       morse: morseConfig,
       stroopRounds,
+      voicePin,
     };
   }
 

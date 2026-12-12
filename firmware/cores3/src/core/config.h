@@ -18,6 +18,7 @@ enum class PatchLevel  : uint8_t { BASIC, FULL_ERRATA };
 enum class DialLevel   : uint8_t { NATO_ABS, HOMOPHONES, HOMOPHONES_NET_FLIP };
 enum class MorseLevel  : uint8_t { SHOW_DOTS, REPLY_CODE, COLOR_SHIFT };
 enum class StroopLevel : uint8_t { DIGITS_ONLY, STANDARD, HARD_PAR_MIRROR };
+enum class VoiceLevel  : uint8_t { OFF, STANDARD, USB_REVERSE };
 
 struct DifficultyConfig {
   uint8_t     id                = 1;
@@ -35,6 +36,7 @@ struct DifficultyConfig {
   PatchLevel  patchLevel        = PatchLevel::FULL_ERRATA;
 
   uint8_t     simonRounds       = 4;
+  uint8_t     simonGlyphPool    = 6;    // 6 on EASY/NORMAL, 16 on HARD
   bool        simonInvertPhase  = true;
   uint32_t    simonFlashOnMs    = 420;
   uint32_t    simonFlashGapMs   = 220;
@@ -51,6 +53,8 @@ struct DifficultyConfig {
   uint8_t     stroopRounds      = 4;
   StroopLevel stroopLevel       = StroopLevel::STANDARD;
 
+  VoiceLevel  voiceLevel        = VoiceLevel::STANDARD;
+
   // Derived capability helpers (keeps puzzle logic crisp)
   constexpr bool patchAllowErrata()      const { return patchLevel == PatchLevel::FULL_ERRATA; }
   constexpr bool patchAlwaysLeaveProbe() const { return patchLevel == PatchLevel::BASIC; }
@@ -62,6 +66,8 @@ struct DifficultyConfig {
   constexpr bool stroopIncludeSymbols()  const { return stroopLevel != StroopLevel::DIGITS_ONLY; }
   constexpr bool stroopParMirrorsSlots() const { return stroopLevel == StroopLevel::HARD_PAR_MIRROR; }
   constexpr bool stroopResetOnStrike()   const { return stroopLevel == StroopLevel::HARD_PAR_MIRROR; }
+  constexpr bool voicePinEnabled()       const { return voiceLevel != VoiceLevel::OFF; }
+  constexpr bool voiceUsbReversesPin()   const { return voiceLevel == VoiceLevel::USB_REVERSE; }
 };
 
 // Named-key Difficulty Profiles (C++17 constexpr — zero magic positional blocks!)
@@ -79,6 +85,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.imuHeatDecayPerS   = 36.0f;
       c.patchLevel         = PatchLevel::BASIC;
       c.simonRounds        = 3;
+      c.simonGlyphPool     = 6;
       c.simonInvertPhase   = false;
       c.simonFlashOnMs     = 500;
       c.simonFlashGapMs    = 260;
@@ -91,10 +98,10 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.morseSubmitPauseMs = 2000;
       c.stroopRounds       = 3;
       c.stroopLevel        = StroopLevel::DIGITS_ONLY;
+      c.voiceLevel         = VoiceLevel::OFF;
       break;
 
     case DifficultyId::NORMAL:
-      // Default values above are NORMAL; listed explicitly for clarity:
       c.id                 = 1;
       c.name               = "NORMAL";
       c.initialTimeMs      = 5u * 60u * 1000u;
@@ -105,6 +112,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.imuHeatDecayPerS   = 28.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 4;
+      c.simonGlyphPool     = 6;
       c.simonInvertPhase   = true;
       c.simonFlashOnMs     = 420;
       c.simonFlashGapMs    = 220;
@@ -117,6 +125,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.morseSubmitPauseMs = 1800;
       c.stroopRounds       = 4;
       c.stroopLevel        = StroopLevel::STANDARD;
+      c.voiceLevel         = VoiceLevel::STANDARD;
       break;
 
     case DifficultyId::HARD:
@@ -130,6 +139,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.imuHeatDecayPerS   = 22.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 5;
+      c.simonGlyphPool     = 16;
       c.simonInvertPhase   = true;
       c.simonFlashOnMs     = 320;
       c.simonFlashGapMs    = 180;
@@ -142,6 +152,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.morseSubmitPauseMs = 1500;
       c.stroopRounds       = 5;
       c.stroopLevel        = StroopLevel::HARD_PAR_MIRROR;
+      c.voiceLevel         = VoiceLevel::USB_REVERSE;
       break;
   }
   return c;
@@ -169,11 +180,12 @@ enum class GamePhase : uint8_t {
 };
 
 enum class StageId : uint8_t {
-  PATCH  = 0,
-  SIMON  = 1,
-  SAFE   = 2,
-  MORSE  = 3,
-  KEYPAD = 4,
+  PATCH     = 0,
+  SIMON     = 1,
+  SAFE      = 2,
+  MORSE     = 3,
+  KEYPAD    = 4,
+  VOICE_PIN = 5,
 };
 
 enum class HapticEffect : uint8_t {
@@ -236,13 +248,40 @@ struct SimonGlyphDef {
   uint8_t inverted[3];
 };
 
-constexpr SimonGlyphDef SIMON_GLYPHS[6] = {
-  { 0, "RETICLE",   { 2, 0, 1 }, { 1, 2, 0 } },
-  { 1, "PRISM",     { 1, 2, 0 }, { 2, 1, 0 } },
-  { 2, "TRIDENT",   { 2, 1, 0 }, { 0, 2, 1 } },
-  { 3, "HOURGLASS", { 0, 2, 1 }, { 1, 0, 2 } },
-  { 4, "COIL",      { 1, 0, 2 }, { 2, 0, 1 } },
-  { 5, "ORBIT",     { 0, 1, 2 }, { 2, 0, 1 } },
+constexpr SimonGlyphDef SIMON_GLYPHS[16] = {
+  // Core 6 glyphs (EASY / NORMAL / HARD)
+  {  0, "RETICLE",   { 2, 0, 1 }, { 1, 2, 0 } },
+  {  1, "PRISM",     { 1, 2, 0 }, { 2, 1, 0 } },
+  {  2, "TRIDENT",   { 2, 1, 0 }, { 0, 2, 1 } },
+  {  3, "HOURGLASS", { 0, 2, 1 }, { 1, 0, 2 } },
+  {  4, "COIL",      { 1, 0, 2 }, { 2, 0, 1 } },
+  {  5, "ORBIT",     { 0, 1, 2 }, { 2, 0, 1 } },
+  // 10 Extended glyphs (HARD pool: 0..15)
+  {  6, "ANVIL",     { 1, 2, 0 }, { 0, 2, 1 } },
+  {  7, "RADAR",     { 0, 2, 1 }, { 2, 1, 0 } },
+  {  8, "SHIELD",    { 2, 0, 1 }, { 0, 1, 2 } },
+  {  9, "CROWN",     { 1, 0, 2 }, { 2, 0, 1 } },
+  { 10, "ANCHOR",    { 2, 1, 0 }, { 1, 2, 0 } },
+  { 11, "EYE",       { 0, 1, 2 }, { 1, 0, 2 } },
+  { 12, "KEYHOLE",   { 1, 2, 0 }, { 2, 1, 0 } },
+  { 13, "BOLT",      { 2, 0, 1 }, { 1, 0, 2 } },
+  { 14, "COMPASS",   { 0, 2, 1 }, { 1, 2, 0 } },
+  { 15, "TUNING",    { 1, 0, 2 }, { 0, 2, 1 } },
+};
+
+// Optional NATO Voice Dispatch Table (20 alphabetical pairs -> digits '0'..'9')
+struct NatoPairDef {
+  char a;
+  char b;
+  char digit;
+};
+
+constexpr NatoPairDef NATO_PAIRS[20] = {
+  { 'A', 'X', '0' }, { 'B', 'R', '1' }, { 'C', 'H', '2' }, { 'D', 'E', '3' },
+  { 'E', 'K', '4' }, { 'F', 'O', '5' }, { 'G', 'L', '6' }, { 'H', 'T', '7' },
+  { 'J', 'U', '9' }, { 'K', 'Z', '9' }, { 'M', 'N', '8' }, { 'P', 'A', '6' },
+  { 'Q', 'R', '8' }, { 'S', 'I', '1' }, { 'T', 'A', '2' }, { 'U', 'N', '3' },
+  { 'V', 'I', '4' }, { 'W', 'H', '5' }, { 'Y', 'K', '7' }, { 'Z', 'O', '0' },
 };
 
 struct SafeWordDef {
@@ -449,6 +488,12 @@ struct CoreDisplayState {
   StroopBox stroopBoxes[4] = {};
   uint8_t stroopRound = 0;
   uint8_t stroopTotalRounds = 4;
+
+  // Radio Voice Dispatch (Optional NATO PIN)
+  uint8_t voiceActivePair = 0;     // 0..3 while speaking, 4 during repeat pause
+  bool voiceSpeaking = false;
+  char voiceEntered[5] = {};
+  uint8_t voiceEnteredLen = 0;
 };
 
 struct BombOutputs {
@@ -471,10 +516,12 @@ struct BombOutputs {
 
   HapticEffect hapticCue = HapticEffect::NONE;
   SoundEffect soundCue = SoundEffect::NONE;
+  char voiceSpeakChar = 0; // 'A'..'Z' or '!' (squelch) for 1 tick when starting a NATO WAV
 
   void clearTickCues() {
     hapticCue = HapticEffect::NONE;
     soundCue = SoundEffect::NONE;
+    voiceSpeakChar = 0;
   }
 };
 

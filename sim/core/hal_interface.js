@@ -112,10 +112,16 @@
         ],
         stroopRound: 0,
         stroopTotalRounds: 4,
+
+        // Optional Radio Voice Dispatch (NATO Phonetic PIN)
+        voiceActivePair: 0,
+        voiceSpeaking: false,
+        voiceEntered: '',
       },
 
       hapticCue: 0,
       soundCue: 0,
+      voiceSpeakChar: '',
       eventLog: [],
     };
   }
@@ -134,6 +140,7 @@
   function clearTickCues(out) {
     out.hapticCue = 0;
     out.soundCue = 0;
+    out.voiceSpeakChar = '';
     out.eventLog.length = 0;
   }
 

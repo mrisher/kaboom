@@ -6,6 +6,7 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <SD.h>
 #include <M5Unified.h>
 #include <FastLED.h>
 #include <Adafruit_DRV2605.h>
@@ -57,6 +58,7 @@ private:
   bool hasOled = false;
   bool hasExtIo1 = false;
   bool hasExtIo2 = false;
+  bool hasSd = false;
 
   U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled{ U8G2_R0, U8X8_PIN_NONE };
   CRGB leds[15] = {};
@@ -83,6 +85,7 @@ private:
   void writeRingMY9221(const float ringLed[24]);
   void writeBottomOled(const BottomOledState& st);
   void playSound(SoundEffect sfx);
+  void playNatoWav(char ch);
   void playHaptic(HapticEffect eff);
 };
 

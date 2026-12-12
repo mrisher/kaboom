@@ -27,7 +27,7 @@ static void handleSerialDebug() {
     Serial.printf("[DBG] Difficulty -> %s\n", engine.config.difficulty.name);
   } else if (line.startsWith("STAGE ")) {
     int s = line.substring(6).toInt();
-    engine.jumpToStage(static_cast<bomb::StageId>(constrain(s, 0, 4)));
+    engine.jumpToStage(static_cast<bomb::StageId>(constrain(s, 0, 5)));
     Serial.printf("[DBG] Jumped to stage %d\n", s);
   } else if (line == "STATUS") {
     Serial.printf("[DBG] Phase=%u Stage=%u Strikes=%u/%u Model=%s Seed=0x%08X\n",

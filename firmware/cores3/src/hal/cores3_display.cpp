@@ -142,7 +142,7 @@ void CoreS3Display::render(const CoreDisplayState& d) {
   } else if (d.stage == StageId::SIMON) {
     drawGrid(COL_GRID_B);
     canvas.drawBitmap(160 - GLYPH_BMP_W / 2, 104 - GLYPH_BMP_H / 2,
-                      GLYPH_BITMAPS[d.simonGlyphId % 6], GLYPH_BMP_W, GLYPH_BMP_H, COL_CYAN);
+                      GLYPH_BITMAPS[d.simonGlyphId % GLYPH_BMP_COUNT], GLYPH_BMP_W, GLYPH_BMP_H, COL_CYAN);
 
     canvas.fillRect(14, 192, 292, 34, COL_DARKBOX);
     canvas.setTextDatum(ML_DATUM);
@@ -238,6 +238,52 @@ void CoreS3Display::render(const CoreDisplayState& d) {
       canvas.setTextSize(3.5);
       canvas.drawString(keyStr, bx + boxW / 2, by + 44);
     }
+
+  // --- OPTIONAL STAGE: RADIO VOICE DISPATCH (NATO PHONETIC PIN) ---
+  } else if (d.stage == StageId::VOICE_PIN) {
+    drawGrid(COL_GRID_B);
+    canvas.fillRect(16, 14, 288, 92, COL_DARKBOX);
+    canvas.drawRect(16, 14, 288, 92, COL_CYAN);
+
+    // Header + 4 Pair indicators
+    canvas.setTextDatum(ML_DATUM);
+    canvas.setTextColor(d.voiceSpeaking ? COL_GREEN : COL_CYAN);
+    canvas.setTextSize(1.5);
+    canvas.drawString(d.voiceSpeaking ? "VOICE RX // ACTIVE" : "VOICE RX // STANDBY", 26, 28);
+    for (uint8_t p = 0; p < 4; ++p) {
+      uint16_t pc = (p == d.voiceActivePair) ? COL_GREEN : COL_SLATE;
+      canvas.fillCircle(244 + p * 16, 28, 5, pc);
+    }
+
+    // Animated 16-bar radio audio VU spectrum
+    for (int i = 0; i < 16; ++i) {
+      float phase = static_cast<float>(d.elapsedMs) * 0.018f + i * 0.65f;
+      int h = d.voiceSpeaking
+        ? (10 + static_cast<int>(std::fabs(std::sin(phase) * std::cos(phase * 0.43f)) * 42.0f))
+        : (4 + ((i % 3 == 0) ? 2 : 0));
+      uint16_t bc = (h > 36) ? COL_AMBER : (d.voiceSpeaking ? COL_GREEN : COL_SLATE);
+      canvas.fillRect(28 + i * 17, 98 - h, 11, h, bc);
+    }
+
+    // 4-Digit Override PIN Slots
+    for (int i = 0; i < 4; ++i) {
+      int bx = 26 + i * 70;
+      int by = 126;
+      bool filled = i < d.voiceEnteredLen;
+      canvas.fillRect(bx, by, 58, 72, COL_DARKBOX);
+      canvas.drawRect(bx, by, 58, 72, filled ? COL_GREEN : COL_CYAN);
+      canvas.drawRect(bx + 1, by + 1, 56, 70, filled ? COL_GREEN : COL_CYAN);
+      char ch[2] = { filled ? d.voiceEntered[i] : '_', '\0' };
+      canvas.setTextDatum(MC_DATUM);
+      canvas.setTextColor(filled ? COL_WHITE : COL_SLATE);
+      canvas.setTextSize(4);
+      canvas.drawString(ch, bx + 29, by + 38);
+    }
+
+    canvas.setTextDatum(MC_DATUM);
+    canvas.setTextColor(COL_SLATE);
+    canvas.setTextSize(1.5);
+    canvas.drawString("[*] CLEAR    [#] REPLAY", 160, 218);
   }
 
   // Diegetic fault flash banner

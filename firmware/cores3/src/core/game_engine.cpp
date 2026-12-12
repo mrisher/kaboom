@@ -19,6 +19,9 @@ void formatClock(uint32_t ms, char out[5]) {
 void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   difficultyId = newDiff;
   config = generateBombConfig(newSeed ? newSeed : 1u, difficultyId);
+  if (voiceOverrideSet) {
+    config.voicePin.enabled = voiceOverrideVal;
+  }
 
   phase = GamePhase::ARMED_CLOSED;
   stage = StageId::PATCH;
@@ -30,12 +33,13 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   elapsedMs = 0;
   wasLidClosed = true;
 
-  imu    = ImuGuardState{};
-  patch  = createPatchState(config);
-  simon  = createSimonState(config);
-  safe   = createSafeState(config);
-  morse  = createMorseState(config);
-  keypad = createKeypadState(config);
+  imu      = ImuGuardState{};
+  patch    = createPatchState(config);
+  simon    = createSimonState(config);
+  safe     = createSafeState(config);
+  morse    = createMorseState(config);
+  keypad   = createKeypadState(config);
+  voicePin = createVoicePinState(config);
 }
 
 void GameEngine::jumpToStage(StageId targetStage) {
@@ -51,8 +55,9 @@ void GameEngine::jumpToStage(StageId targetStage) {
   morse.wasDown = false;
   morse.pressMs = 0;
   morse.releaseMs = 0;
-  keypad.solved = false;
+  keypad.solved = t > 4;
   keypad.roundIdx = 0;
+  voicePin = createVoicePinState(config);
   transitionMs = 220;
 }
 
@@ -159,10 +164,11 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   const PuzzleResult rSafe   = updateSafePuzzle(safe, inp, out, dtMs, !inTrans && stage == StageId::SAFE);
   const PuzzleResult rMorse  = updateMorsePuzzle(morse, inp, out, dtMs, !inTrans && stage == StageId::MORSE);
   const PuzzleResult rKeypad = updateKeypadPuzzle(keypad, inp, out, !inTrans && stage == StageId::KEYPAD);
+  const PuzzleResult rVoice  = updateVoicePinPuzzle(voicePin, inp, out, dtMs, !inTrans && stage == StageId::VOICE_PIN);
 
-  if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay) softRelay = true;
-  if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike) anyStrike = true;
-  if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow) stageSolved = true;
+  if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay || rVoice.softRelay) softRelay = true;
+  if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike || rVoice.strike) anyStrike = true;
+  if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow || rVoice.solvedNow) stageSolved = true;
 
   // 3. Strike / Stage Transition Cues
   if (anyStrike) {
@@ -173,7 +179,8 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
     out.hapticCue = HapticEffect::STRIKE;
     out.soundCue = SoundEffect::STRIKE;
   } else if (stageSolved) {
-    if (stage < StageId::KEYPAD) {
+    const StageId finalStage = config.voicePin.enabled ? StageId::VOICE_PIN : StageId::KEYPAD;
+    if (stage < finalStage) {
       stage = static_cast<StageId>(static_cast<uint8_t>(stage) + 1);
       transitionMs = STAGE_TRANSITION_MS;
       out.coreDisplay.stage = stage;

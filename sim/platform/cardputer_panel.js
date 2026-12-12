@@ -10,7 +10,8 @@
     const colNames = ['R', 'Y', 'B'];
     const fmtMap = arr => `R→<b>${colNames[arr[0]]}</b>, Y→<b>${colNames[arr[1]]}</b>, B→<b>${colNames[arr[2]]}</b>`;
 
-    const glyphRows = BombSim.SIMON_GLYPHS.map(g => `<tr>
+    const glyphPool = BombSim.SIMON_GLYPHS.slice(0, diff.simonGlyphPool || 6);
+    const glyphRows = glyphPool.map(g => `<tr>
       <td>${BombSim.simonGlyphSvg(g.id)}</td>
       <td style="text-align:left"><b>${g.code}</b></td>
       <td>${fmtMap(g.normal)}</td>
@@ -96,13 +97,30 @@
         </ol>
         ${diff.stroopParMirrorsSlots ? `<div class="errata-box"><b>HARD Errata:</b> If <b>PAR+</b> on bottom OLED, mirror Slot numbers (<b>1↔4, 2↔3</b>). Strike resets to Round 1!</div>` : ''}
       </div>
+
+      <div class="manual-section">
+        <h4>Optional — Radio Voice Dispatch (NATO Pairs &rarr; 4-Digit PIN)</h4>
+        <p>Listen to 4 spoken pairs of NATO words. Look up each pair below and enter the 4-digit PIN on the keypad (<code>*</code> clears, <code>#</code> replays).${diff.voiceUsbReversesPin ? ' <span style="color:#fde68a"><b>HARD:</b> If <b>USB+</b>, enter the 4-digit PIN in <b>reverse order</b>!</span>' : ''}</p>
+        <table class="mini-table">
+          <thead><tr><th>Pair</th><th>Dig</th><th>Pair</th><th>Dig</th><th>Pair</th><th>Dig</th><th>Pair</th><th>Dig</th></tr></thead>
+          <tbody>
+            ${[0, 1, 2, 3, 4].map(r => {
+              const cells = [0, 1, 2, 3].map(c => {
+                const p = BombSim.NATO_PAIRS[r + c * 5];
+                return `<td><code>${p.a}-${p.b}</code></td><td><b>${p.digit}</b></td>`;
+              }).join('');
+              return `<tr>${cells}</tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
     `;
   }
 
   function renderCheatSheetHtml(engine) {
     const cfg = engine.config;
     const diff = cfg.difficulty;
-    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: STROOP'];
+    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: STROOP', '6: VOICE PIN'];
     const colNames = ['RED', 'YEL', 'BLU'];
     const p = cfg.patch;
     const glyph = BombSim.SIMON_GLYPHS[cfg.simonGlyphId];
@@ -145,6 +163,9 @@
           Target cell: <b>${cfg.morse.targetWord}</b> → Tap <code>${cfg.morse.targetReply}</code> (<code>${cfg.morse.targetPattern}</code>) ${engine.morse.solved ? '✅' : ''}
         </div>
         <div><b>5. Stroop (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, "${stCur.wordText}" in ${inkName}):</b> ${!stExp ? '✅' : `Press <code>${stExp.key}</code> (Slot ${stExp.slotIdx + 1} — ${stExp.reason})`}</div>
+        <div><b>6. Voice Dispatch (${cfg.voicePin.enabled ? 'ON' : 'OFF'}${cfg.voicePin.reversed ? ', USB+ REV' : ''}):</b>
+          Pairs: <code>${cfg.voicePin.pairs.map(pr => pr.a + '-' + pr.b).join(' · ')}</code> &rarr; PIN: <code>${cfg.voicePin.expectedPin}</code> ${engine.voicePin.solved ? '✅' : ''}
+        </div>
       </div>
     `;
   }

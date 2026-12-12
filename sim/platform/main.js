@@ -16,6 +16,7 @@
   // --- Side Panel Elements ---
   const btnLidToggle = document.getElementById('btn-lid-toggle');
   const diffSelect = document.getElementById('diff-select');
+  const chkVoicePin = document.getElementById('chk-voice-pin');
   const seedInput = document.getElementById('seed-input');
   const btnApplySeed = document.getElementById('btn-apply-seed');
   const btnMute = document.getElementById('btn-mute');
@@ -48,12 +49,20 @@
 
   diffSelect.addEventListener('change', () => {
     const diffId = parseInt(diffSelect.value, 10);
+    engine.setVoicePinOverride(null);
     engine.reset(engine.config.seed, diffId);
+    chkVoicePin.checked = engine.config.voicePin.enabled;
     inp.lidClosed = true;
     resetPhysicalBoard();
     updateLidButton();
     manualContainer.innerHTML = BombSim.renderExpertManualHtml(engine.config.difficulty);
     appendLog(`Switched difficulty -> ${engine.config.difficulty.name} (lid closed to re-arm)`);
+  });
+
+  chkVoicePin.checked = engine.config.voicePin.enabled;
+  chkVoicePin.addEventListener('change', () => {
+    engine.setVoicePinOverride(chkVoicePin.checked);
+    appendLog(`NATO Voice Dispatch -> ${chkVoicePin.checked ? 'ENABLED' : 'DISABLED'}`);
   });
 
   // Tabs (TM-31 Manual / GM Solutions / Serial Log)

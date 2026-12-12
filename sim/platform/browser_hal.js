@@ -373,8 +373,9 @@
       const bLit = br2 + bg2 + bb2 > 60;
       dom.morseBtn.style.boxShadow = bLit ? `inset 0 0 14px rgb(${br2},${bg2},${bb2}), 0 0 12px rgb(${br2},${bg2},${bb2})` : '';
 
-      // Sound & Haptic cues
+      // Sound, Voice WAV & Haptic cues
       if (out.soundCue) audioSynth.playSound(out.soundCue);
+      if (out.voiceSpeakChar) audioSynth.playNato(out.voiceSpeakChar);
       if (out.hapticCue) {
         const H = BombSim.HapticEffect;
         const isBig = out.hapticCue === H.STRIKE || out.hapticCue === H.WARNING || out.hapticCue === H.RELAY_CLACK;

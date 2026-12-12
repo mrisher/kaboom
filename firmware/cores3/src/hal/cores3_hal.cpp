@@ -83,6 +83,10 @@ void CoreS3HAL::begin() {
     oled.sendBuffer();
   }
 
+  // Mount microSD card (CoreS3 TF CS = GPIO 4) for /nato/A.wav..Z.wav voice clips
+  hasSd = SD.begin(GPIO_NUM_4, SPI, 25000000);
+  Serial.printf("[HAL] microSD: %s\n", hasSd ? "MOUNTED" : "not present");
+
   display.begin();
   calibrateGyroBias();
   runI2cScan();
@@ -215,6 +219,7 @@ void CoreS3HAL::applyOutputs(const BombOutputs& out) {
 
   // 6. Audio & Haptic Cues
   if (out.soundCue != SoundEffect::NONE) playSound(out.soundCue);
+  if (out.voiceSpeakChar != 0) playNatoWav(out.voiceSpeakChar);
   if (out.hapticCue != HapticEffect::NONE) playHaptic(out.hapticCue);
 }
 
@@ -264,6 +269,37 @@ void CoreS3HAL::playSound(SoundEffect sfx) {
     case SoundEffect::EXPLODED:    M5.Speaker.tone(80,  800); break;
     default: break;
   }
+}
+
+void CoreS3HAL::playNatoWav(char ch) {
+  char path[24];
+  if (ch == '!') {
+    std::strcpy(path, "/nato/squelch.wav");
+  } else if (ch >= 'A' && ch <= 'Z') {
+    std::snprintf(path, sizeof(path), "/nato/%c.wav", ch);
+  } else {
+    return;
+  }
+
+  if (!hasSd) {
+    Serial.printf("[VOICE] (no SD) %s\n", path);
+    return;
+  }
+  File f = SD.open(path, FILE_READ);
+  if (!f) {
+    Serial.printf("[VOICE] missing %s\n", path);
+    return;
+  }
+  // All NATO WAVs are 12-27 KB; reuse a single PSRAM buffer (zero fragmentation)
+  static uint8_t* wavBuf = nullptr;
+  static constexpr size_t MAX_WAV_BYTES = 36 * 1024;
+  if (!wavBuf) wavBuf = static_cast<uint8_t*>(ps_malloc(MAX_WAV_BYTES));
+  const size_t sz = f.size();
+  if (wavBuf && sz > 44 && sz <= MAX_WAV_BYTES) {
+    f.read(wavBuf, sz);
+    M5.Speaker.playWav(wavBuf, sz);
+  }
+  f.close();
 }
 
 void CoreS3HAL::playHaptic(HapticEffect eff) {

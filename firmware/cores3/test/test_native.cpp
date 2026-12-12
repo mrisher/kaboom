@@ -40,9 +40,28 @@ static void testInvariants300Seeds() {
 
   for (int d = 0; d < 3; ++d) {
     DifficultyId diff = diffs[d];
+    bool sawExtendedGlyph = false;
     for (uint32_t i = 0; i < 100; ++i) {
       uint32_t seed = 0x12345678u + i * 0x01010101u + static_cast<uint32_t>(d) * 7919u;
       BombConfig cfg = generateBombConfig(seed, diff);
+
+      // 0. Simon glyph pool size (6 for EASY/NORMAL, 16 for HARD)
+      if (diff == DifficultyId::HARD) {
+        check(cfg.simonGlyphId < 16, "HARD simon glyph in 0..15");
+        if (cfg.simonGlyphId >= 6) sawExtendedGlyph = true;
+      } else {
+        check(cfg.simonGlyphId < 6, "EASY/NORMAL simon glyph in 0..5");
+      }
+
+      // 0b. NATO Voice Dispatch pairs unique + valid 4-digit PIN
+      for (int p = 0; p < 4; ++p) {
+        check(cfg.voicePin.expectedPin[p] >= '0' && cfg.voicePin.expectedPin[p] <= '9', "voice pin digit valid");
+        for (int p2 = p + 1; p2 < 4; ++p2) {
+          check(!(cfg.voicePin.pairs[p].a == cfg.voicePin.pairs[p2].a &&
+                  cfg.voicePin.pairs[p].b == cfg.voicePin.pairs[p2].b),
+                "voice pin pairs distinct");
+        }
+      }
 
       // 1. Patchbay pins in bounds + zero collision if Probe #1 must stay plugged
       check(cfg.patch.probeBridge.fromPin >= 0 && cfg.patch.probeBridge.fromPin < 12, "patch probe fromPin valid");
@@ -85,6 +104,9 @@ static void testInvariants300Seeds() {
           }
         }
       }
+    }
+    if (diff == DifficultyId::HARD) {
+      check(sawExtendedGlyph, "HARD uses extended glyphs 6..15 across 100 seeds");
     }
   }
 }
@@ -231,7 +253,36 @@ static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) 
     inp.keypadKeyPressed = exp.key;
     stepEngine(eng, inp, out, 20);
   }
-  check(eng.phase == GamePhase::DEFUSED, "Stage 5 KEYPAD solved -> DEFUSED");
+
+  // --- Optional Stage 6: NATO Voice Dispatch ---
+  if (eng.config.voicePin.enabled) {
+    check(eng.stage == StageId::VOICE_PIN, "Stage 5 KEYPAD solved -> VOICE_PIN");
+    for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
+
+    // Verify at least one NATO word is spoken by the scheduler (gap <= 880ms)
+    bool spokeWord = false;
+    for (int t = 0; t < 80; ++t) {
+      eng.tick(inp, out, 20);
+      if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeWord = true;
+      inp.clearEdges();
+    }
+    check(spokeWord, "VOICE_PIN triggers spoken NATO wav cue");
+
+    // Test '*' clear + '#' replay before entering exact 4-digit PIN
+    inp.keypadKeyPressed = '9';
+    stepEngine(eng, inp, out, 20);
+    inp.keypadKeyPressed = '*';
+    stepEngine(eng, inp, out, 20);
+    check(eng.voicePin.enteredLen == 0, "VOICE_PIN '*' clears typed digits");
+    inp.keypadKeyPressed = '#';
+    stepEngine(eng, inp, out, 20);
+
+    for (int i = 0; i < 4; ++i) {
+      inp.keypadKeyPressed = eng.config.voicePin.expectedPin[i];
+      stepEngine(eng, inp, out, 20);
+    }
+  }
+  check(eng.phase == GamePhase::DEFUSED, "Final stage solved -> DEFUSED");
   check(eng.strikes == 0, "clean defusal had 0 strikes");
 }
 
@@ -263,7 +314,7 @@ static void dumpParitySummary(uint32_t seed, DifficultyId diff, const char* labe
   BombConfig c = generateBombConfig(seed, diff);
   bool parOn = (c.featureMask & FEATURE_PAR) != 0;
   StroopExpected s0 = computeStroopExpected(c.stroopRounds[0], parOn, c.difficulty.stroopParMirrorsSlots());
-  std::printf("PARITY|%s|0x%08X|%s|mask=%u|probe=%d-%d|read=%s|leave=%d|shunt=%d-%d|glyph=%u|safe0=%s|morse=%s->%s(%s)|stroop0=%s/%u->%c\n",
+  std::printf("PARITY|%s|0x%08X|%s|mask=%u|probe=%d-%d|read=%s|leave=%d|shunt=%d-%d|glyph=%u|safe0=%s|morse=%s->%s(%s)|stroop0=%s/%u->%c|voice=%c%c-%c%c-%c%c-%c%c=>%s\n",
     label,
     seed,
     c.modelLot,
@@ -279,7 +330,12 @@ static void dumpParitySummary(uint32_t seed, DifficultyId diff, const char* labe
     c.morse.targetRawDots,
     c.stroopRounds[0].wordText,
     c.stroopRounds[0].inkColorId,
-    s0.key
+    s0.key,
+    c.voicePin.pairs[0].a, c.voicePin.pairs[0].b,
+    c.voicePin.pairs[1].a, c.voicePin.pairs[1].b,
+    c.voicePin.pairs[2].a, c.voicePin.pairs[2].b,
+    c.voicePin.pairs[3].a, c.voicePin.pairs[3].b,
+    c.voicePin.expectedPin
   );
 }
 

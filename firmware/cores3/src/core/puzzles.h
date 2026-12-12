@@ -42,6 +42,13 @@ struct StroopRoundConfig {
   StroopBox boxes[4];
 };
 
+struct VoicePinConfig {
+  bool enabled;
+  bool reversed;
+  NatoPairDef pairs[4];
+  char expectedPin[5];
+};
+
 struct BombConfig {
   uint32_t seed;
   DifficultyConfig difficulty;
@@ -64,6 +71,8 @@ struct BombConfig {
 
   StroopRoundConfig stroopRounds[5];
   uint8_t stroopRoundCount;
+
+  VoicePinConfig voicePin;
 };
 
 inline bool sameBridge(PatchBridge a, PatchBridge b) {
@@ -180,11 +189,25 @@ StroopExpected computeStroopExpected(const StroopRoundConfig& round, bool parOn,
 KeypadState createKeypadState(const BombConfig& cfg);
 PuzzleResult updateKeypadPuzzle(KeypadState& st, const BombInputs& inp, BombOutputs& out, bool active);
 
+struct VoicePinState {
+  bool solved = false;
+  VoicePinConfig cfg = {};
+  uint8_t step = 0;        // 0..7 = pair*2 + (0=A, 1=B), 8 = repeat pause
+  int32_t timerMs = 350;   // initial short delay before first word
+  uint32_t speakVisMs = 0; // VU meter pulse timer
+  char entered[5] = {};
+  uint8_t enteredLen = 0;
+};
+VoicePinState createVoicePinState(const BombConfig& cfg);
+PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active);
+
 // --- Master Game Engine ---
 struct GameEngine {
   GamePhase phase = GamePhase::ARMED_CLOSED;
   StageId stage = StageId::PATCH;
   DifficultyId difficultyId = DifficultyId::NORMAL;
+  bool voiceOverrideSet = false;
+  bool voiceOverrideVal = true;
   BombConfig config = {};
 
   uint32_t remainingMs = 300000;
@@ -201,6 +224,7 @@ struct GameEngine {
   SafeState safe = {};
   MorseState morse = {};
   KeypadState keypad = {};
+  VoicePinState voicePin = {};
 
   void reset(uint32_t newSeed, DifficultyId newDiff);
   void jumpToStage(StageId targetStage);

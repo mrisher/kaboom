@@ -17,6 +17,9 @@
         <option value="1" selected>NORMAL</option>
         <option value="2">HARD</option>
       </select>
+      <label style="font-size:11px;color:#8b949e;cursor:pointer;display:flex;align-items:center;gap:3px;">
+        <input type="checkbox" id="chk-voice-pin" checked /> Voice PIN
+      </label>
       <label style="font-size:12px;color:#8b949e;">Seed:</label>
       <input type="text" id="seed-input" class="seed-input" value="0x424F4D42" />
       <button type="button" id="btn-apply-seed" class="btn">Load Seed</button>
@@ -79,6 +82,7 @@
             <button type="button" class="mini-btn btn-skip" data-stage="2">3:Safe</button>
             <button type="button" class="mini-btn btn-skip" data-stage="3">4:Morse</button>
             <button type="button" class="mini-btn btn-skip" data-stage="4">5:Stroop</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="5">6:Voice</button>
           </div>
           <div id="cheat-content"></div>
         </div>
@@ -98,6 +102,7 @@
   <script defer src="core/puzzle_safe.js"></script>
   <script defer src="core/puzzle_morse.js"></script>
   <script defer src="core/puzzle_keypad.js"></script>
+  <script defer src="core/puzzle_voice.js"></script>
   <script defer src="core/game_engine.js"></script>
 
   <!-- Browser-only platform layer (replaced by CoreS3 Arduino/ESP-IDF HAL on hardware) -->

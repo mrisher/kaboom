@@ -39,6 +39,7 @@
 
       // Stage 2: Simon (3-Phase Channel Handshake)
       simonMaxStage: 3,               // 3 rounds (1 -> 2 -> 3)
+      simonGlyphPool: 6,
       simonStrikeInversion: false,    // Always NORMAL phase (no odd/even flip)
       simonFlashOnMs: 500,
       simonFlashGapMs: 260,
@@ -63,6 +64,10 @@
       stroopIncludeSymbols: false,    // Digits 1..4 only
       stroopParMirrorsSlots: false,
       stroopResetOnStrike: false,
+
+      // Optional Stage 6: NATO Voice Dispatch
+      voicePinEnabled: false,
+      voiceUsbReversesPin: false,
     },
 
     // 1: NORMAL (Standard KTaNE)
@@ -83,6 +88,7 @@
 
       // Stage 2: Simon
       simonMaxStage: 4,               // 4 rounds (1 -> 2 -> 3 -> 4)
+      simonGlyphPool: 6,
       simonStrikeInversion: true,     // Odd strikes invert phase!
       simonFlashOnMs: 420,
       simonFlashGapMs: 220,
@@ -107,6 +113,10 @@
       stroopIncludeSymbols: true,     // Includes 0-9, *, # keys!
       stroopParMirrorsSlots: false,
       stroopResetOnStrike: false,
+
+      // Optional Stage 6: NATO Voice Dispatch
+      voicePinEnabled: true,
+      voiceUsbReversesPin: false,
     },
 
     // 2: HARD (Veterans)
@@ -127,6 +137,7 @@
 
       // Stage 2: Simon
       simonMaxStage: 5,               // 5 rounds!
+      simonGlyphPool: 16,             // Full 16-glyph HARD pool!
       simonStrikeInversion: true,
       simonFlashOnMs: 320,
       simonFlashGapMs: 180,
@@ -151,6 +162,10 @@
       stroopIncludeSymbols: true,
       stroopParMirrorsSlots: true,    // PAR+ mirrors Slots 1<->4, 2<->3!
       stroopResetOnStrike: true,      // Strike resets back to Round 1!
+
+      // Optional Stage 6: NATO Voice Dispatch
+      voicePinEnabled: true,
+      voiceUsbReversesPin: true,      // USB+ reverses 4-digit PIN on HARD!
     },
   ];
 
@@ -197,11 +212,12 @@
   });
 
   const StageId = Object.freeze({
-    PATCH:  0, // Stage 1: Live Multimeter Probing (0xA/0xB)
-    SIMON:  1, // Stage 2: 3-Phase Glyph Channel Handshake
-    SAFE:   2, // Stage 3: Homophone Word Combination Lock (Abs & Delta)
-    MORSE:  3, // Stage 4: 3-Letter RGB Beacon + 3x3 Grid Reply
-    KEYPAD: 4, // Stage 5: KTaNE Memory on 12-Key Pad
+    PATCH:     0,
+    SIMON:     1,
+    SAFE:      2,
+    MORSE:     3,
+    KEYPAD:    4,
+    VOICE_PIN: 5,
   });
 
   const HapticEffect = Object.freeze({
@@ -241,15 +257,48 @@
     { id: 3, code: 'PHASE DRIFT', leaveDefault: false, primary: [4, 6],   fallback: [3, 11] }, // 0xA5-0xB1 (fb 0xA4-0xB6)
   ];
 
-  // Stage 2: 6 Schematic Board Stamps (Glyphs) -> 3-Phase Channel Mapping
+  // Stage 2: 16 Schematic Board Stamps (0..5 EASY/NORMAL, 0..15 HARD)
   const SIMON_GLYPHS = [
-    { id: 0, code: 'RETICLE',   desc: 'Circle with crosshair + center dot',       normal: [2, 0, 1], inverted: [1, 2, 0] },
-    { id: 1, code: 'PRISM',     desc: 'Up-triangle with vertical split & top dot', normal: [1, 2, 0], inverted: [2, 1, 0] },
-    { id: 2, code: 'TRIDENT',   desc: 'Three-prong fork over horizontal bar',      normal: [2, 1, 0], inverted: [0, 2, 1] },
-    { id: 3, code: 'HOURGLASS', desc: 'Mirrored triangles meeting at center',      normal: [0, 2, 1], inverted: [1, 0, 2] },
-    { id: 4, code: 'COIL',      desc: 'Diamond enclosing horizontal wave',         normal: [1, 0, 2], inverted: [2, 0, 1] },
-    { id: 5, code: 'ORBIT',     desc: 'Slashed circle with two corner dots',       normal: [0, 1, 2], inverted: [2, 0, 1] },
+    { id:  0, code: 'RETICLE',   desc: 'Circle with crosshair + center dot',       normal: [2, 0, 1], inverted: [1, 2, 0] },
+    { id:  1, code: 'PRISM',     desc: 'Up-triangle with vertical split & top dot', normal: [1, 2, 0], inverted: [2, 1, 0] },
+    { id:  2, code: 'TRIDENT',   desc: 'Three-prong fork over horizontal bar',      normal: [2, 1, 0], inverted: [0, 2, 1] },
+    { id:  3, code: 'HOURGLASS', desc: 'Mirrored triangles meeting at center',      normal: [0, 2, 1], inverted: [1, 0, 2] },
+    { id:  4, code: 'COIL',      desc: 'Diamond enclosing horizontal wave',         normal: [1, 0, 2], inverted: [2, 0, 1] },
+    { id:  5, code: 'ORBIT',     desc: 'Slashed circle with two corner dots',       normal: [0, 1, 2], inverted: [2, 0, 1] },
+    // Extended 10 glyphs (HARD)
+    { id:  6, code: 'ANVIL',     desc: 'Inverted trapezoid on pedestal + top dot',  normal: [1, 2, 0], inverted: [0, 2, 1] },
+    { id:  7, code: 'RADAR',     desc: 'Concentric semi-arcs + sweep needle',       normal: [0, 2, 1], inverted: [2, 1, 0] },
+    { id:  8, code: 'SHIELD',    desc: 'Pointed crest with crossbars',              normal: [2, 0, 1], inverted: [0, 1, 2] },
+    { id:  9, code: 'CROWN',     desc: 'Three-peak crown over base bar',            normal: [1, 0, 2], inverted: [2, 0, 1] },
+    { id: 10, code: 'ANCHOR',    desc: 'Shaft + top ring + crossbar + fluke arc',   normal: [2, 1, 0], inverted: [1, 2, 0] },
+    { id: 11, code: 'EYE',       desc: 'Almond outline with iris & pupil dot',      normal: [0, 1, 2], inverted: [1, 0, 2] },
+    { id: 12, code: 'KEYHOLE',   desc: 'Framed keyhole circle & tapered slot',      normal: [1, 2, 0], inverted: [2, 1, 0] },
+    { id: 13, code: 'BOLT',      desc: 'Zigzag lightning flanked by two dots',      normal: [2, 0, 1], inverted: [1, 0, 2] },
+    { id: 14, code: 'COMPASS',   desc: 'Four-point star with center dot',           normal: [0, 2, 1], inverted: [1, 2, 0] },
+    { id: 15, code: 'TUNING',    desc: 'Tuning fork with twin resonance arcs',      normal: [1, 0, 2], inverted: [0, 2, 1] },
   ];
+
+  // Optional NATO Voice Dispatch Table (20 alphabetical pairs -> digits '0'..'9')
+  const NATO_PAIRS = [
+    { a: 'A', b: 'X', digit: '0' }, { a: 'B', b: 'R', digit: '1' },
+    { a: 'C', b: 'H', digit: '2' }, { a: 'D', b: 'E', digit: '3' },
+    { a: 'E', b: 'K', digit: '4' }, { a: 'F', b: 'O', digit: '5' },
+    { a: 'G', b: 'L', digit: '6' }, { a: 'H', b: 'T', digit: '7' },
+    { a: 'J', b: 'U', digit: '9' }, { a: 'K', b: 'Z', digit: '9' },
+    { a: 'M', b: 'N', digit: '8' }, { a: 'P', b: 'A', digit: '6' },
+    { a: 'Q', b: 'R', digit: '8' }, { a: 'S', b: 'I', digit: '1' },
+    { a: 'T', b: 'A', digit: '2' }, { a: 'U', b: 'N', digit: '3' },
+    { a: 'V', b: 'I', digit: '4' }, { a: 'W', b: 'H', digit: '5' },
+    { a: 'Y', b: 'K', digit: '7' }, { a: 'Z', b: 'O', digit: '0' },
+  ];
+
+  const NATO_WORD_NAMES = {
+    A:'Alpha', B:'Bravo', C:'Charlie', D:'Delta', E:'Echo', F:'Foxtrot',
+    G:'Golf', H:'Hotel', I:'India', J:'Juliet', K:'Kilo', L:'Lima',
+    M:'Mike', N:'November', O:'Oscar', P:'Papa', Q:'Quebec', R:'Romeo',
+    S:'Sierra', T:'Tango', U:'Uniform', V:'Victor', W:'Whiskey', X:'X-Ray',
+    Y:'Yankee', Z:'Zulu',
+  };
 
   // Stage 3: Safe Cracker Word Tables (Homophones for Normal/Hard; Distinct for Easy)
   // mode: 'ABS' = go TO number 0..23; 'DELTA' = move N clicks from current stop!
@@ -345,6 +394,8 @@
   BombSim.SoundEffect = SoundEffect;
   BombSim.PATCH_READINGS = PATCH_READINGS;
   BombSim.SIMON_GLYPHS = SIMON_GLYPHS;
+  BombSim.NATO_PAIRS = NATO_PAIRS;
+  BombSim.NATO_WORD_NAMES = NATO_WORD_NAMES;
   BombSim.SAFE_WORDS_EASY = SAFE_WORDS_EASY;
   BombSim.SAFE_WORDS_HOMOPHONE = SAFE_WORDS_HOMOPHONE;
   BombSim.MORSE_GRID_WORDS = MORSE_GRID_WORDS;

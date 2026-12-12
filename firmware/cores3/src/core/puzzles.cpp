@@ -84,8 +84,8 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   cfg.patch.mustLeaveProbe = mustLeave;
   cfg.patch.shuntBridge = shuntBr;
 
-  // 4. Three-Phase Channel Handshake (Simon)
-  cfg.simonGlyphId = static_cast<uint8_t>(rng.range(0, 6));
+  // 4. Three-Phase Channel Handshake (Simon: 6 glyphs EASY/NORMAL, 16 on HARD)
+  cfg.simonGlyphId = static_cast<uint8_t>(rng.range(0, diff.simonGlyphPool));
   cfg.simonSeqLen = diff.simonRounds;
   for (uint8_t i = 0; i < diff.simonRounds; ++i) {
     cfg.simonSequence[i] = static_cast<uint8_t>(rng.range(0, 3));
@@ -173,6 +173,21 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
     sr.inkColorId = inkCid;
     for (int i = 0; i < 4; ++i) sr.boxes[i] = { keys[i], cols[i] };
   }
+
+  // 8. Optional Radio Voice Dispatch (NATO Phonetic Pairs -> 4-Digit PIN)
+  uint8_t pairOrder[20];
+  for (uint8_t i = 0; i < 20; ++i) pairOrder[i] = i;
+  shuffleArray(pairOrder, 20, rng);
+  cfg.voicePin.enabled = diff.voicePinEnabled();
+  cfg.voicePin.reversed = diff.voiceUsbReversesPin() && usbOn;
+  for (uint8_t i = 0; i < 4; ++i) {
+    cfg.voicePin.pairs[i] = NATO_PAIRS[pairOrder[i]];
+  }
+  for (uint8_t i = 0; i < 4; ++i) {
+    const uint8_t srcIdx = cfg.voicePin.reversed ? static_cast<uint8_t>(3 - i) : i;
+    cfg.voicePin.expectedPin[i] = cfg.voicePin.pairs[srcIdx].digit;
+  }
+  cfg.voicePin.expectedPin[4] = '\0';
 
   return cfg;
 }
@@ -289,7 +304,7 @@ PuzzleResult updatePatchPuzzle(PatchState& st, const BombInputs& inp, BombOutput
 // STAGE 2 — SIMON (3-Phase Channel Handshake)
 // ============================================================================
 uint8_t translateSimonColor(uint8_t flashColor, uint8_t glyphId, uint8_t strikes, bool allowInversion) {
-  const SimonGlyphDef& g = SIMON_GLYPHS[glyphId % 6];
+  const SimonGlyphDef& g = SIMON_GLYPHS[glyphId % 16];
   const bool inv = allowInversion && ((strikes % 2) == 1);
   return inv ? g.inverted[flashColor % 3] : g.normal[flashColor % 3];
 }
@@ -624,6 +639,96 @@ PuzzleResult updateKeypadPuzzle(KeypadState& st, const BombInputs& inp, BombOutp
     if (st.resetOnStrike) st.roundIdx = 0;
     return { false, true, false };
   }
+}
+
+// ============================================================================
+// OPTIONAL STAGE — RADIO VOICE DISPATCH (NATO Phonetic Pairs -> 4-Digit PIN)
+// ============================================================================
+VoicePinState createVoicePinState(const BombConfig& cfg) {
+  VoicePinState st = {};
+  st.cfg = cfg.voicePin;
+  return st;
+}
+
+PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active) {
+  out.coreDisplay.voiceActivePair = (st.step < 8) ? static_cast<uint8_t>(st.step / 2) : 4;
+  out.coreDisplay.voiceSpeaking = st.speakVisMs > 0;
+  std::memcpy(out.coreDisplay.voiceEntered, st.entered, sizeof(st.entered));
+  out.coreDisplay.voiceEnteredLen = st.enteredLen;
+
+  if (!active || st.solved) return {};
+
+  if (st.speakVisMs > 0) {
+    st.speakVisMs = (st.speakVisMs > dtMs) ? (st.speakVisMs - dtMs) : 0;
+    out.coreDisplay.voiceSpeaking = st.speakVisMs > 0;
+  }
+
+  // 1. Voice broadcast scheduler (4 pairs of NATO words + long repeat pause)
+  st.timerMs -= static_cast<int32_t>(dtMs);
+  if (st.timerMs <= 0) {
+    if (st.step < 8) {
+      const uint8_t pairIdx = st.step / 2;
+      const bool secondWord = (st.step % 2) == 1;
+      out.voiceSpeakChar = secondWord ? st.cfg.pairs[pairIdx].b : st.cfg.pairs[pairIdx].a;
+      st.speakVisMs = 580;
+      out.coreDisplay.voiceActivePair = pairIdx;
+      out.coreDisplay.voiceSpeaking = true;
+      st.step++;
+      if (!secondWord) {
+        st.timerMs = 880;       // brief gap between word A and word B in a pair
+      } else if (st.step < 8) {
+        st.timerMs = 1550;      // distinct pause before next pair
+      } else {
+        st.timerMs = 2600;      // long repeat pause after Pair 4
+      }
+    } else {
+      // Restart loop with brief radio squelch cue
+      out.voiceSpeakChar = '!';
+      st.step = 0;
+      st.timerMs = 360;
+      out.coreDisplay.voiceActivePair = 4;
+    }
+  }
+
+  // 2. 12-Key Override Keypad PIN Entry (* = clear, # = replay from Pair 1)
+  const char k = inp.keypadKeyPressed;
+  if (k == 0) return {};
+
+  out.soundCue = SoundEffect::KEY_BEEP;
+  out.hapticCue = HapticEffect::BUTTON_TAP;
+
+  if (k == '*') {
+    st.enteredLen = 0;
+    std::memset(st.entered, 0, sizeof(st.entered));
+    return {};
+  }
+  if (k == '#') {
+    out.voiceSpeakChar = '!';
+    st.step = 0;
+    st.timerMs = 260;
+    return {};
+  }
+  if (k >= '0' && k <= '9' && st.enteredLen < 4) {
+    st.entered[st.enteredLen++] = k;
+    st.entered[st.enteredLen] = '\0';
+    std::memcpy(out.coreDisplay.voiceEntered, st.entered, sizeof(st.entered));
+    out.coreDisplay.voiceEnteredLen = st.enteredLen;
+
+    if (st.enteredLen == 4) {
+      const bool ok = (std::strcmp(st.entered, st.cfg.expectedPin) == 0);
+      if (ok) {
+        st.solved = true;
+        return { true, false, false };
+      } else {
+        st.enteredLen = 0;
+        std::memset(st.entered, 0, sizeof(st.entered));
+        setFault(out, "DISPATCH PIN FAULT");
+        return { false, true, false };
+      }
+    }
+  }
+
+  return {};
 }
 
 } // namespace bomb

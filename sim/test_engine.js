@@ -19,6 +19,7 @@ require(path.join(coreDir, 'puzzle_simon.js'));
 require(path.join(coreDir, 'puzzle_safe.js'));
 require(path.join(coreDir, 'puzzle_morse.js'));
 require(path.join(coreDir, 'puzzle_keypad.js'));
+require(path.join(coreDir, 'puzzle_voice.js'));
 const BombSim = require(path.join(coreDir, 'game_engine.js'));
 
 const DT = BombSim.TICK_MS; // 20 ms
@@ -163,8 +164,19 @@ function testFullDefusalAtDifficulty(diffId, seed) {
     step(engine, inp, out, 2);
   }
   assert.strictEqual(engine.keypad.solved, true);
+
+  // Optional Stage 6: NATO Voice Dispatch
+  if (engine.config.voicePin.enabled) {
+    assert.strictEqual(engine.stage, BombSim.StageId.VOICE_PIN);
+    step(engine, inp, out, 25);
+    for (const ch of engine.config.voicePin.expectedPin) {
+      inp.keypadKeyPressed = ch;
+      step(engine, inp, out, 2);
+    }
+    assert.strictEqual(engine.voicePin.solved, true);
+  }
   assert.strictEqual(engine.phase, BombSim.GamePhase.DEFUSED);
-  console.log(`PASS testFullDefusalAtDifficulty [${diff.name}] (model=${engine.config.modelLot}, scope=${p.readingCode}, morse=${engine.config.morse.targetWord}/${raw})`);
+  console.log(`PASS testFullDefusalAtDifficulty [${diff.name}] (model=${engine.config.modelLot}, scope=${p.readingCode}, morse=${engine.config.morse.targetWord}/${raw}, voice=${engine.config.voicePin.enabled ? engine.config.voicePin.expectedPin : 'OFF'})`);
 }
 
 function testHardModeThreeStrikeCap() {

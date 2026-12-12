@@ -64,7 +64,6 @@
         ctx.stroke();
         break;
       case 5: // ORBIT
-      default:
         ctx.beginPath();
         ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
         ctx.moveTo(-r * 0.88, r * 0.88); ctx.lineTo(r * 0.88, -r * 0.88);
@@ -73,6 +72,105 @@
         ctx.arc(-r * 0.72, -r * 0.72, r * 0.14, 0, Math.PI * 2);
         ctx.arc(r * 0.72, r * 0.72, r * 0.14, 0, Math.PI * 2);
         ctx.fill();
+        break;
+      case 6: // ANVIL
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.80, -r * 0.55); ctx.lineTo(r * 0.80, -r * 0.55);
+        ctx.lineTo(r * 0.42, r * 0.15); ctx.lineTo(-r * 0.42, r * 0.15); ctx.closePath();
+        ctx.rect(-r * 0.35, r * 0.15, r * 0.70, r * 0.42);
+        ctx.moveTo(-r * 0.68, r * 0.76); ctx.lineTo(r * 0.68, r * 0.76);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -r * 0.82, r * 0.11, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 7: // RADAR
+        ctx.beginPath();
+        ctx.arc(0, r * 0.55, r * 0.86, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, r * 0.55, r * 0.48, Math.PI, 0);
+        ctx.moveTo(-r * 0.88, r * 0.55); ctx.lineTo(r * 0.88, r * 0.55);
+        ctx.moveTo(0, r * 0.55); ctx.lineTo(r * 0.56, -r * 0.58);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, r * 0.55, r * 0.12, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 8: // SHIELD
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.68, -r * 0.72); ctx.lineTo(r * 0.68, -r * 0.72);
+        ctx.lineTo(r * 0.68, 0); ctx.lineTo(0, r * 0.84); ctx.lineTo(-r * 0.68, 0); ctx.closePath();
+        ctx.moveTo(0, -r * 0.72); ctx.lineTo(0, r * 0.84);
+        ctx.moveTo(-r * 0.68, -r * 0.14); ctx.lineTo(r * 0.68, -r * 0.14);
+        ctx.stroke();
+        break;
+      case 9: // CROWN
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.76, r * 0.42); ctx.lineTo(-r * 0.76, -r * 0.48);
+        ctx.lineTo(-r * 0.34, 0); ctx.lineTo(0, -r * 0.64);
+        ctx.lineTo(r * 0.34, 0); ctx.lineTo(r * 0.76, -r * 0.48);
+        ctx.lineTo(r * 0.76, r * 0.42); ctx.closePath();
+        ctx.moveTo(-r * 0.76, r * 0.74); ctx.lineTo(r * 0.76, r * 0.74);
+        ctx.stroke();
+        break;
+      case 10: // ANCHOR
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.66, r * 0.18, 0, Math.PI * 2);
+        ctx.moveTo(0, -r * 0.48); ctx.lineTo(0, r * 0.76);
+        ctx.moveTo(-r * 0.50, -r * 0.20); ctx.lineTo(r * 0.50, -r * 0.20);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, r * 0.18, r * 0.66, 0.12 * Math.PI, 0.88 * Math.PI);
+        ctx.stroke();
+        break;
+      case 11: // EYE
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.88, 0);
+        ctx.quadraticCurveTo(0, -r * 0.76, r * 0.88, 0);
+        ctx.quadraticCurveTo(0, r * 0.76, -r * 0.88, 0);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 12: // KEYHOLE
+        ctx.beginPath();
+        ctx.rect(-r * 0.76, -r * 0.84, r * 1.52, r * 1.68);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -r * 0.24, r * 0.28, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.18, 0); ctx.lineTo(r * 0.18, 0);
+        ctx.lineTo(r * 0.28, r * 0.56); ctx.lineTo(-r * 0.28, r * 0.56); ctx.closePath();
+        ctx.stroke();
+        break;
+      case 13: // BOLT
+        ctx.beginPath();
+        ctx.moveTo(r * 0.22, -r * 0.84); ctx.lineTo(-r * 0.48, r * 0.08);
+        ctx.lineTo(r * 0.08, r * 0.08); ctx.lineTo(-r * 0.22, r * 0.84);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-r * 0.62, -r * 0.48, r * 0.12, 0, Math.PI * 2);
+        ctx.arc(r * 0.62, r * 0.48, r * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 14: // COMPASS
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.90); ctx.lineTo(r * 0.24, -r * 0.24);
+        ctx.lineTo(r * 0.90, 0); ctx.lineTo(r * 0.24, r * 0.24);
+        ctx.lineTo(0, r * 0.90); ctx.lineTo(-r * 0.24, r * 0.24);
+        ctx.lineTo(-r * 0.90, 0); ctx.lineTo(-r * 0.24, -r * 0.24); ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 15: // TUNING
+      default:
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.34, -r * 0.78); ctx.lineTo(-r * 0.34, -r * 0.06);
+        ctx.arc(0, -r * 0.06, r * 0.34, Math.PI, 0, true);
+        ctx.lineTo(r * 0.34, -r * 0.78);
+        ctx.moveTo(0, r * 0.28); ctx.lineTo(0, r * 0.84);
+        ctx.moveTo(-r * 0.34, r * 0.84); ctx.lineTo(r * 0.34, r * 0.84);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.68, -r * 0.62); ctx.quadraticCurveTo(-r * 0.84, -r * 0.34, -r * 0.68, -r * 0.06);
+        ctx.moveTo(r * 0.68, -r * 0.62); ctx.quadraticCurveTo(r * 0.84, -r * 0.34, r * 0.68, -r * 0.06);
+        ctx.stroke();
         break;
     }
     ctx.restore();
@@ -86,6 +184,16 @@
       `<polygon points="12,12 52,12 12,52 52,52"/><line x1="6" y1="32" x2="20" y2="32"/><line x1="44" y1="32" x2="58" y2="32"/>`,
       `<polygon points="32,8 56,32 32,56 8,32"/><polyline points="16,32 24,24 32,40 40,24 48,32"/>`,
       `<circle cx="32" cy="32" r="18"/><line x1="9" y1="55" x2="55" y2="9"/><circle cx="13" cy="13" r="3.5" fill="currentColor"/><circle cx="51" cy="51" r="3.5" fill="currentColor"/>`,
+      `<polygon points="8,16 56,16 44,36 20,36"/><rect x="22" y="36" width="20" height="12"/><line x1="12" y1="54" x2="52" y2="54"/><circle cx="32" cy="8" r="3" fill="currentColor"/>`,
+      `<path d="M12,48 A28,28 0 0,1 52,48"/><path d="M21,48 A17,17 0 0,1 43,48"/><line x1="8" y1="48" x2="56" y2="48"/><line x1="32" y1="48" x2="48" y2="16"/><circle cx="32" cy="48" r="3.5" fill="currentColor"/>`,
+      `<polygon points="12,12 52,12 52,32 32,56 12,32"/><line x1="32" y1="12" x2="32" y2="56"/><line x1="12" y1="28" x2="52" y2="28"/>`,
+      `<polygon points="10,44 10,18 22,32 32,14 42,32 54,18 54,44"/><line x1="10" y1="53" x2="54" y2="53"/>`,
+      `<circle cx="32" cy="13" r="5"/><line x1="32" y1="18" x2="32" y2="54"/><line x1="18" y1="26" x2="46" y2="26"/><path d="M12,38 A20,18 0 0,0 52,38"/>`,
+      `<path d="M6,32 Q32,10 58,32 Q32,54 6,32 Z"/><circle cx="32" cy="32" r="10"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/>`,
+      `<rect x="10" y="8" width="44" height="48" rx="6"/><circle cx="32" cy="25" r="8"/><polygon points="27,32 37,32 40,48 24,48"/>`,
+      `<polyline points="38,8 18,34 34,34 26,56"/><circle cx="14" cy="18" r="3.5" fill="currentColor"/><circle cx="50" cy="46" r="3.5" fill="currentColor"/>`,
+      `<polygon points="32,6 39,25 58,32 39,39 32,58 25,39 6,32 25,25"/><circle cx="32" cy="32" r="4" fill="currentColor"/>`,
+      `<path d="M22,10 L22,30 A10,10 0 0,0 42,30 L42,10"/><line x1="32" y1="40" x2="32" y2="56"/><line x1="22" y1="56" x2="42" y2="56"/><path d="M12,14 Q8,22 12,30"/><path d="M52,14 Q56,22 52,30"/>`,
     ];
     return `<svg class="glyph-svg" viewBox="0 0 64 64" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${shapes[glyphId] || ''}</svg>`;
   }
@@ -385,6 +493,63 @@
           ctx.font = 'bold 34px Menlo, monospace';
           ctx.fillText(b.key, bx + boxW / 2, by + 54);
         }
+
+      // --- OPTIONAL STAGE: RADIO VOICE DISPATCH (NATO PHONETIC PIN) ---
+      } else if (d.stage === Stage.VOICE_PIN) {
+        drawGrid('rgba(56, 189, 248, 0.14)');
+
+        // Top Radio Audio Spectrum / VU Meter
+        ctx.fillStyle = '#070c14';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.fillRect(16, 14, 288, 92);
+        ctx.strokeRect(16, 14, 288, 92);
+
+        ctx.fillStyle = d.voiceSpeaking ? '#4ade80' : '#38bdf8';
+        ctx.font = 'bold 12px Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(d.voiceSpeaking ? 'VOICE RX // ACTIVE' : 'VOICE RX // STANDBY', 26, 31);
+
+        // 4 Pair indicators
+        for (let p = 0; p < 4; p++) {
+          ctx.fillStyle = (p === d.voiceActivePair) ? '#4ade80' : '#334155';
+          ctx.beginPath();
+          ctx.arc(244 + p * 16, 27, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Animated 16-bar VU spectrum
+        for (let i = 0; i < 16; i++) {
+          const ph = t * 0.018 + i * 0.65;
+          const h = d.voiceSpeaking
+            ? (10 + Math.abs(Math.sin(ph) * Math.cos(ph * 0.43)) * 42)
+            : (4 + (i % 3 === 0 ? 2 : 0));
+          ctx.fillStyle = h > 36 ? '#f59e0b' : (d.voiceSpeaking ? '#4ade80' : '#334155');
+          ctx.fillRect(28 + i * 17, 98 - h, 11, h);
+        }
+
+        // 4-Digit Override PIN Entry Boxes
+        const entered = d.voiceEntered || '';
+        for (let i = 0; i < 4; i++) {
+          const bx = 26 + i * 70;
+          const by = 126;
+          const filled = i < entered.length;
+          ctx.fillStyle = '#0c121d';
+          ctx.strokeStyle = filled ? '#4ade80' : '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.fillRect(bx, by, 58, 72);
+          ctx.strokeRect(bx, by, 58, 72);
+
+          ctx.fillStyle = filled ? '#f8fafc' : '#475569';
+          ctx.font = 'bold 40px Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(filled ? entered[i] : '_', bx + 29, by + 50);
+        }
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 12px Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('[*] CLEAR    [#] REPLAY', 160, 222);
       }
 
       // Fault flash overlay on strike

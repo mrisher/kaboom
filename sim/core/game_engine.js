@@ -40,11 +40,25 @@
       safe: null,
       morse: null,
       keypad: null,
+      voicePin: null,
+      voiceOverride: null, // null = use difficulty default; true/false = UI toggle
+
+      setVoicePinOverride(val) {
+        this.voiceOverride = val;
+        if (this.config && this.config.voicePin) {
+          this.config.voicePin.enabled = (val === null)
+            ? !!this.config.difficulty.voicePinEnabled
+            : !!val;
+        }
+      },
 
       reset(newSeed, newDifficulty) {
         if (newDifficulty !== undefined) this.difficultyId = newDifficulty;
         const s = (newSeed !== undefined ? (newSeed >>> 0) : ((this.config ? this.config.seed + 1 : defaultSeed) >>> 0)) || 1;
         this.config = BombSim.generateBombConfig(s, this.difficultyId);
+        if (this.voiceOverride !== null) {
+          this.config.voicePin.enabled = !!this.voiceOverride;
+        }
         const diff = this.config.difficulty;
 
         this.phase = Phase.ARMED_CLOSED;
@@ -57,18 +71,19 @@
         this.elapsedMs = 0;
         this.wasLidClosed = true;
 
-        this.imu    = BombSim.createImuGuardState();
-        this.patch  = BombSim.createPatchState(this.config);
-        this.simon  = BombSim.createSimonState(this.config);
-        this.safe   = BombSim.createSafeState(this.config);
-        this.morse  = BombSim.createMorseState(this.config);
-        this.keypad = BombSim.createKeypadState(this.config);
+        this.imu      = BombSim.createImuGuardState();
+        this.patch    = BombSim.createPatchState(this.config);
+        this.simon    = BombSim.createSimonState(this.config);
+        this.safe     = BombSim.createSafeState(this.config);
+        this.morse    = BombSim.createMorseState(this.config);
+        this.keypad   = BombSim.createKeypadState(this.config);
+        this.voicePin = BombSim.createVoicePinState(this.config);
       },
 
-      // Dev / GM helper: skip straight to any stage (0..4) for playtesting
+      // Dev / GM helper: skip straight to any stage (0..5) for playtesting
       jumpToStage(targetStage) {
         if (this.phase === Phase.ARMED_CLOSED) this.phase = Phase.RUNNING;
-        this.stage = Math.max(Stage.PATCH, Math.min(Stage.KEYPAD, targetStage));
+        this.stage = Math.max(Stage.PATCH, Math.min(Stage.VOICE_PIN, targetStage));
         this.patch.solved  = this.stage > Stage.PATCH;
         this.simon.solved  = this.stage > Stage.SIMON;
         this.safe.solved   = this.stage > Stage.SAFE;
@@ -77,8 +92,9 @@
         this.morse.wasDown = false;
         this.morse.pressMs = 0;
         this.morse.releaseMs = 0;
-        this.keypad.solved = false;
+        this.keypad.solved = this.stage > Stage.KEYPAD;
         this.keypad.roundIdx = 0;
+        this.voicePin = BombSim.createVoicePinState(this.config);
         this.transitionMs = 220;
       },
 
@@ -190,10 +206,11 @@
         const rSafe   = BombSim.updateSafePuzzle(this.safe, inp, out, dtMs, !inTrans && this.stage === Stage.SAFE);
         const rMorse  = BombSim.updateMorsePuzzle(this.morse, inp, out, dtMs, !inTrans && this.stage === Stage.MORSE);
         const rKeypad = BombSim.updateKeypadPuzzle(this.keypad, inp, out, !inTrans && this.stage === Stage.KEYPAD);
+        const rVoice  = BombSim.updateVoicePinPuzzle(this.voicePin, inp, out, dtMs, !inTrans && this.stage === Stage.VOICE_PIN);
 
-        if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay) softRelay = true;
-        if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike) anyStrike = true;
-        if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow) stageSolved = true;
+        if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay || rVoice.softRelay) softRelay = true;
+        if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike || rVoice.strike) anyStrike = true;
+        if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow || rVoice.solvedNow) stageSolved = true;
 
         // 3. Dispatch Strike / Stage Transition
         if (anyStrike) {
@@ -204,7 +221,8 @@
           out.hapticCue = Haptic.STRIKE;
           out.soundCue = Sfx.STRIKE;
         } else if (stageSolved) {
-          if (this.stage < Stage.KEYPAD) {
+          const finalStage = this.config.voicePin.enabled ? Stage.VOICE_PIN : Stage.KEYPAD;
+          if (this.stage < finalStage) {
             this.stage++;
             this.transitionMs = cfg.STAGE_TRANSITION_MS;
             out.coreDisplay.stage = this.stage;

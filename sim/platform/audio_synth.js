@@ -98,8 +98,40 @@
       }
     }
 
+    const wavCache = {};
+
+    function playNato(ch) {
+      if (muted || !ch) return;
+      const file = (ch === '!') ? 'squelch.wav' : `${ch}.wav`;
+      const src = `../assets/audio/nato/${file}`;
+      try {
+        if (!wavCache[file]) {
+          wavCache[file] = new Audio(src);
+        }
+        const a = wavCache[file];
+        a.currentTime = 0;
+        const p = a.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => fallbackSpeak(ch));
+        }
+      } catch (_) {
+        fallbackSpeak(ch);
+      }
+    }
+
+    function fallbackSpeak(ch) {
+      if (muted || ch === '!') return;
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        const word = (BombSim.NATO_WORD_NAMES && BombSim.NATO_WORD_NAMES[ch]) || ch;
+        const u = new SpeechSynthesisUtterance(word);
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
     return {
       playSound,
+      playNato,
       setMuted(m) { muted = !!m; },
       isMuted() { return muted; },
     };

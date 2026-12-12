@@ -2,16 +2,20 @@
 """
 Generate three self-contained, zero-clutter editions of the TM-31 Ordnance
 Neutralization Manual (EASY, NORMAL, HARD) in docs/, using purely in-world
-terminology and non-linear subsystem sections.
+terminology, non-linear subsystem sections, and shared SVG emblem artwork
+from firmware/cores3/assets/svg/.
 
 Run:
   python3 docs/build_manuals.py
 """
 import os
+import re
 import subprocess
 import tempfile
 
 DOCS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_DIR = os.path.dirname(DOCS_DIR)
+SVG_DIR = os.path.join(REPO_DIR, "firmware", "cores3", "assets", "svg")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 CSS = """
@@ -25,8 +29,8 @@ CSS = """
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     color: #111;
     background: #fff;
-    font-size: 9.5pt;
-    line-height: 1.38;
+    font-size: 9.4pt;
+    line-height: 1.36;
   }
   code, .mono {
     font-family: "Menlo", "Courier New", monospace;
@@ -79,7 +83,7 @@ CSS = """
     justify-content: space-between;
     border-bottom: 2px solid #111;
     padding-bottom: 3px;
-    margin-bottom: 10px;
+    margin-bottom: 9px;
     font-family: "Menlo", monospace;
     font-size: 8pt;
     font-weight: 700;
@@ -88,18 +92,18 @@ CSS = """
   }
 
   h2 {
-    margin: 10px 0 6px;
+    margin: 9px 0 5px;
     padding: 4.5px 9px;
     background: #111;
     color: #fff;
     font-family: "Menlo", monospace;
-    font-size: 10.2pt;
+    font-size: 10.1pt;
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
   h3 {
-    margin: 8px 0 4px;
-    font-size: 9.2pt;
+    margin: 7px 0 4px;
+    font-size: 9.1pt;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     border-bottom: 1px solid #bbb;
@@ -126,7 +130,7 @@ CSS = """
     background: #fffbeb;
     padding: 6px 10px;
     margin: 6px 0 8px;
-    font-size: 9pt;
+    font-size: 8.9pt;
   }
   .errata b.tag {
     font-family: "Menlo", monospace;
@@ -139,7 +143,7 @@ CSS = """
     background: #fef2f2;
     padding: 6px 10px;
     margin: 6px 0 8px;
-    font-size: 9pt;
+    font-size: 8.9pt;
   }
   .callout-red b.tag {
     font-family: "Menlo", monospace;
@@ -150,22 +154,27 @@ CSS = """
   table {
     width: 100%;
     border-collapse: collapse;
-    margin: 4px 0 8px;
-    font-size: 8.8pt;
+    margin: 4px 0 7px;
+    font-size: 8.7pt;
   }
   th, td {
     border: 1px solid #333;
-    padding: 3.6px 6px;
+    padding: 3.4px 6px;
     text-align: center;
     vertical-align: middle;
   }
   th {
     background: #e5e7eb;
     font-family: "Menlo", monospace;
-    font-size: 8.1pt;
+    font-size: 8pt;
     text-transform: uppercase;
   }
   td.left, th.left { text-align: left; }
+
+  table.compact td, table.compact th {
+    padding: 2.2px 4px;
+    font-size: 7.9pt;
+  }
 
   .spec-table td { padding: 4px 7px; font-size: 8.8pt; }
   .wave-svg { display: inline-block; vertical-align: middle; }
@@ -184,6 +193,20 @@ CSS = """
     border: 1px solid #bbb;
     padding: 2px 4px;
     text-align: center;
+    background: #f9fafb;
+  }
+
+  .nato-ref {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    font-family: "Menlo", monospace;
+    font-size: 8.5pt;
+    margin-top: 4px;
+  }
+  .nato-ref div {
+    border: 1px solid #bbb;
+    padding: 3px 6px;
     background: #f9fafb;
   }
 
@@ -208,7 +231,7 @@ CSS = """
   .c-yellow { border-top-color: #eab308; }
 
   .footer-note {
-    margin-top: 8px;
+    margin-top: 7px;
     border-top: 1px dashed #666;
     padding-top: 4px;
     font-family: "Menlo", monospace;
@@ -224,31 +247,36 @@ WAVE_FLAT  = '<svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" f
 WAVE_SQ    = '<svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#0284c7" stroke-width="2"><polyline points="2,17 10,17 10,5 22,5 22,17 34,17 34,5 46,5 46,17 58,17 58,5 62,5"/></svg>'
 WAVE_DRIFT = '<svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#7c3aed" stroke-width="2"><path d="M2,11 C8,3 14,19 22,11 C28,5 34,17 42,11 C48,4 54,18 62,11"/></svg>'
 
+
+def load_glyph_svg(filename: str, size: int = 38) -> str:
+    """Load shared SVG emblem directly from firmware/cores3/assets/svg/ in print black."""
+    with open(os.path.join(SVG_DIR, filename), "r", encoding="utf-8") as f:
+        s = f.read().strip()
+    s = s.replace("#ffffff", "#111")
+    s = re.sub(r'width="\d+"', f'width="{size}"', s, count=1)
+    s = re.sub(r'height="\d+"', f'height="{size}"', s, count=1)
+    s = s.replace("<svg ", '<svg class="glyph-svg" ', 1)
+    return s
+
+
+# All 16 glyphs (0..5 EASY/NORMAL, 0..15 HARD) — exact mirror of config.h & config.js
 GLYPHS = [
-    ("RETICLE", "Circle + crosshair + center dot",
-     '<svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round"><circle cx="32" cy="32" r="20"/><line x1="6" y1="32" x2="23" y2="32"/><line x1="41" y1="32" x2="58" y2="32"/><line x1="32" y1="6" x2="32" y2="23"/><line x1="32" y1="41" x2="32" y2="58"/><circle cx="32" cy="32" r="3.5" fill="#111"/></svg>',
-     "Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>YEL</b>",
-     "Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>RED</b>"),
-    ("PRISM", "Triangle + vertical split + top dot",
-     '<svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="32,15 54,52 10,52"/><line x1="32" y1="15" x2="32" y2="52"/><circle cx="32" cy="8" r="3.2" fill="#111"/></svg>',
-     "Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>RED</b>",
-     "Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>YEL</b> &middot; Blu &rarr; <b>RED</b>"),
-    ("TRIDENT", "3-prong fork over bottom bar",
-     '<svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,12 15,34 49,34 49,12"/><line x1="32" y1="8" x2="32" y2="54"/><line x1="18" y1="46" x2="46" y2="46"/></svg>',
-     "Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>YEL</b> &middot; Blu &rarr; <b>RED</b>",
-     "Red &rarr; <b>RED</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>YEL</b>"),
-    ("HOURGLASS", "Two mirrored triangles + side ticks",
-     '<svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,12 52,12 12,52 52,52"/><line x1="6" y1="32" x2="20" y2="32"/><line x1="44" y1="32" x2="58" y2="32"/></svg>',
-     "Red &rarr; <b>RED</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>YEL</b>",
-     "Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>BLUE</b>"),
-    ("COIL", "Diamond enclosing zigzag wave",
-     '<svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="32,8 56,32 32,56 8,32"/><polyline points="16,32 24,24 32,40 40,24 48,32"/></svg>',
-     "Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>BLUE</b>",
-     "Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>YEL</b>"),
-    ("ORBIT", "Slashed circle + two corner dots",
-     '<svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round"><circle cx="32" cy="32" r="18"/><line x1="9" y1="55" x2="55" y2="9"/><circle cx="13" cy="13" r="3.5" fill="#111"/><circle cx="51" cy="51" r="3.5" fill="#111"/></svg>',
-     "Red &rarr; <b>RED</b> &middot; Yel &rarr; <b>YEL</b> &middot; Blu &rarr; <b>BLUE</b>",
-     "Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>YEL</b>"),
+    ("glyph_0_reticle.svg",   "RETICLE",   "Circle + crosshair + center dot",   "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>"),
+    ("glyph_1_prism.svg",     "PRISM",     "Triangle + vertical split + dot",   "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>"),
+    ("glyph_2_trident.svg",   "TRIDENT",   "3-prong fork over bottom bar",      "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>"),
+    ("glyph_3_hourglass.svg", "HOURGLASS", "Mirrored triangles + side ticks",   "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>"),
+    ("glyph_4_coil.svg",      "COIL",      "Diamond enclosing zigzag wave",     "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>"),
+    ("glyph_5_orbit.svg",     "ORBIT",     "Slashed circle + two corner dots",  "R&rarr;<b>R</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>"),
+    ("glyph_6_anvil.svg",     "ANVIL",     "Trapezoid on pedestal + top dot",   "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>"),
+    ("glyph_7_radar.svg",     "RADAR",     "Twin semi-arcs + sweep needle",     "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>"),
+    ("glyph_8_shield.svg",    "SHIELD",    "Pointed crest with crossbars",      "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>B</b>"),
+    ("glyph_9_crown.svg",     "CROWN",     "Three-peak crown over base bar",    "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>"),
+    ("glyph_10_anchor.svg",   "ANCHOR",    "Ringed shaft + crossbar + arc",     "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>"),
+    ("glyph_11_eye.svg",      "EYE",       "Almond outline + iris + pupil",     "R&rarr;<b>R</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>"),
+    ("glyph_12_keyhole.svg",  "KEYHOLE",   "Framed circle + tapered slot",      "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>"),
+    ("glyph_13_bolt.svg",     "BOLT",      "Lightning zigzag + two side dots",  "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>"),
+    ("glyph_14_compass.svg",  "COMPASS",   "Four-point star + center dot",      "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>"),
+    ("glyph_15_tuning.svg",   "TUNING",    "Tuning fork + twin wave arcs",      "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>"),
 ]
 
 MORSE_ROWS = [
@@ -261,6 +289,39 @@ MORSE_ROWS = [
     ("···· &nbsp; −−− &nbsp; −",   "HOT", "IT", "·· &nbsp; −"),
     ("·−· &nbsp; ··− &nbsp; −·",   "RUN", "GO", "−−· &nbsp; −−−"),
     ("··· &nbsp; · &nbsp; −",      "SET", "HI", "···· &nbsp; ··"),
+]
+
+NATO_PAIRS = [
+    ("A-X", "Alpha &ndash; X-Ray",    "0"),
+    ("B-R", "Bravo &ndash; Romeo",    "1"),
+    ("C-H", "Charlie &ndash; Hotel",  "2"),
+    ("D-E", "Delta &ndash; Echo",     "3"),
+    ("E-K", "Echo &ndash; Kilo",      "4"),
+    ("F-O", "Foxtrot &ndash; Oscar",  "5"),
+    ("G-L", "Golf &ndash; Lima",      "6"),
+    ("H-T", "Hotel &ndash; Tango",    "7"),
+    ("J-U", "Juliet &ndash; Uniform", "9"),
+    ("K-Z", "Kilo &ndash; Zulu",      "9"),
+    ("M-N", "Mike &ndash; November",  "8"),
+    ("P-A", "Papa &ndash; Alpha",     "6"),
+    ("Q-R", "Quebec &ndash; Romeo",   "8"),
+    ("S-I", "Sierra &ndash; India",   "1"),
+    ("T-A", "Tango &ndash; Alpha",    "2"),
+    ("U-N", "Uniform &ndash; Nov.",   "3"),
+    ("V-I", "Victor &ndash; India",   "4"),
+    ("W-H", "Whiskey &ndash; Hotel",  "5"),
+    ("Y-K", "Yankee &ndash; Kilo",    "7"),
+    ("Z-O", "Zulu &ndash; Oscar",     "0"),
+]
+
+NATO_PHONETIC_REF = [
+    ("A", "Alpha"), ("B", "Bravo"), ("C", "Charlie"), ("D", "Delta"),
+    ("E", "Echo"), ("F", "Foxtrot"), ("G", "Golf"), ("H", "Hotel"),
+    ("I", "India"), ("J", "Juliet"), ("K", "Kilo"), ("L", "Lima"),
+    ("M", "Mike"), ("N", "November"), ("O", "Oscar"), ("P", "Papa"),
+    ("Q", "Quebec"), ("R", "Romeo"), ("S", "Sierra"), ("T", "Tango"),
+    ("U", "Uniform"), ("V", "Victor"), ("W", "Whiskey"), ("X", "X-Ray"),
+    ("Y", "Yankee"), ("Z", "Zulu"),
 ]
 
 MORSE_ALPHABET = """
@@ -286,6 +347,7 @@ EDITIONS = [
         "nitro_speed": "&lt; 70°/s",
         "patch_errata": False,
         "simon_rounds": 3,
+        "simon_pool": 6,
         "simon_invert": False,
         "dial_stops": 2,
         "dial_hold": "0.7s",
@@ -296,6 +358,9 @@ EDITIONS = [
         "stroop_rounds": 3,
         "stroop_symbols": False,
         "stroop_hard_errata": False,
+        "voice_enabled": False,
+        "voice_usb_rev": False,
+        "total_pages": 3,
     },
     {
         "key": "NORMAL",
@@ -310,6 +375,7 @@ EDITIONS = [
         "nitro_speed": "&lt; 45°/s",
         "patch_errata": True,
         "simon_rounds": 4,
+        "simon_pool": 6,
         "simon_invert": True,
         "dial_stops": 3,
         "dial_hold": "0.85s",
@@ -320,6 +386,9 @@ EDITIONS = [
         "stroop_rounds": 4,
         "stroop_symbols": True,
         "stroop_hard_errata": False,
+        "voice_enabled": True,
+        "voice_usb_rev": False,
+        "total_pages": 4,
     },
     {
         "key": "HARD",
@@ -334,6 +403,7 @@ EDITIONS = [
         "nitro_speed": "&lt; 35°/s",
         "patch_errata": True,
         "simon_rounds": 5,
+        "simon_pool": 16,
         "simon_invert": True,
         "dial_stops": 3,
         "dial_hold": "0.85s",
@@ -344,6 +414,9 @@ EDITIONS = [
         "stroop_rounds": 5,
         "stroop_symbols": True,
         "stroop_hard_errata": True,
+        "voice_enabled": True,
+        "voice_usb_rev": True,
+        "total_pages": 4,
     },
 ]
 
@@ -422,10 +495,44 @@ def render_patch_section(ed):
 
 
 def render_simon_section(ed):
+    pool = GLYPHS[:ed["simon_pool"]]
+    if ed["simon_pool"] == 16:
+        # Compact 2-column 16-emblem layout so HARD Page 2 fits cleanly on 1 page!
+        intro = (
+            f"<i>Applies when the Diagnostic Monitor displays a cyan schematic emblem and phase status.</i> "
+            f"The three illuminated phase keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
+            f"Use <b>NORM</b> on even faults (0, 2) or <b>INV</b> on odd faults (1):"
+        )
+        rows = []
+        for i in range(8):
+            g1 = pool[i]
+            g2 = pool[i + 8]
+            svg1 = load_glyph_svg(g1[0], 26)
+            svg2 = load_glyph_svg(g2[0], 26)
+            rows.append(
+                f"<tr>"
+                f"<td>{svg1}</td><td class='left'><b>{g1[1]}</b></td><td>{g1[3]}</td><td>{g1[4]}</td>"
+                f"<td style='border-left:2px solid #111'>{svg2}</td><td class='left'><b>{g2[1]}</b></td><td>{g2[3]}</td><td>{g2[4]}</td>"
+                f"</tr>"
+            )
+        return f"""
+  <h2>Three-Phase Channel Handshake (16-Emblem Registry)</h2>
+  <p>{intro}</p>
+  <table class="compact">
+    <thead>
+      <tr>
+        <th style="width:34px">Sym</th><th class="left">Name</th><th>NORM (0,2)</th><th>INV (1)</th>
+        <th style="width:34px;border-left:2px solid #111">Sym</th><th class="left">Name</th><th>NORM (0,2)</th><th>INV (1)</th>
+      </tr>
+    </thead>
+    <tbody>{''.join(rows)}</tbody>
+  </table>
+"""
+
     if not ed["simon_invert"]:
         intro = (
             f"<i>Applies when the Diagnostic Monitor displays a steady cyan schematic emblem.</i> "
-            f"The three illuminated phase keys (<b>Red</b>, <b>Yellow</b>, <b>Blue</b>) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
+            f"The three illuminated phase keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
             f"Translate every flashed key using the matching emblem below:"
         )
         thead = """
@@ -436,28 +543,26 @@ def render_simon_section(ed):
       </tr>
         """
         rows = "\n".join(
-            f'<tr><td>{svg}</td><td class="left"><b>{name}</b><br/><span style="font-size:8pt;color:#444">{desc}</span></td><td>{norm}</td></tr>'
-            for name, desc, svg, norm, _ in GLYPHS
+            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b><br/><span style="font-size:8pt;color:#444">{desc}</span></td><td>{norm}</td></tr>'
+            for fn, name, desc, norm, _ in pool
         )
     else:
-        odd_txt = "1, 3" if ed["max_faults"] == "5" else "1"
-        even_txt = "0, 2, 4" if ed["max_faults"] == "5" else "0, 2"
         intro = (
             f"<i>Applies when the Diagnostic Monitor displays a steady cyan schematic emblem and a phase status.</i> "
-            f"The three illuminated phase keys (<b>Red</b>, <b>Yellow</b>, <b>Blue</b>) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
-            f"Use <code>PHASE: NORMAL</code> when the Fault Bar shows an <b>even</b> count ({even_txt}), or <code>PHASE: INVERTED</code> on an <b>odd</b> count ({odd_txt}):"
+            f"The three illuminated phase keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
+            f"Use <code>PHASE: NORMAL</code> when the Fault Bar shows an <b>even</b> count (0, 2, 4), or <code>PHASE: INVERTED</code> on an <b>odd</b> count (1, 3):"
         )
-        thead = f"""
+        thead = """
       <tr>
         <th style="width:58px">Emblem</th>
-        <th class="left" style="width:155px">Identifier &amp; Description</th>
-        <th><code>PHASE: NORMAL</code><br/>(Even Faults: {even_txt})</th>
-        <th><code>PHASE: INVERTED</code><br/>(Odd Faults: {odd_txt})</th>
+        <th class="left" style="width:160px">Identifier &amp; Description</th>
+        <th><code>PHASE: NORMAL</code><br/>(Even Faults: 0, 2, 4)</th>
+        <th><code>PHASE: INVERTED</code><br/>(Odd Faults: 1, 3)</th>
       </tr>
         """
         rows = "\n".join(
-            f'<tr><td>{svg}</td><td class="left"><b>{name}</b><br/><span style="font-size:8pt;color:#444">{desc}</span></td><td>{norm}</td><td>{inv}</td></tr>'
-            for name, desc, svg, norm, inv in GLYPHS
+            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b><br/><span style="font-size:8pt;color:#444">{desc}</span></td><td>{norm}</td><td>{inv}</td></tr>'
+            for fn, name, desc, norm, inv in pool
         )
 
     return f"""
@@ -490,8 +595,9 @@ def render_dial_section(ed):
         )
         errata = ""
     else:
-        body = """
-  <table>
+        tbl_cls = ' class="compact"' if ed["simon_pool"] == 16 else ""
+        body = f"""
+  <table{tbl_cls}>
     <thead><tr><th>Word</th><th>Dial Action</th><th>Word</th><th>Dial Action</th></tr></thead>
     <tbody>
       <tr><td><b><code>TWO</code></b></td><td>CW <b>to 12</b></td><td><b><code>RIGHT</code></b></td><td>CW <b>8 clicks</b></td></tr>
@@ -609,7 +715,7 @@ def render_stroop_section(ed):
 
   <div class="box">
     <h3 style="margin-top:0">Priority Logic &mdash; First Matching Rule Applies</h3>
-    <ol style="font-size:9.4pt;line-height:1.45">
+    <ol style="font-size:9.3pt;line-height:1.45">
       <li>If <b>WORD == COLOR</b> <i>(matching trap, e.g., <code>GREEN</code> displayed in GREEN)</i> &rarr; Press <b>Slot 4</b>.</li>
       <li>Else if <b>WORD</b> is <b><code>RED</code></b> &rarr; If <b>COLOR</b> is <b><code>YELLOW</code></b>, press <b>Slot 1</b>; otherwise press the key inside the box matching the <b>COLOR</b>.</li>
       <li>Else if <b>COLOR</b> is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
@@ -621,7 +727,73 @@ def render_stroop_section(ed):
 """
 
 
+def render_voice_page(ed):
+    if not ed["voice_enabled"]:
+        return ""
+    rows = []
+    for i in range(10):
+        left = NATO_PAIRS[i]
+        right = NATO_PAIRS[i + 10]
+        rows.append(
+            f"<tr>"
+            f"<td><code>{left[0]}</code></td><td class='left'>{left[1]}</td><td><b><code>{left[2]}</code></b></td>"
+            f"<td style='border-left:2px solid #111'><code>{right[0]}</code></td><td class='left'>{right[1]}</td><td><b><code>{right[2]}</code></b></td>"
+            f"</tr>"
+        )
+    nato_cells = "".join(f"<div><b>{k}</b> &mdash; {w}</div>" for k, w in NATO_PHONETIC_REF)
+    usb_callout = ""
+    if ed["voice_usb_rev"]:
+        usb_callout = """
+  <div class="callout-red">
+    <b class="tag">High-Threat Bulletin (USB+):</b> If <b><code>USB+</code></b> is active on the Underside Data Plate, enter the resulting 4-digit PIN in <b>REVERSE ORDER</b> (4th digit first, 1st digit last)!
+  </div>
+        """
+
+    return f"""
+<!-- PAGE 4 -->
+<section class="page">
+  <div class="page-header">
+    <span>{ed['header_tag']}</span>
+    <span>RADIO VOICE DISPATCH</span>
+  </div>
+
+  <h2>Radio Voice Dispatch (Phonetic PIN Cipher)</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a live <code>VOICE RX</code> audio spectrum above four blank PIN slots.</i> The unit broadcasts <b>four spoken pairs</b> of phonetic callsigns (separated by brief pauses, followed by a radio squelch before repeating). Look up each two-letter pair alphabetically below and enter the resulting <b>4-digit PIN</b> on the <b>Override Keypad</b>.</p>
+  <ul>
+    <li>Press <b><code>*</code></b> at any time to clear typed digits before the 4th entry.</li>
+    <li>Press <b><code>#</code></b> to immediately replay the broadcast from Pair 1.</li>
+  </ul>
+
+  {usb_callout}
+
+  <h3>Alphabetical Callsign Pair Table</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:58px">Pair</th><th class="left">Spoken Callsigns</th><th style="width:52px">Digit</th>
+        <th style="width:58px;border-left:2px solid #111">Pair</th><th class="left">Spoken Callsigns</th><th style="width:52px">Digit</th>
+      </tr>
+    </thead>
+    <tbody>
+      {''.join(rows)}
+    </tbody>
+  </table>
+
+  <div class="box" style="margin-top:10px">
+    <h3 style="margin-top:0">Standard Phonetic Alphabet Quick Reference</h3>
+    <div class="nato-ref">{nato_cells}</div>
+  </div>
+
+  <div class="footer-note">
+    <span>{ed['header_tag']} // RADIO VOICE DISPATCH</span>
+    <span>PAGE 4 OF {ed['total_pages']}</span>
+  </div>
+</section>
+"""
+
+
 def build_html(ed):
+    tp = ed["total_pages"]
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -668,7 +840,7 @@ def build_html(ed):
 
   <div class="footer-note">
     <span>{ed['header_tag']} // CHASSIS HANDLING &amp; DIAGNOSTIC BUS</span>
-    <span>PAGE 1 OF 3</span>
+    <span>PAGE 1 OF {tp}</span>
   </div>
 </section>
 
@@ -684,7 +856,7 @@ def build_html(ed):
 
   <div class="footer-note">
     <span>{ed['header_tag']} // CHANNEL HANDSHAKE &amp; COMBINATION DIAL</span>
-    <span>PAGE 2 OF 3</span>
+    <span>PAGE 2 OF {tp}</span>
   </div>
 </section>
 
@@ -700,9 +872,11 @@ def build_html(ed):
 
   <div class="footer-note">
     <span>{ed['header_tag']} // SIGNAL TRANSCEIVER &amp; OVERRIDE KEYPAD</span>
-    <span>PAGE 3 OF 3</span>
+    <span>PAGE 3 OF {tp}</span>
   </div>
 </section>
+
+{render_voice_page(ed)}
 
 </body>
 </html>
