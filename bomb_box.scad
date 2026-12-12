@@ -216,6 +216,18 @@ module patch_indicators_2d() {
     }
 }
 
+module led5_indicators_2d() {
+    // 5-step lowercase Greek progression aligned to the 5 LEDs on Kitronik 35129 (pitch 6.16 mm)
+    glyphs = ["α", "β", "γ", "δ", "ε"];
+    translate(led5_pos) {
+        for (i = [0 : 4]) {
+            gx = (i - 2) * 6.16;
+            translate([gx, 7.6])
+                text(glyphs[i], size = 3.8, halign = "center", valign = "center", font = inlay_font);
+        }
+    }
+}
+
 module module_labels_2d() {
     // 10-LED Stick split labels: LEDs 0-2 = STRIKES (left 30%), LEDs 3-9 = LEVEL (right 70%)
     translate(ledstick_pos) {
@@ -253,6 +265,7 @@ module module_labels_2d() {
 module all_inlays_2d() {
     dial_indicators_2d();
     patch_indicators_2d();
+    led5_indicators_2d();
     if (include_module_labels) {
         module_labels_2d();
     }

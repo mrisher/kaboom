@@ -175,6 +175,8 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
   - 12 o'clock pointer triangle at `R = 23.0..26.8 mm` (`0` index).
   - 23 remaining radial ticks every `15°`: major ticks (every 3rd LED) `R = 23.0..26.6 mm` (`1.15 mm` wide); minor ticks `R = 23.0..25.0 mm` (`0.85 mm` wide).
   - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`3.6 mm` bold font).
+- **5-LED Progression Bar (`led5_pos = [-17, 67]`):**
+  - Lowercase Greek progression **`α  β  γ  δ  ε`** inlaid above the 5-LED window (`dy = +7.6 mm`, `6.16 mm` center-to-center pitch matching the 5 LEDs, `3.8 mm` bold font).
 - **Patch Panel (`patch_pos = [5, -10]`):**
   - Outer rounded frame centered at `[2.5, -10.0]` (`42.0 × 28.0 mm` outer / `40.0 × 26.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED left edge at `X = -17.5` and Morse TX right edge at `X = +22.5`).
   - `A` in upper-left corner (`[-12.5, 0.0]` world) and `B` in lower-left corner (`[-12.5, -20.0]` world), `3.6 mm` bold font.
