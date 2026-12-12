@@ -41,9 +41,16 @@ function testPatchCollisionFreedom300Seeds() {
         const pins = new Set([p.probeBridge.fromPin, p.probeBridge.toPin, p.shuntBridge.fromPin, p.shuntBridge.toPin]);
         assert.strictEqual(pins.size, 4, `Pin collision on diff=${d} seed=${s} when leaving Probe #1!`);
       }
+      // Verify Morse 3x3 grid shift NEVER wraps out of bounds!
+      const m = cfg.morse;
+      const bRow = Math.floor(m.beaconIdx / 3), bCol = m.beaconIdx % 3;
+      const tRow = bRow + m.beaconColor.dRow * m.shiftDist;
+      const tCol = bCol + m.beaconColor.dCol * m.shiftDist;
+      assert.ok(tRow >= 0 && tRow <= 2 && tCol >= 0 && tCol <= 2, `Morse wrapped out of bounds on diff=${d} seed=${s}!`);
+      assert.strictEqual(tRow * 3 + tCol, m.targetIdx);
     }
   }
-  console.log('PASS testPatchCollisionFreedom300Seeds (0 collisions across 300 seeds x 3 difficulties)');
+  console.log('PASS testPatchCollisionFreedom300Seeds + MorseNonWrapping300Seeds');
 }
 
 function testFullDefusalAtDifficulty(diffId, seed) {

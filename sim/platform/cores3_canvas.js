@@ -288,15 +288,15 @@
         }
 
       // ====================================================================
-      // STAGE 4: MORSE — 3x3 Word Grid (No decoded TX spoiler!)
+      // STAGE 4: MORSE — Full-Screen 3x3 Word Grid (Zero beacon / TX echo!)
       // ====================================================================
       } else if (d.stage === Stage.MORSE) {
         ctx.fillStyle = '#040910';
         ctx.fillRect(0, 0, 320, 240);
 
-        const padX = 10, padY = 10, gap = 6;
+        const padX = 10, padY = 10, gap = 7;
         const cellW = (320 - padX * 2 - gap * 2) / 3;
-        const cellH = (204 - padY - gap * 2) / 3;
+        const cellH = (240 - padY * 2 - gap * 2) / 3;
 
         for (let idx = 0; idx < 9; idx++) {
           const item = d.morseGrid[idx];
@@ -308,41 +308,29 @@
 
           ctx.fillStyle = '#0d1724';
           ctx.strokeStyle = '#334155';
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 1.8;
           ctx.fillRect(x, y, cellW, cellH);
           ctx.strokeRect(x, y, cellW, cellH);
 
           ctx.textAlign = 'center';
           ctx.fillStyle = '#f8fafc';
-          ctx.font = 'bold 20px Menlo, monospace';
-          const wordY = (d.morseShowRawDots || d.morseShowReplyCode) ? (y + 27) : (y + 39);
+          ctx.font = 'bold 22px Menlo, monospace';
+          const wordY = (d.morseShowRawDots || d.morseShowReplyCode) ? (y + 31) : (y + 44);
           ctx.fillText(item.word, x + cellW / 2, wordY);
 
           if (d.morseShowRawDots) {
             // EASY mode: show raw dots & dashes directly in the grid cell!
             const pretty = item.pattern.replace(/\./g, '·').replace(/-/g, '−');
             ctx.fillStyle = '#38bdf8';
-            ctx.font = 'bold 15px Menlo, monospace';
-            ctx.fillText(pretty, x + cellW / 2, y + 50);
+            ctx.font = 'bold 16px Menlo, monospace';
+            ctx.fillText(pretty, x + cellW / 2, y + 57);
           } else if (d.morseShowReplyCode) {
             // NORMAL mode: show 2-letter reply code in cell
             ctx.fillStyle = '#fb923c';
-            ctx.font = 'bold 14px Menlo, monospace';
-            ctx.fillText(item.reply, x + cellW / 2, y + 50);
+            ctx.font = 'bold 15px Menlo, monospace';
+            ctx.fillText(item.reply, x + cellW / 2, y + 57);
           }
         }
-
-        // Minimal analog TX indicator bar at bottom (shows tap count & dot/dash hold color — NO letters!)
-        const [br, bg, bb] = d.morseBeaconColorRgb;
-        ctx.fillStyle = d.morseBeaconOn ? `rgb(${br},${bg},${bb})` : '#1e293b';
-        ctx.beginPath();
-        ctx.arc(24, 224, 6, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = d.morseTxDown ? (d.morseTxIsDash ? '#38bdf8' : '#f8fafc') : '#475569';
-        ctx.font = 'bold 12px Menlo, monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(d.morseTxDown ? (d.morseTxIsDash ? 'TX: DASH (−)' : 'TX: DOT (·)') : `TX PULSES: ${d.morseTxTapCount}`, 42, 228);
 
       // ====================================================================
       // STAGE 5: KEYPAD — KTaNE "Memory" Screen (Big Top Digit + 4 Key Boxes)

@@ -122,19 +122,27 @@
       };
     });
 
-    // 6. Stage 4 — Morse (3-Letter RGB Beacon + 3x3 Grid)
+    // 6. Stage 4 — Morse (3-Letter RGB Beacon + Non-Wrapping 3x3 Grid)
     const morseGrid = shuffleWithRng(BombSim.MORSE_GRID_WORDS, rng);
-    const beaconIdx = rng.range(0, 9);
     const beaconColor = BombSim.MORSE_COLORS[rng.range(0, BombSim.MORSE_COLORS.length)];
-    const bRow = Math.floor(beaconIdx / 3);
-    const bCol = beaconIdx % 3;
 
     let shiftDist = 0;
     if (diff.morseUseColorOffset) {
       shiftDist = (diff.morseAllowDoubleShift && serOn) ? 2 : 1;
     }
-    const tRow = ((bRow + beaconColor.dRow * shiftDist) % 3 + 3) % 3;
-    const tCol = ((bCol + beaconColor.dCol * shiftDist) % 3 + 3) % 3;
+
+    // Choose beacon cell (bRow, bCol) strictly inside bounds so shifting NEVER wraps!
+    const minRow = beaconColor.dRow < 0 ? shiftDist : 0;
+    const maxRow = beaconColor.dRow > 0 ? (2 - shiftDist) : 2;
+    const minCol = beaconColor.dCol < 0 ? shiftDist : 0;
+    const maxCol = beaconColor.dCol > 0 ? (2 - shiftDist) : 2;
+
+    const bRow = rng.range(minRow, maxRow + 1);
+    const bCol = rng.range(minCol, maxCol + 1);
+    const beaconIdx = bRow * 3 + bCol;
+
+    const tRow = bRow + beaconColor.dRow * shiftDist;
+    const tCol = bCol + beaconColor.dCol * shiftDist;
     const targetIdx = tRow * 3 + tCol;
     const targetCell = morseGrid[targetIdx];
 

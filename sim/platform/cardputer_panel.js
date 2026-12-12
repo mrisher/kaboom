@@ -71,10 +71,10 @@
 
       <div class="manual-section">
         <h4>Stage 4 — RGB Morse &amp; 3×3 Grid</h4>
-        <p>${diff.morseUseColorOffset
-          ? `Decode the 3-letter flashing beacon, then shift in the CoreS3 3×3 grid by <b>LED color</b> (wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>${diff.morseAllowDoubleShift ? ' (<b>SER+</b> shifts <b>2 cells</b>!)' : ''}. Tap that cell's Morse reply!`
-          : 'Decode the 3-letter flashing beacon, find it on the CoreS3 3×3 grid, and tap the dots/dashes shown in that cell!'}<br/>
-        <i>Keycap tip: Hold &lt;${diff.morseTxDashMs}ms = <b>DOT (white)</b> · Hold past cyan click = <b>DASH (cyan)</b> · Pause 1.3s to submit.</i></p>
+        <p>Each repetition starts with a brief <b>WHITE sync blip</b> before the 3 colored Morse letters. ${diff.morseUseColorOffset
+          ? `Find the Morsed word in the CoreS3 3×3 grid, then shift by <b>LED color</b> (no wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>${diff.morseAllowDoubleShift ? ' (<b>SER+</b> shifts <b>2 cells</b>!)' : ''}. Tap that cell's Morse reply!`
+          : 'Find the Morsed word on the CoreS3 3×3 grid and tap the dots/dashes shown in that cell!'}<br/>
+        <i>Keycap cue: Hold &lt;${diff.morseTxDashMs}ms = <b>DOT (white)</b> · Hold past cyan click = <b>DASH (cyan)</b> · Pause 1.3s to submit.</i></p>
         <table class="mini-table">
           <thead><tr><th>Word</th><th>Code</th><th>Morse Tap</th></tr></thead>
           <tbody>${morseRows}</tbody>

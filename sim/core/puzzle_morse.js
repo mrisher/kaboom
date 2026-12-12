@@ -13,15 +13,19 @@
   function buildMorseTimeline(word) {
     const alpha = BombSim.MORSE_ALPHA;
     const segs = [];
+    // Crisp pure-WHITE start-of-word sync pulse followed by a clean gap before Letter 1
+    segs.push({ kind: 'sync', units: 1.5 });
+    segs.push({ kind: 'off',  units: 4.0 });
     for (let i = 0; i < word.length; i++) {
       const code = alpha[word[i]] || '';
       for (let j = 0; j < code.length; j++) {
-        segs.push({ on: true, units: code[j] === '-' ? 3 : 1 });
-        if (j < code.length - 1) segs.push({ on: false, units: 1 });
+        segs.push({ kind: 'on', units: code[j] === '-' ? 3 : 1 });
+        if (j < code.length - 1) segs.push({ kind: 'off', units: 1 });
       }
-      if (i < word.length - 1) segs.push({ on: false, units: 3 });
+      if (i < word.length - 1) segs.push({ kind: 'off', units: 3.5 });
     }
-    segs.push({ on: false, units: 7 });
+    // Long unambiguous dark pause before word repeats
+    segs.push({ kind: 'off', units: 12 });
     return segs;
   }
 
@@ -63,17 +67,23 @@
       return { solvedNow: false, strike: false };
     }
 
-    // 1. RGB Beacon playback on 8 mm LED (color determines grid shift!)
+    // 1. RGB Beacon playback on 8 mm LED (pure WHITE sync blip -> colored Morse letters -> long pause)
     const seg = st.timeline[st.segIdx];
     st.segTimerMs += dtMs;
     if (st.segTimerMs >= seg.units * diff.morseUnitMs) {
       st.segTimerMs = 0;
       st.segIdx = (st.segIdx + 1) % st.timeline.length;
     }
-    const beaconOn = st.timeline[st.segIdx].on;
-    out.coreDisplay.morseBeaconOn = beaconOn;
+    const curKind = st.timeline[st.segIdx].kind;
+    out.coreDisplay.morseBeaconOn = (curKind === 'on');
     const [cr, cg, cb] = st.cfg.beaconColor.rgb;
-    out.morseLedRgb = beaconOn ? [cr, cg, cb] : [Math.round(cr * 0.06), Math.round(cg * 0.06), Math.round(cb * 0.06)];
+    if (curKind === 'sync') {
+      out.morseLedRgb = [245, 250, 255]; // Unmistakable pure-white start-of-word sync pulse!
+    } else if (curKind === 'on') {
+      out.morseLedRgb = [cr, cg, cb];
+    } else {
+      out.morseLedRgb = [8, 8, 12];
+    }
 
     // 2. Human-friendly Mechanical Keycap TX Decoder
     out.coreDisplay.morseTxDown = inp.morseBtnDown;
