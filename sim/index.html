@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keep Talking Bomb — CoreS3 Hardware Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>MK-S3 Bomb Defusal Simulator</h1>
+    <div class="controls">
+      <button type="button" id="btn-lid-toggle" class="btn primary">Open Lid (Arm)</button>
+      <label style="font-size:12px;color:#8b949e;">Seed:</label>
+      <input type="text" id="seed-input" class="seed-input" value="0x424F4D42" />
+      <button type="button" id="btn-apply-seed" class="btn">Load Seed</button>
+      <button type="button" id="btn-mute" class="btn">Audio: ON</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left: Interactive Bomb Faceplate overlaid on CAD overhead PNG -->
+    <section class="stage-wrap">
+      <div id="bomb-stage"></div>
+      <div class="stage-footer">
+        <span>Keys: <b>R/Y/B</b> Simon · <b>&larr;/&rarr;</b> or Scroll Dial · <b>Space</b> Morse TX · <b>0–9 / * / #</b> Keypad</span>
+        <span id="haptic-badge" class="haptic-badge">DRV2605L: IDLE</span>
+      </div>
+    </section>
+
+    <!-- Right: Physical Lab Controls & Simulated Cardputer Adv Expert Terminal -->
+    <aside class="sidebar">
+      <div class="panel">
+        <h3>Physical Tilt (BMI270) &amp; Bottom OLED</h3>
+        <div class="imu-row">
+          <input type="range" id="tilt-slider" min="-80" max="80" value="0" step="1" />
+          <span id="tilt-readout" class="pill-val">0°</span>
+          <span id="rate-readout" class="pill-val">0°/s</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <button type="button" id="btn-jerk" class="btn warn" style="font-size:11px;padding:4px 9px;">Shake / Jerk Box</button>
+          <label style="font-size:11px;color:#8b949e;cursor:pointer;">
+            <input type="checkbox" id="chk-always-oled" /> Always show OLED
+          </label>
+        </div>
+        <div id="bottom-oled-screen" class="bottom-oled"></div>
+      </div>
+
+      <div class="panel">
+        <h3>FH206 Patch Jumpers (2×6)</h3>
+        <div id="wire-tray" class="wire-tray"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Cardputer Adv (ESP-NOW Expert Terminal)</h3>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="tab-manual">Expert Manual</button>
+          <button type="button" class="tab-btn" data-tab="tab-cheat">GM Solutions</button>
+          <button type="button" class="tab-btn" data-tab="tab-log">Serial Log</button>
+        </div>
+        <div id="tab-manual" class="tab-pane active"><div id="manual-content"></div></div>
+        <div id="tab-cheat" class="tab-pane"><div id="cheat-content"></div></div>
+        <div id="tab-log" class="tab-pane"><div id="serial-log" class="serial-log"></div></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Pure portable core modules (zero DOM — 1:1 template for CoreS3 C++ firmware) -->
+  <script defer src="core/config.js"></script>
+  <script defer src="core/hal_interface.js"></script>
+  <script defer src="core/rng.js"></script>
+  <script defer src="core/seed_generator.js"></script>
+  <script defer src="core/imu_guard.js"></script>
+  <script defer src="core/puzzle_patch.js"></script>
+  <script defer src="core/puzzle_simon.js"></script>
+  <script defer src="core/puzzle_safe.js"></script>
+  <script defer src="core/puzzle_morse.js"></script>
+  <script defer src="core/puzzle_keypad.js"></script>
+  <script defer src="core/game_engine.js"></script>
+
+  <!-- Browser-only platform layer (replaced by CoreS3 Arduino/ESP-IDF HAL on hardware) -->
+  <script defer src="platform/audio_synth.js"></script>
+  <script defer src="platform/cardputer_panel.js"></script>
+  <script defer src="platform/browser_hal.js"></script>
+  <script defer src="platform/main.js"></script>
+</body>
+</html>
