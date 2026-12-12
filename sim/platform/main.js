@@ -66,9 +66,10 @@
     });
   });
 
-  // GM Stage Skip buttons (for rapid playtesting of any stage)
+  // GM Stage Skip buttons (blur on click so Spacebar never re-triggers the button!)
   document.querySelectorAll('.btn-skip').forEach(btn => {
     btn.addEventListener('click', () => {
+      btn.blur();
       const targetStage = parseInt(btn.dataset.stage, 10);
       if (inp.lidClosed) {
         inp.lidClosed = false;
@@ -78,6 +79,11 @@
       engine.jumpToStage(targetStage);
       appendLog(`GM SKIP -> Stage ${targetStage + 1}`);
     });
+  });
+
+  // Blur any sidebar/topbar button after click so Space/Enter stay dedicated to bomb controls
+  document.addEventListener('click', e => {
+    if (e.target && e.target.tagName === 'BUTTON') e.target.blur();
   });
 
   function renderWireTray() {
@@ -212,6 +218,7 @@
   });
   window.addEventListener('keyup', e => {
     if (e.code === 'Space') {
+      e.preventDefault();
       inp.morseBtnDown = false;
       hal.dom.morseBtn.classList.remove('pressed');
     }

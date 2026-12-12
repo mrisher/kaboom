@@ -76,7 +76,7 @@
     const [cr, cg, cb] = st.cfg.beaconColor.rgb;
     out.morseLedRgb = beaconOn ? [cr, cg, cb] : [8, 8, 12];
 
-    // 2. Clean Mechanical Keycap TX Decoder (captures even ultra-fast clicks; no mid-hold dash alert)
+    // 2. Clean Mechanical Keycap TX Decoder (captures even ultra-fast clicks; logs timing to console + Serial Log)
     out.coreDisplay.morseTxDown = inp.morseBtnDown;
     if (inp.morseQuickTap && !inp.morseBtnDown && !st.wasDown) {
       // Captured an ultra-fast click (< 20 ms between ticks) cleanly as a dot!
@@ -85,6 +85,9 @@
       out.soundCue = Sfx.MORSE_DOT;
       out.morseBtnLedRgb = [240, 245, 255];
       out.coreDisplay.morseTxTapCount = st.rawBuffer.length;
+      const msg = `MORSE TAP (<20ms) -> '.' | buf="${st.rawBuffer}" (target="${st.cfg.targetRawDots}")`;
+      out.eventLog.push(msg);
+      if (typeof console !== 'undefined') console.log('[BombSim]', msg);
     } else if (inp.morseBtnDown) {
       if (!st.wasDown) {
         st.pressMs = 0;
@@ -97,14 +100,19 @@
       out.morseBtnLedRgb = [12, 16, 24];
       if (st.wasDown) {
         if (st.pressMs >= BombSim.GAME_CONFIG.MORSE_DEBOUNCE_MS) {
-          st.rawBuffer += (st.pressMs >= diff.morseTxDashMs) ? '-' : '.';
+          const sym = (st.pressMs >= diff.morseTxDashMs) ? '-' : '.';
+          st.rawBuffer += sym;
           out.coreDisplay.morseTxTapCount = st.rawBuffer.length;
+          const msg = `MORSE UP (${st.pressMs}ms, dash>=${diff.morseTxDashMs}ms) -> '${sym}' | buf="${st.rawBuffer}" (target="${st.cfg.targetRawDots}")`;
+          out.eventLog.push(msg);
+          if (typeof console !== 'undefined') console.log('[BombSim]', msg);
+        } else {
+          if (typeof console !== 'undefined') console.log(`[BombSim] MORSE IGNORED (${st.pressMs}ms < ${BombSim.GAME_CONFIG.MORSE_DEBOUNCE_MS}ms debounce)`);
         }
         st.pressMs = 0;
         st.releaseMs = 0;
       } else if (st.rawBuffer.length > 0) {
         st.releaseMs += dtMs;
-        // Accept quickly once exact reply matches, or evaluate after full idle pause
         const exactMatchReady = (st.rawBuffer === st.cfg.targetRawDots && st.releaseMs >= 550);
         if (exactMatchReady || st.releaseMs >= diff.morseSubmitPauseMs) {
           const attempt = st.rawBuffer;
@@ -114,11 +122,15 @@
 
           if (attempt === st.cfg.targetRawDots) {
             st.solved = true;
-            out.eventLog.push(`STAGE 4 COMPLETE -> Morse reply "${st.cfg.targetReply}" (${attempt}) accepted!`);
+            const msg = `STAGE 4 COMPLETE -> Morse reply "${st.cfg.targetReply}" (${attempt}) accepted!`;
+            out.eventLog.push(msg);
+            if (typeof console !== 'undefined') console.log('[BombSim]', msg);
             return { solvedNow: true, strike: false };
           } else {
             out.coreDisplay.faultText = 'RF REPLY REJECTED';
-            out.eventLog.push(`MORSE STRIKE! Tapped "${attempt}", expected "${st.cfg.targetRawDots}" (${st.cfg.targetReply})`);
+            const msg = `MORSE STRIKE! Tapped "${attempt}", expected "${st.cfg.targetRawDots}" (${st.cfg.targetReply})`;
+            out.eventLog.push(msg);
+            if (typeof console !== 'undefined') console.log('[BombSim]', msg);
             return { solvedNow: false, strike: true };
           }
         }
