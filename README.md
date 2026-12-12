@@ -146,7 +146,6 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Internal Usable Cavity (`X × Y × Z`) | `228.0 × 164.0 × 59.0` | `X ∈ [-114, +114]`, `Y ∈ [-82, +82]` |
 | Corner M3 Screw Bosses (`±boss_x, ±boss_y`) | `[±109.5, ±77.5]` | Boss `Ø8.4`, pilot `Ø2.8`; faceplate c'sink `Ø3.3 / Ø6.2` |
 | Bottom Corner Foot Recesses | `[±104.0, ±72.0]` | `Ø12.4 × 1.0` deep (for stick-on rubber feet or printed `Ø11.8 × 3.5` pucks) |
-| Side USB-C Slot (Left Wall `-X`) | `X = -118.0, Y = 20.0, Z = 20.0` | Pill slot `15.5 × 6.5` aligned with CoreS3 |
 | Lid Shell & Clearance | `lid_wall_t = 3.0`, `lid_inner_h = 26.0` | Clears rotary knob, Mech Keycap, and patch jumpers; skirt overlap `lid_step_h = 4.5`, slip clearance `lid_tol = 0.30` |
 | Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 57.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×30 bolt) |
 | Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 53.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 65.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |

@@ -509,14 +509,6 @@ module bottom_box() {
             translate([sx * (box_w/2 - 14), sy * (box_d/2 - 14), -0.1])
                 cylinder(h = 1.1, d = 12.4);
         }
-
-        // Left-side USB-C access slot aligned with CoreS3
-        translate([-box_w/2, cores3_pos[1], 20])
-            rotate([0, 90, 0])
-                hull() {
-                    translate([0, -4.5, 0]) cylinder(h = wall_t*3, d = 6.5, center = true);
-                    translate([0,  4.5, 0]) cylinder(h = wall_t*3, d = 6.5, center = true);
-                }
     }
 
     // 4x Corner M3 Screw Bosses (flush with box_h)
