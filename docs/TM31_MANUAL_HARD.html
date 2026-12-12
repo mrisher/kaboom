@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>TM-31 Ordnance Neutralization Manual — HARD</title>
+<style>
+  @page {
+    size: letter;
+    margin: 0.45in 0.5in;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: #111;
+    background: #fff;
+    font-size: 9.5pt;
+    line-height: 1.38;
+  }
+  code, .mono {
+    font-family: "Menlo", "Courier New", monospace;
+    font-weight: 700;
+  }
+  .page {
+    page-break-after: always;
+    position: relative;
+  }
+  .page:last-child { page-break-after: auto; }
+
+  .doc-header {
+    border: 2.5px solid #111;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f4f5f7;
+  }
+  .doc-header .title-block h1 {
+    margin: 0;
+    font-size: 15.5pt;
+    letter-spacing: 0.05em;
+    font-family: "Menlo", monospace;
+  }
+  .doc-header .title-block p {
+    margin: 2px 0 0;
+    font-size: 8.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #333;
+  }
+  .doc-header .stamp {
+    border: 2.2px solid #111;
+    font-family: "Menlo", monospace;
+    font-weight: 800;
+    font-size: 8.5pt;
+    padding: 4px 9px;
+    text-align: center;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+  }
+  .stamp-easy { border-color: #15803d; color: #15803d; background: #f0fdf4; }
+  .stamp-normal { border-color: #1d4ed8; color: #1d4ed8; background: #eff6ff; }
+  .stamp-hard { border-color: #b91c1c; color: #b91c1c; background: #fef2f2; }
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 2px solid #111;
+    padding-bottom: 3px;
+    margin-bottom: 10px;
+    font-family: "Menlo", monospace;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #333;
+  }
+
+  h2 {
+    margin: 10px 0 6px;
+    padding: 4.5px 9px;
+    background: #111;
+    color: #fff;
+    font-family: "Menlo", monospace;
+    font-size: 10.2pt;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  h3 {
+    margin: 8px 0 4px;
+    font-size: 9.2pt;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid #bbb;
+    padding-bottom: 2px;
+  }
+  p { margin: 0 0 6px; }
+  ul, ol { margin: 3px 0 7px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 10px;
+  }
+  .box {
+    border: 1.5px solid #222;
+    padding: 7px 10px;
+    background: #fafafa;
+    margin-bottom: 8px;
+  }
+  .errata {
+    border: 2px solid #111;
+    border-left: 7px solid #b45309;
+    background: #fffbeb;
+    padding: 6px 10px;
+    margin: 6px 0 8px;
+    font-size: 9pt;
+  }
+  .errata b.tag {
+    font-family: "Menlo", monospace;
+    color: #92400e;
+    text-transform: uppercase;
+  }
+  .callout-red {
+    border: 2px solid #991b1b;
+    border-left: 7px solid #dc2626;
+    background: #fef2f2;
+    padding: 6px 10px;
+    margin: 6px 0 8px;
+    font-size: 9pt;
+  }
+  .callout-red b.tag {
+    font-family: "Menlo", monospace;
+    color: #991b1b;
+    text-transform: uppercase;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 4px 0 8px;
+    font-size: 8.8pt;
+  }
+  th, td {
+    border: 1px solid #333;
+    padding: 3.6px 6px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  th {
+    background: #e5e7eb;
+    font-family: "Menlo", monospace;
+    font-size: 8.1pt;
+    text-transform: uppercase;
+  }
+  td.left, th.left { text-align: left; }
+
+  .spec-table td { padding: 4px 7px; font-size: 8.8pt; }
+  .wave-svg { display: inline-block; vertical-align: middle; }
+  .glyph-svg { display: block; margin: 0 auto; }
+
+  .morse-ref {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2.5px;
+    font-family: "Menlo", monospace;
+    font-size: 7.8pt;
+    margin-top: 3px;
+    margin-bottom: 6px;
+  }
+  .morse-ref div {
+    border: 1px solid #bbb;
+    padding: 2px 4px;
+    text-align: center;
+    background: #f9fafb;
+  }
+
+  .stroop-demo {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: 6px 0;
+  }
+  .stroop-chip {
+    border: 2px solid #111;
+    border-top-width: 7px;
+    padding: 4px 10px;
+    font-family: "Menlo", monospace;
+    font-weight: 800;
+    font-size: 9pt;
+    text-align: center;
+  }
+  .c-red { border-top-color: #dc2626; }
+  .c-blue { border-top-color: #2563eb; }
+  .c-green { border-top-color: #16a34a; }
+  .c-yellow { border-top-color: #eab308; }
+
+  .footer-note {
+    margin-top: 8px;
+    border-top: 1px dashed #666;
+    padding-top: 4px;
+    font-family: "Menlo", monospace;
+    font-size: 7.5pt;
+    color: #555;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1 -->
+<section class="page">
+  <div class="doc-header">
+    <div class="title-block">
+      <h1>TM-31 // ORDNANCE NEUTRALIZATION MANUAL</h1>
+      <p>MK2–MK5 High-Threat Ordnance Series &middot; Spec-Ops Edition</p>
+    </div>
+    <div class="stamp stamp-hard">HIGH-THREAT<br/>HARD</div>
+  </div>
+
+  <div class="two-col">
+    <div class="box">
+      <h3 style="margin-top:0">Chassis Inspection &amp; Handling</h3>
+      <ul>
+        <li><b>Underside Data Plate:</b> Tilt or flip the casing <b>slowly</b> (&ge; 50&deg;, up to 180&deg; is safe) to read the <b>Model &amp; Lot</b> (e.g. <code>MK4-68</code>) and active <b>Subsystems</b> (<code>SER+/- PAR+/- USB+/- NET+/-</code>).</li>
+        <li><b>Agitation Meter (top-right strip):</b> Nitroglycerine dampener sensitive strictly to <b>movement speed / jerk</b>, never static tilt. Moving too quickly drives the meter green &rarr; yellow &rarr; red &rarr; <b>FAULT</b>.</li>
+        <li><b>Fault Bar (top-center hazard strip):</b> Tracks accumulated disarmament faults. 3rd fault detonates the device!</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3 style="margin-top:0">Unit Specifications</h3>
+      <table class="spec-table">
+        <tbody>
+          <tr><td class="left"><b>Detonation Timer</b></td><td><code>04:00</code></td></tr>
+          <tr><td class="left"><b>Fault Threshold</b></td><td><b>3 Faults</b></td></tr>
+          <tr><td class="left"><b>Safe Handling Speed</b></td><td><b>&lt; 35°/s</b></td></tr>
+          <tr><td class="left"><b>Active Telemetry</b></td><td>Diagnostic Monitor</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:8.2pt;margin:0;color:#333"><i>Procedure:</i> Have the operator describe the active Diagnostic Monitor screen, then apply the matching subsystem reference.</p>
+    </div>
+  </div>
+
+  
+  <h2>Diagnostic Bus &amp; Jumper Shunts (0xA / 0xB)</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a live oscilloscope grid (<code>AWAITING PROBE</code>).</i> The <code>0xA</code>/<code>0xB</code> jumper bus begins <b>empty</b>. First bridge the <b>Probe Lead</b> to trigger a live diagnostic reading, then complete the circuit with the <b>Shunt Lead</b>.</p>
+
+  <h3>Initial Probe Lead</h3>
+  <table>
+    <thead><tr><th>Underside Data Plate Model</th><th><code>MK2</code></th><th><code>MK3</code></th><th><code>MK4</code></th><th><code>MK5</code></th></tr></thead>
+    <tbody>
+      <tr><td><b>Probe Lead Bridge</b></td><td><code>0xA1 – 0xB1</code></td><td><code>0xA2 – 0xB2</code></td><td><code>0xA3 – 0xB3</code></td><td><code>0xA4 – 0xB4</code></td></tr>
+    </tbody>
+  </table>
+  
+  <div class="errata">
+    <b class="tag">Field Bulletin (NET+):</b> If <b><code>NET+</code></b> is active on the Underside Data Plate, shift the Probe Lead <b>two columns to the right</b>.<br/>
+    <i>Example:</i> <code>MK2</code> &rarr; <code>0xA3–0xB3</code> &middot; <code>MK3</code> &rarr; <code>0xA4–0xB4</code> &middot; <code>MK4</code> &rarr; <code>0xA5–0xB5</code> &middot; <code>MK5</code> &rarr; <code>0xA6–0xB6</code>.
+  </div>
+        
+
+  <h3>Oscilloscope Resolution &amp; Shunt Lead</h3>
+  <p>Once the Probe Lead is seated, the Diagnostic Monitor oscilloscope updates immediately. Check whether to <b>LEAVE</b> the Probe Lead seated or <b>PULL</b> it out first, then install the matching <b>Shunt Lead</b>:</p>
+  <table>
+    <thead>
+      <tr>
+        <th class="left">Oscilloscope Reading</th>
+        <th>Waveform</th>
+        <th>Probe Lead Action</th>
+        <th>Shunt Lead</th>
+        <th>Fallback Shunt<br/><i>(if Probe Lead blocks a pin)</i></th>
+      </tr>
+    </thead>
+    <tbody>
+      
+      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td><svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#b45309" stroke-width="2"><polyline points="2,11 10,2 18,20 26,2 34,20 42,2 50,20 58,2 62,11"/></svg></td><td><b>LEAVE</b> seated</td><td><code>0xA6 – 0xB6</code></td><td><code>0xA1 – 0xB1</code></td></tr>
+      <tr><td class="left"><b><code>FLATLINE</code></b></td><td><svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#475569" stroke-width="2"><line x1="2" y1="11" x2="62" y2="11"/></svg></td><td><b>PULL FIRST</b></td><td><code>0xA1 – 0xA5</code></td><td><code>0xA2 – 0xA6</code></td></tr>
+      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td><svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#0284c7" stroke-width="2"><polyline points="2,17 10,17 10,5 22,5 22,17 34,17 34,5 46,5 46,17 58,17 58,5 62,5"/></svg></td><td><b>LEAVE</b> seated</td><td><code>0xB2 – 0xB5</code></td><td><code>0xB1 – 0xB6</code></td></tr>
+      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td><svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#7c3aed" stroke-width="2"><path d="M2,11 C8,3 14,19 22,11 C28,5 34,17 42,11 C48,4 54,18 62,11"/></svg></td><td><b>PULL FIRST</b></td><td><code>0xA5 – 0xB1</code></td><td><code>0xA4 – 0xB6</code></td></tr>
+        
+    </tbody>
+  </table>
+  
+  <div class="errata">
+    <b class="tag">Field Bulletin (SER+):</b> If <b><code>SER+</code></b> is active on the Underside Data Plate, <b>REVERSE</b> the Probe Lead Action (<i>LEAVE</i> becomes <i>PULL FIRST</i>, and <i>PULL FIRST</i> becomes <i>LEAVE</i>). Whenever the Probe Lead remains seated and occupies either pin of the Shunt Lead, use the Fallback Shunt column instead.
+  </div>
+        
+
+
+  <div class="footer-note">
+    <span>TM-31 // HIGH-THREAT EDITION (HARD) // CHASSIS HANDLING &amp; DIAGNOSTIC BUS</span>
+    <span>PAGE 1 OF 3</span>
+  </div>
+</section>
+
+<!-- PAGE 2 -->
+<section class="page">
+  <div class="page-header">
+    <span>TM-31 // HIGH-THREAT EDITION (HARD)</span>
+    <span>CHANNEL HANDSHAKE &amp; COMBINATION DIAL</span>
+  </div>
+
+  
+  <h2>Three-Phase Channel Handshake</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a steady cyan schematic emblem and a phase status.</i> The three illuminated phase keys (<b>Red</b>, <b>Yellow</b>, <b>Blue</b>) flash a growing sequence across <b>5 rounds</b>. Use <code>PHASE: NORMAL</code> when the Fault Bar shows an <b>even</b> count (0, 2), or <code>PHASE: INVERTED</code> on an <b>odd</b> count (1):</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:58px">Emblem</th>
+        <th class="left" style="width:155px">Identifier &amp; Description</th>
+        <th><code>PHASE: NORMAL</code><br/>(Even Faults: 0, 2)</th>
+        <th><code>PHASE: INVERTED</code><br/>(Odd Faults: 1)</th>
+      </tr>
+        </thead>
+    <tbody><tr><td><svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round"><circle cx="32" cy="32" r="20"/><line x1="6" y1="32" x2="23" y2="32"/><line x1="41" y1="32" x2="58" y2="32"/><line x1="32" y1="6" x2="32" y2="23"/><line x1="32" y1="41" x2="32" y2="58"/><circle cx="32" cy="32" r="3.5" fill="#111"/></svg></td><td class="left"><b>RETICLE</b><br/><span style="font-size:8pt;color:#444">Circle + crosshair + center dot</span></td><td>Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>YEL</b></td><td>Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>RED</b></td></tr>
+<tr><td><svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="32,15 54,52 10,52"/><line x1="32" y1="15" x2="32" y2="52"/><circle cx="32" cy="8" r="3.2" fill="#111"/></svg></td><td class="left"><b>PRISM</b><br/><span style="font-size:8pt;color:#444">Triangle + vertical split + top dot</span></td><td>Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>RED</b></td><td>Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>YEL</b> &middot; Blu &rarr; <b>RED</b></td></tr>
+<tr><td><svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,12 15,34 49,34 49,12"/><line x1="32" y1="8" x2="32" y2="54"/><line x1="18" y1="46" x2="46" y2="46"/></svg></td><td class="left"><b>TRIDENT</b><br/><span style="font-size:8pt;color:#444">3-prong fork over bottom bar</span></td><td>Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>YEL</b> &middot; Blu &rarr; <b>RED</b></td><td>Red &rarr; <b>RED</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>YEL</b></td></tr>
+<tr><td><svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,12 52,12 12,52 52,52"/><line x1="6" y1="32" x2="20" y2="32"/><line x1="44" y1="32" x2="58" y2="32"/></svg></td><td class="left"><b>HOURGLASS</b><br/><span style="font-size:8pt;color:#444">Two mirrored triangles + side ticks</span></td><td>Red &rarr; <b>RED</b> &middot; Yel &rarr; <b>BLUE</b> &middot; Blu &rarr; <b>YEL</b></td><td>Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>BLUE</b></td></tr>
+<tr><td><svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="32,8 56,32 32,56 8,32"/><polyline points="16,32 24,24 32,40 40,24 48,32"/></svg></td><td class="left"><b>COIL</b><br/><span style="font-size:8pt;color:#444">Diamond enclosing zigzag wave</span></td><td>Red &rarr; <b>YEL</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>BLUE</b></td><td>Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>YEL</b></td></tr>
+<tr><td><svg class="glyph-svg" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round"><circle cx="32" cy="32" r="18"/><line x1="9" y1="55" x2="55" y2="9"/><circle cx="13" cy="13" r="3.5" fill="#111"/><circle cx="51" cy="51" r="3.5" fill="#111"/></svg></td><td class="left"><b>ORBIT</b><br/><span style="font-size:8pt;color:#444">Slashed circle + two corner dots</span></td><td>Red &rarr; <b>RED</b> &middot; Yel &rarr; <b>YEL</b> &middot; Blu &rarr; <b>BLUE</b></td><td>Red &rarr; <b>BLUE</b> &middot; Yel &rarr; <b>RED</b> &middot; Blu &rarr; <b>YEL</b></td></tr></tbody>
+  </table>
+
+  
+  <h2>Word Combination Dial</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a single bold calibration word (confirm exact spelling!).</i> Dial each of the <b>3 stops</b> in the stated direction (<code>CW</code> / <code>CCW</code>) and hold <b>~0.85s</b> until the tumbler locks. For <b>"N clicks"</b> (relative offset), count clicks from the <b>dim pulsing start mark</b> on the ring. <b>Overshot?</b> Back up 1 click past the target and approach again in the required direction.</p>
+  
+  <table>
+    <thead><tr><th>Word</th><th>Dial Action</th><th>Word</th><th>Dial Action</th></tr></thead>
+    <tbody>
+      <tr><td><b><code>TWO</code></b></td><td>CW <b>to 12</b></td><td><b><code>RIGHT</code></b></td><td>CW <b>8 clicks</b></td></tr>
+      <tr><td><b><code>TOO</code></b></td><td>CW <b>10 clicks</b></td><td><b><code>WRITE</code></b></td><td>CCW <b>to 15</b></td></tr>
+      <tr><td><b><code>TO</code></b></td><td>CCW <b>6 clicks</b></td><td><b><code>RED</code></b></td><td>CW <b>to 9</b></td></tr>
+      <tr><td><b><code>DO</code></b></td><td>CCW <b>to 6</b></td><td><b><code>READ</code></b></td><td>CCW <b>5 clicks</b></td></tr>
+      <tr><td><b><code>FOUR</code></b></td><td>CW <b>to 4</b></td><td><b><code>WAIT</code></b></td><td>CCW <b>to 21</b></td></tr>
+      <tr><td><b><code>FOR</code></b></td><td>CCW <b>9 clicks</b></td><td><b><code>WEIGHT</code></b></td><td>CW <b>11 clicks</b></td></tr>
+      <tr><td><b><code>FORE</code></b></td><td>CW <b>7 clicks</b></td><td><b><code>EIGHT</code></b></td><td>CW <b>to 8</b></td></tr>
+      <tr><td><b><code>FLOOR</code></b></td><td>CCW <b>to 18</b></td><td><b><code>ATE</code></b></td><td>CCW <b>12 clicks</b></td></tr>
+    </tbody>
+  </table>
+        
+  
+  <div class="callout-red">
+    <b class="tag">High-Threat Bulletin (NET+):</b> If <b><code>NET+</code></b> is active on the Underside Data Plate, <b>reverse all dial directions</b> (<code>CW &harr; CCW</code>) for every stop!
+  </div>
+            
+
+
+  <div class="footer-note">
+    <span>TM-31 // HIGH-THREAT EDITION (HARD) // CHANNEL HANDSHAKE &amp; COMBINATION DIAL</span>
+    <span>PAGE 2 OF 3</span>
+  </div>
+</section>
+
+<!-- PAGE 3 -->
+<section class="page">
+  <div class="page-header">
+    <span>TM-31 // HIGH-THREAT EDITION (HARD)</span>
+    <span>SIGNAL TRANSCEIVER &amp; OVERRIDE KEYPAD</span>
+  </div>
+
+  
+  <h2>Radio Signal Transceiver</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a 3&times;3 callsign matrix and the domed Signal Beacon flashes a repeating colored 3-letter Morse word (separated by a long dark pause).</i> Tap responses on the square <b>Transponder Key</b> (quick tap = <b>DOT <code>·</code></b> &middot; hold &ge; 220 ms = <b>DASH <code>−</code></b> &middot; pause briefly to transmit).</p>
+  
+  <div class="callout-red">
+    <b class="tag">Beacon Color Offset:</b> Decode the 3-letter beacon word, locate it on the Diagnostic Monitor's <code>3&times;3</code> matrix, then <b>shift 1 cell by the beacon color</b> (never wraps around edges):
+    <b>AMBER = UP</b> &middot; <b>GREEN = DOWN</b> &middot; <b>CYAN = LEFT</b> &middot; <b>RED = RIGHT</b>. Transmit the <b>shifted cell's</b> Response Pattern!
+  </div>
+        
+  <table>
+    <thead>
+      <tr>
+        <th>Beacon Flash Pattern</th>
+        <th>Callsign</th>
+        <th>Reply Code</th>
+        <th>Response Pattern (Transponder Key)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>−··· &nbsp; −−− &nbsp; −··−</code></td><td><b>BOX</b></td><td><code>AT</code></td><td><code>·− &nbsp; −</code></td></tr>
+<tr><td><code>··· &nbsp; −·− &nbsp; −·−−</code></td><td><b>SKY</b></td><td><code>IN</code></td><td><code>·· &nbsp; −·</code></td></tr>
+<tr><td><code>·− &nbsp; ·−· &nbsp; −−</code></td><td><b>ARM</b></td><td><code>ME</code></td><td><code>−− &nbsp; ·</code></td></tr>
+<tr><td><code>−·− &nbsp; · &nbsp; −·−−</code></td><td><b>KEY</b></td><td><code>NO</code></td><td><code>−· &nbsp; −−−</code></td></tr>
+<tr><td><code>·−−· &nbsp; ·· &nbsp; −·</code></td><td><b>PIN</b></td><td><code>UP</code></td><td><code>··− &nbsp; ·−−·</code></td></tr>
+<tr><td><code>·−· &nbsp; · &nbsp; −··</code></td><td><b>RED</b></td><td><code>ON</code></td><td><code>−−− &nbsp; −·</code></td></tr>
+<tr><td><code>···· &nbsp; −−− &nbsp; −</code></td><td><b>HOT</b></td><td><code>IT</code></td><td><code>·· &nbsp; −</code></td></tr>
+<tr><td><code>·−· &nbsp; ··− &nbsp; −·</code></td><td><b>RUN</b></td><td><code>GO</code></td><td><code>−−· &nbsp; −−−</code></td></tr>
+<tr><td><code>··· &nbsp; · &nbsp; −</code></td><td><b>SET</b></td><td><code>HI</code></td><td><code>···· &nbsp; ··</code></td></tr>
+    </tbody>
+  </table>
+  
+  <div class="morse-ref">
+    <div>A <code>·−</code></div><div>B <code>−···</code></div><div>C <code>−·−·</code></div><div>D <code>−··</code></div><div>E <code>·</code></div><div>F <code>··−·</code></div><div>G <code>−−·</code></div>
+    <div>H <code>····</code></div><div>I <code>··</code></div><div>J <code>·−−−</code></div><div>K <code>−·−</code></div><div>L <code>·−··</code></div><div>M <code>−−</code></div><div>N <code>−·</code></div>
+    <div>O <code>−−−</code></div><div>P <code>·−−·</code></div><div>Q <code>−−·−</code></div><div>R <code>·−·</code></div><div>S <code>···</code></div><div>T <code>−</code></div><div>U <code>··−</code></div>
+    <div>V <code>···−</code></div><div>W <code>·−−</code></div><div>X <code>−··−</code></div><div>Y <code>−·−−</code></div><div>Z <code>−−··</code></div><div></div><div></div>
+  </div>
+
+
+  
+  <h2>Chromatic Override Keypad</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a colored word (<code>RED</code>, <code>BLUE</code>, <code>GREEN</code>, or <code>YELLOW</code>) above four color-framed keypad symbols (<b>Slot 1 &ndash; Slot 4</b>, left to right).</i> Enter the correct key on the 12-key <b>Override Keypad</b> across <b>5 rounds</b>.</p>
+
+  <div class="stroop-demo">
+    <div class="stroop-chip c-blue">SLOT 1<br/><code>[ 7 ]</code></div>
+<div class="stroop-chip c-green">SLOT 2<br/><code>[ * ]</code></div>
+<div class="stroop-chip c-red">SLOT 3<br/><code>[ 2 ]</code></div>
+<div class="stroop-chip c-yellow">SLOT 4<br/><code>[ # ]</code></div>
+  </div>
+
+  <div class="box">
+    <h3 style="margin-top:0">Priority Logic &mdash; First Matching Rule Applies</h3>
+    <ol style="font-size:9.4pt;line-height:1.45">
+      <li>If <b>WORD == COLOR</b> <i>(matching trap, e.g., <code>GREEN</code> displayed in GREEN)</i> &rarr; Press <b>Slot 4</b>.</li>
+      <li>Else if <b>WORD</b> is <b><code>RED</code></b> &rarr; If <b>COLOR</b> is <b><code>YELLOW</code></b>, press <b>Slot 1</b>; otherwise press the key inside the box matching the <b>COLOR</b>.</li>
+      <li>Else if <b>COLOR</b> is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
+      <li>Else if <b>COLOR</b> is <b><code>GREEN</code></b> &rarr; Press the key inside the box matching the <b>WORD</b>.</li>
+      <li>Otherwise &rarr; Press <b>Slot 2</b>.</li>
+    </ol>
+  </div>
+  
+  <div class="callout-red">
+    <b class="tag">High-Threat Bulletin (PAR+):</b> If <b><code>PAR+</code></b> is active on the Underside Data Plate, <b>mirror all Slot positions</b> (<code>Slot 1 &harr; Slot 4</code>, <code>Slot 2 &harr; Slot 3</code>; color-box rules are unaffected). Any incorrect keypad entry resets the override sequence back to Round 1!
+  </div>
+        
+
+
+  <div class="footer-note">
+    <span>TM-31 // HIGH-THREAT EDITION (HARD) // SIGNAL TRANSCEIVER &amp; OVERRIDE KEYPAD</span>
+    <span>PAGE 3 OF 3</span>
+  </div>
+</section>
+
+</body>
+</html>

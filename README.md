@@ -2,12 +2,12 @@
 
 A physical, tactile **Keep Talking and Nobody Explodes**–style bomb defusal prop built around the **M5Stack CoreS3**, **M5Stack Cardputer Adv** (remote Expert / Game Master terminal over ESP-NOW), and the **Seeed Studio Grove** modular ecosystem.
 
-This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)), multi-color PLA inlay files (ready for face-down printing on a Bambu Lab X2D), a printable 3-page Expert field manual ([`docs/TM31_FIELD_MANUAL.pdf`](docs/TM31_FIELD_MANUAL.pdf)), the M5Stack CoreS3 PlatformIO C++17 firmware ([`firmware/cores3/`](firmware/cores3/README.md)), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), a hardware arrival & IMU calibration checklist ([`HARDWARE_CHECKLIST.md`](HARDWARE_CHECKLIST.md)), wiring architecture, BOM verification notes, and full CAD measurements.
+This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)), multi-color PLA inlay files (ready for face-down printing on a Bambu Lab X2D), printable 3-page Expert field manuals per difficulty ([`EASY`](docs/TM31_MANUAL_EASY.pdf) / [`NORMAL`](docs/TM31_MANUAL_NORMAL.pdf) / [`HARD`](docs/TM31_MANUAL_HARD.pdf)), the M5Stack CoreS3 PlatformIO C++17 firmware ([`firmware/cores3/`](firmware/cores3/README.md)), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), a hardware arrival & IMU calibration checklist ([`HARDWARE_CHECKLIST.md`](HARDWARE_CHECKLIST.md)), wiring architecture, BOM verification notes, and full CAD measurements.
 
 ![Open Assembly Preview](docs/images/assembly_open.png)
 
 > **Quick Links:**
-> - **Printable Expert Manual (3-page PDF):** [`docs/TM31_FIELD_MANUAL.pdf`](docs/TM31_FIELD_MANUAL.pdf) *(source: [`docs/TM31_FIELD_MANUAL.html`](docs/TM31_FIELD_MANUAL.html))* — complete tables, vector glyphs, homophone lock table, Morse 3×3 grid, and Stroop override rules for `EASY`, `NORMAL`, and `HARD`.
+> - **Printable Expert Manuals (3-page PDFs, zero if/else clutter):** [`TM31_MANUAL_EASY.pdf`](docs/TM31_MANUAL_EASY.pdf) · [`TM31_MANUAL_NORMAL.pdf`](docs/TM31_MANUAL_NORMAL.pdf) · [`TM31_MANUAL_HARD.pdf`](docs/TM31_MANUAL_HARD.pdf) *(rebuilt via `python3 docs/build_manuals.py`)* — in-world ordnance terminology and non-linear subsystem sections.
 > - **M5Stack CoreS3 Firmware (PlatformIO C++17):** [`firmware/cores3/`](firmware/cores3/README.md) — bit-for-bit parity with the JS simulator (`src/core/` tested natively with `clang++` — 14,716 assertions passing) + M5GFX DMA display renderer & Grove/EXT.IO2/BMI270/ESP-NOW HAL.
 > - **Interactive HTML Simulator:** Open [`sim/index.html`](sim/index.html) directly in any browser (no server or build step needed) to playtest all 5 sequential stages + Nitroglycerine motion guard overlaid pixel-accurately onto `docs/images/faceplate_top.png` — see [`sim/README.md`](sim/README.md) and run `node sim/test_engine.js`.
 
