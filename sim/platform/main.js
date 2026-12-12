@@ -20,7 +20,6 @@
   }
 
   const hal = BombSim.createBrowserHAL(stageEl, audioSynth, inp);
-  syncInitialWires();
 
   // --- Side Panel Elements ---
   const btnLidToggle = document.getElementById('btn-lid-toggle');
@@ -254,7 +253,11 @@
     requestAnimationFrame(loop);
   }
 
+  syncInitialWires();
   updateLidButton();
+  engine.tick(inp, out, 0);
+  hal.render(out, engine);
   renderBottomOled();
+  cheatContainer.innerHTML = BombSim.renderCheatSheetHtml(engine);
   requestAnimationFrame(loop);
 })();
