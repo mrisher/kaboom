@@ -72,9 +72,11 @@
 
       <div class="manual-section">
         <h4>Stage 4 — RGB Morse &amp; 3×3 Grid</h4>
-        <p>Long dark pause (~3s) separates each repetition of the 3 colored Morse letters. ${diff.morseUseColorOffset
-          ? `Find the Morsed word in the CoreS3 3×3 grid, then shift by <b>LED color</b> (no wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>${diff.morseAllowDoubleShift ? ' (<b>SER+</b> shifts <b>2 cells</b>!)' : ''}. Tap that cell's Morse reply!`
-          : 'Find the Morsed word on the CoreS3 3×3 grid and tap the dots/dashes shown in that cell!'}<br/>
+        <p>Long dark pause (~3s) separates each repetition of the 3 Morse letters. ${diff.morseUseColorOffset
+          ? `Find the Morsed word in the CoreS3 3×3 grid, then shift 1 cell by <b>LED color</b> (no wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>. Tap that cell's Morse reply!`
+          : (diff.morseShowRawDotsOnScreen
+            ? 'Find the Morsed word on the CoreS3 3×3 grid and tap the dots/dashes shown right inside that cell!'
+            : 'Find the Morsed word on the CoreS3 3×3 grid (or table below) and tap its 2-letter Morse reply!')}<br/>
         <i>TX key: quick tap = <b>DOT (·)</b> · short hold (&ge;${diff.morseTxDashMs}ms) = <b>DASH (−)</b> · pause briefly to submit.</i></p>
         <table class="mini-table">
           <thead><tr><th>Beacon Morse</th><th>Word</th><th>Code</th><th>Reply Tap</th></tr></thead>

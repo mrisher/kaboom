@@ -98,7 +98,7 @@
       morseUnitMs: 240,
       morseTxDashMs: 240,
       morseSubmitPauseMs: 1800,
-      morseUseColorOffset: true,      // Beacon color shifts 1 cell (U/D/L/R)
+      morseUseColorOffset: false,     // No color shift on Normal!
       morseAllowDoubleShift: false,
       morseShowRawDotsOnScreen: false,// Grid shows word + 2-letter reply code
 
@@ -142,8 +142,8 @@
       morseUnitMs: 185,
       morseTxDashMs: 220,
       morseSubmitPauseMs: 1500,
-      morseUseColorOffset: true,
-      morseAllowDoubleShift: true,    // SER+ shifts 2 cells instead of 1!
+      morseUseColorOffset: true,      // 1-cell LED color shift on Hard!
+      morseAllowDoubleShift: false,
       morseShowRawDotsOnScreen: false,
 
       // Stage 5: Keypad (Stroop Override Test)
