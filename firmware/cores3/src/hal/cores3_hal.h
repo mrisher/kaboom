@@ -10,7 +10,7 @@
 #include <FastLED.h>
 #include <Adafruit_DRV2605.h>
 #include <U8g2lib.h>
-#include "../core/bomb_hal.h"
+#include "../core/config.h"
 #include "cores3_display.h"
 
 namespace bomb {

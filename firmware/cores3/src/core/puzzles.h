@@ -1,22 +1,101 @@
 // ============================================================================
-// firmware/cores3/src/core/puzzles.h — All 5 Sequential Puzzle State Machines
+// firmware/cores3/src/core/puzzles.h
+// Unified header for BombConfig, Nitroglycerine IMU Guard, all 5 puzzles,
+// and the master GameEngine. Zero Arduino/ESP dependencies.
 // ============================================================================
 #pragma once
 
 #include <cstdint>
 #include "config.h"
-#include "bomb_hal.h"
-#include "seed_generator.h"
 
 namespace bomb {
 
+// --- Deterministic BombConfig (shared by CoreS3, Cardputer, & JS Sim) ---
+struct PatchConfig {
+  uint8_t probeCol;
+  PatchBridge probeBridge;
+  uint8_t readingId;
+  const char* readingCode;
+  bool errata1ProbeShift;
+  bool errata2ReverseLeave;
+  bool mustLeaveProbe;
+  PatchBridge shuntBridge;
+};
+
+struct MorseConfig {
+  MorseWordDef grid[9];
+  uint8_t beaconIdx;
+  const char* beaconWord;
+  MorseColorDef beaconColor;
+  uint8_t shiftDist;
+  uint8_t targetIdx;
+  const char* targetWord;
+  const char* targetReply;
+  const char* targetPattern;
+  const char* targetRawDots;
+};
+
+struct StroopRoundConfig {
+  uint8_t wordColorId;
+  const char* wordText;
+  uint8_t inkColorId;
+  StroopBox boxes[4];
+};
+
+struct BombConfig {
+  uint32_t seed;
+  DifficultyConfig difficulty;
+  uint8_t seriesNum;
+  uint8_t lotNum;
+  char modelLot[12];
+  uint8_t featureMask;
+  uint32_t barcodeBits;
+
+  PatchConfig patch;
+
+  uint8_t simonGlyphId;
+  uint8_t simonSequence[5];
+  uint8_t simonSeqLen;
+
+  SafeWordDef safeSteps[3];
+  uint8_t safeStepCount;
+
+  MorseConfig morse;
+
+  StroopRoundConfig stroopRounds[5];
+  uint8_t stroopRoundCount;
+};
+
+inline bool sameBridge(PatchBridge a, PatchBridge b) {
+  return (a.fromPin == b.fromPin && a.toPin == b.toPin) ||
+         (a.fromPin == b.toPin   && a.toPin == b.fromPin);
+}
+
+inline bool bridgeUsesAnyPin(PatchBridge br, int8_t pinA, int8_t pinB) {
+  return br.fromPin == pinA || br.fromPin == pinB ||
+         br.toPin   == pinA || br.toPin   == pinB;
+}
+
+BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId);
+
+// --- Nitroglycerine Motion Guard ---
+struct ImuGuardState {
+  float heat = 0.0f;
+  uint32_t cooldownMs = 0;
+  bool warningActive = false;
+  bool strikeTriggered = false;
+  bool oledReadable = false;
+};
+
+bool updateImuGuard(ImuGuardState& st, const BombInputs& inp, BombOutputs& out, const DifficultyConfig& diff, uint32_t dtMs);
+
+// --- Puzzle State Machines ---
 struct PuzzleResult {
   bool solvedNow = false;
   bool strike    = false;
   bool softRelay = false;
 };
 
-// --- Stage 1: Patchbay (Live Multimeter Probing) ---
 struct PatchState {
   bool solved = false;
   PatchConfig cfg = {};
@@ -26,7 +105,6 @@ struct PatchState {
 PatchState createPatchState(const BombConfig& cfg);
 PuzzleResult updatePatchPuzzle(PatchState& st, const BombInputs& inp, BombOutputs& out, bool active);
 
-// --- Stage 2: Simon (3-Phase Channel Handshake) ---
 struct SimonState {
   bool solved = false;
   uint8_t glyphId = 0;
@@ -46,7 +124,6 @@ uint8_t translateSimonColor(uint8_t flashColor, uint8_t glyphId, uint8_t strikes
 SimonState createSimonState(const BombConfig& cfg);
 PuzzleResult updateSimonPuzzle(SimonState& st, const BombInputs& inp, BombOutputs& out, uint8_t strikes, const DifficultyConfig& diff, uint32_t dtMs, bool active);
 
-// --- Stage 3: Safe Cracker (Homophone Word Lock) ---
 struct SafeState {
   bool solved = false;
   SafeWordDef steps[3] = {};
@@ -63,10 +140,9 @@ uint8_t currentSafeTargetPos(const SafeState& st);
 SafeState createSafeState(const BombConfig& cfg);
 PuzzleResult updateSafePuzzle(SafeState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active);
 
-// --- Stage 4: Morse (3-Letter RGB Beacon + 3x3 Grid) ---
 struct MorseSegment {
   bool on;
-  uint8_t halfUnits; // units * 2 (supports 3.5-unit gaps without floats)
+  uint8_t halfUnits;
 };
 
 struct MorseState {
@@ -87,7 +163,6 @@ struct MorseState {
 MorseState createMorseState(const BombConfig& cfg);
 PuzzleResult updateMorsePuzzle(MorseState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active);
 
-// --- Stage 5: Stroop Override Test (12-Key Pad) ---
 struct StroopExpected {
   uint8_t slotIdx;
   char key;
@@ -104,5 +179,32 @@ struct KeypadState {
 StroopExpected computeStroopExpected(const StroopRoundConfig& round, bool parOn, bool parMirrorsSlots);
 KeypadState createKeypadState(const BombConfig& cfg);
 PuzzleResult updateKeypadPuzzle(KeypadState& st, const BombInputs& inp, BombOutputs& out, bool active);
+
+// --- Master Game Engine ---
+struct GameEngine {
+  GamePhase phase = GamePhase::ARMED_CLOSED;
+  StageId stage = StageId::PATCH;
+  DifficultyId difficultyId = DifficultyId::NORMAL;
+  BombConfig config = {};
+
+  uint32_t remainingMs = 300000;
+  uint8_t strikes = 0;
+  uint32_t transitionMs = 0;
+  uint32_t faultFlashMs = 0;
+  int32_t lastWholeSecond = -1;
+  uint32_t elapsedMs = 0;
+  bool wasLidClosed = true;
+
+  ImuGuardState imu = {};
+  PatchState patch = {};
+  SimonState simon = {};
+  SafeState safe = {};
+  MorseState morse = {};
+  KeypadState keypad = {};
+
+  void reset(uint32_t newSeed, DifficultyId newDiff);
+  void jumpToStage(StageId targetStage);
+  void tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs);
+};
 
 } // namespace bomb

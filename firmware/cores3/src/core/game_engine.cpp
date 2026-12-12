@@ -1,7 +1,7 @@
 // ============================================================================
 // firmware/cores3/src/core/game_engine.cpp
 // ============================================================================
-#include "game_engine.h"
+#include "puzzles.h"
 #include <cstdio>
 #include <cstring>
 

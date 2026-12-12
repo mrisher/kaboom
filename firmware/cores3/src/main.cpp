@@ -2,7 +2,7 @@
 // firmware/cores3/src/main.cpp — M5Stack CoreS3 50 Hz Bomb Entry Point
 // ============================================================================
 #include <Arduino.h>
-#include "core/game_engine.h"
+#include "core/puzzles.h"
 #include "hal/cores3_hal.h"
 
 static bomb::GameEngine engine;

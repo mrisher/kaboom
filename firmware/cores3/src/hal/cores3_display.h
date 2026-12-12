@@ -5,7 +5,7 @@
 #pragma once
 
 #include <M5Unified.h>
-#include "../core/bomb_hal.h"
+#include "../core/config.h"
 
 namespace bomb {
 

@@ -13,10 +13,7 @@
 #include <cstring>
 #include <cassert>
 
-#include "../src/core/config.h"
-#include "../src/core/bomb_hal.h"
-#include "../src/core/seed_generator.h"
-#include "../src/core/game_engine.h"
+#include "../src/core/puzzles.h"
 
 using namespace bomb;
 
@@ -298,6 +295,9 @@ int main() {
   dumpParitySummary(0xCAFEBABEu, DifficultyId::NORMAL, "NORMAL");
   dumpParitySummary(0xDEADBEEFu, DifficultyId::HARD,   "HARD");
 
-  std::printf("\nTOTAL: %d passed, %d failed\n", g_pass, g_fail);
+  std::printf("\nRAM footprint: GameEngine=%zu B, BombInputs=%zu B, BombOutputs=%zu B (Total=%zu B)\n",
+    sizeof(GameEngine), sizeof(BombInputs), sizeof(BombOutputs),
+    sizeof(GameEngine) + sizeof(BombInputs) + sizeof(BombOutputs));
+  std::printf("TOTAL: %d passed, %d failed\n", g_pass, g_fail);
   return (g_fail == 0) ? 0 : 1;
 }

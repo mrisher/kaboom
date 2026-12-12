@@ -9,6 +9,7 @@ Run:
 """
 import os
 import subprocess
+import tempfile
 
 DOCS_DIR = os.path.dirname(os.path.abspath(__file__))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -709,21 +710,21 @@ def build_html(ed):
 
 
 def main():
-    for ed in EDITIONS:
-        html_path = os.path.join(DOCS_DIR, f"{ed['filename']}.html")
-        pdf_path = os.path.join(DOCS_DIR, f"{ed['filename']}.pdf")
-        with open(html_path, "w", encoding="utf-8") as f:
-            f.write(build_html(ed))
-        print(f"Wrote {html_path}")
-        subprocess.run([
-            CHROME,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-pdf-header-footer",
-            f"--print-to-pdf={pdf_path}",
-            f"file://{html_path}",
-        ], check=True)
-        print(f"Rendered {pdf_path}")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for ed in EDITIONS:
+            html_path = os.path.join(tmpdir, f"{ed['filename']}.html")
+            pdf_path = os.path.join(DOCS_DIR, f"{ed['filename']}.pdf")
+            with open(html_path, "w", encoding="utf-8") as f:
+                f.write(build_html(ed))
+            subprocess.run([
+                CHROME,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={pdf_path}",
+                f"file://{html_path}",
+            ], check=True)
+            print(f"Rendered {pdf_path}")
 
 
 if __name__ == "__main__":

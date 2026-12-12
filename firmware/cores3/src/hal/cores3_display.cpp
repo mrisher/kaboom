@@ -25,6 +25,7 @@ constexpr uint16_t COL_WHITE   = 0xFFFF;
 } // namespace
 
 void CoreS3Display::begin() {
+  canvas.setPsram(true);
   canvas.setColorDepth(16);
   canvas.createSprite(320, 240);
   canvas.setTextDatum(MC_DATUM);

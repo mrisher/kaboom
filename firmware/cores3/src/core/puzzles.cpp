@@ -1,9 +1,11 @@
 // ============================================================================
-// firmware/cores3/src/core/puzzles.cpp — Implementation of all 5 Puzzles
-// Pure C++17, zero dynamic allocation, 1:1 mirror of sim/core/puzzle_*.js.
+// firmware/cores3/src/core/puzzles.cpp
+// Seed generator, Nitroglycerine IMU guard, and all 5 puzzle state machines.
+// Pure C++17, zero dynamic allocation, bit-exact mirror of sim/core/.
 // ============================================================================
 #include "puzzles.h"
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace bomb {
@@ -13,7 +15,217 @@ inline void setFault(BombOutputs& out, const char* msg) {
   std::strncpy(out.coreDisplay.faultText, msg, sizeof(out.coreDisplay.faultText) - 1);
   out.coreDisplay.faultText[sizeof(out.coreDisplay.faultText) - 1] = '\0';
 }
+
+template <typename T>
+void shuffleArray(T* arr, uint32_t count, XorShift32& rng) {
+  for (uint32_t i = count - 1; i > 0; --i) {
+    uint32_t j = rng.range(0, i + 1);
+    T tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+}
 } // namespace
+
+// ============================================================================
+// DETERMINISTIC SEED GENERATOR (Bit-exact with sim/core/seed_generator.js)
+// ============================================================================
+BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
+  uint8_t diffIdx = static_cast<uint8_t>(difficultyId);
+  if (diffIdx > 2) diffIdx = 1;
+
+  BombConfig cfg = {};
+  cfg.seed = seed;
+  cfg.difficulty = DIFFICULTY_PROFILES[diffIdx];
+  const DifficultyConfig& diff = cfg.difficulty;
+
+  XorShift32 rng(seed ^ (static_cast<uint32_t>(diffIdx) * 0x517cc1b7u));
+
+  // 1. Model Series (MK2..MK5) & Lot (01..99)
+  cfg.seriesNum = static_cast<uint8_t>(rng.range(2, 6));
+  cfg.lotNum    = static_cast<uint8_t>(rng.range(1, 100));
+  std::snprintf(cfg.modelLot, sizeof(cfg.modelLot), "MK%u-%02u", cfg.seriesNum, cfg.lotNum);
+
+  // 2. Underside Data Plate Subsystems
+  const bool serOn = rng.range(0, 2) == 1;
+  const bool parOn = rng.range(0, 2) == 1;
+  const bool usbOn = rng.range(0, 2) == 1;
+  const bool netOn = rng.range(0, 2) == 1;
+  cfg.featureMask = 0;
+  if (serOn) cfg.featureMask |= FEATURE_SER;
+  if (parOn) cfg.featureMask |= FEATURE_PAR;
+  if (usbOn) cfg.featureMask |= FEATURE_USB;
+  if (netOn) cfg.featureMask |= FEATURE_NET;
+  cfg.barcodeBits = rng.nextU32();
+
+  // 3. Diagnostic Bus (Patchbay)
+  const uint8_t baseProbeCol = static_cast<uint8_t>(cfg.seriesNum - 1);
+  const bool errata1 = diff.patchAllowErrata1 && netOn;
+  const uint8_t probeCol = static_cast<uint8_t>(baseProbeCol + (errata1 ? 2 : 0));
+  const PatchBridge probeBr = { static_cast<int8_t>(probeCol - 1), static_cast<int8_t>(probeCol - 1 + 6) };
+
+  const PatchReadingDef& reading = PATCH_READINGS[rng.range(0, 4)];
+  const bool errata2 = diff.patchAllowErrata2 && serOn;
+  const bool mustLeave = diff.patchAlwaysLeaveProbe
+    ? true
+    : (errata2 ? !reading.leaveDefault : reading.leaveDefault);
+
+  PatchBridge shuntBr = reading.primary;
+  if (mustLeave && bridgeUsesAnyPin(probeBr, shuntBr.fromPin, shuntBr.toPin)) {
+    shuntBr = reading.fallback;
+  }
+
+  cfg.patch.probeCol = probeCol;
+  cfg.patch.probeBridge = probeBr;
+  cfg.patch.readingId = reading.id;
+  cfg.patch.readingCode = reading.code;
+  cfg.patch.errata1ProbeShift = errata1;
+  cfg.patch.errata2ReverseLeave = errata2;
+  cfg.patch.mustLeaveProbe = mustLeave;
+  cfg.patch.shuntBridge = shuntBr;
+
+  // 4. Three-Phase Channel Handshake (Simon)
+  cfg.simonGlyphId = static_cast<uint8_t>(rng.range(0, 6));
+  cfg.simonSeqLen = diff.simonMaxStage;
+  for (uint8_t i = 0; i < diff.simonMaxStage; ++i) {
+    cfg.simonSequence[i] = static_cast<uint8_t>(rng.range(0, 3));
+  }
+
+  // 5. Word Combination Dial (Safe)
+  cfg.safeStepCount = diff.safeTumblers;
+  if (diff.safeUseHomophones) {
+    SafeWordDef pool[16];
+    for (int i = 0; i < 16; ++i) pool[i] = SAFE_WORDS_HOMOPHONE[i];
+    shuffleArray(pool, 16, rng);
+    for (uint8_t i = 0; i < diff.safeTumblers; ++i) {
+      SafeWordDef e = pool[i];
+      if (diff.safeNetReversesDir && netOn) e.dir = static_cast<int8_t>(-e.dir);
+      if (!diff.safeAllowDeltas) e.isDelta = false;
+      cfg.safeSteps[i] = e;
+    }
+  } else {
+    SafeWordDef pool[8];
+    for (int i = 0; i < 8; ++i) pool[i] = SAFE_WORDS_EASY[i];
+    shuffleArray(pool, 8, rng);
+    for (uint8_t i = 0; i < diff.safeTumblers; ++i) {
+      SafeWordDef e = pool[i];
+      if (diff.safeNetReversesDir && netOn) e.dir = static_cast<int8_t>(-e.dir);
+      if (!diff.safeAllowDeltas) e.isDelta = false;
+      cfg.safeSteps[i] = e;
+    }
+  }
+
+  // 6. Radio Signal Transceiver (Morse 3x3 Grid)
+  for (int i = 0; i < 9; ++i) cfg.morse.grid[i] = MORSE_GRID_WORDS[i];
+  shuffleArray(cfg.morse.grid, 9, rng);
+  cfg.morse.beaconColor = MORSE_COLORS[rng.range(0, 4)];
+
+  uint8_t shiftDist = 0;
+  if (diff.morseUseColorOffset) {
+    shiftDist = (diff.morseAllowDoubleShift && serOn) ? 2 : 1;
+  }
+  const int minRow = cfg.morse.beaconColor.dRow < 0 ? shiftDist : 0;
+  const int maxRow = cfg.morse.beaconColor.dRow > 0 ? (2 - shiftDist) : 2;
+  const int minCol = cfg.morse.beaconColor.dCol < 0 ? shiftDist : 0;
+  const int maxCol = cfg.morse.beaconColor.dCol > 0 ? (2 - shiftDist) : 2;
+
+  const int bRow = static_cast<int>(rng.range(minRow, maxRow + 1));
+  const int bCol = static_cast<int>(rng.range(minCol, maxCol + 1));
+  const uint8_t beaconIdx = static_cast<uint8_t>(bRow * 3 + bCol);
+  const int tRow = bRow + cfg.morse.beaconColor.dRow * shiftDist;
+  const int tCol = bCol + cfg.morse.beaconColor.dCol * shiftDist;
+  const uint8_t targetIdx = static_cast<uint8_t>(tRow * 3 + tCol);
+
+  cfg.morse.beaconIdx = beaconIdx;
+  cfg.morse.beaconWord = cfg.morse.grid[beaconIdx].word;
+  cfg.morse.shiftDist = shiftDist;
+  cfg.morse.targetIdx = targetIdx;
+  cfg.morse.targetWord = cfg.morse.grid[targetIdx].word;
+  cfg.morse.targetReply = cfg.morse.grid[targetIdx].reply;
+  cfg.morse.targetPattern = cfg.morse.grid[targetIdx].pattern;
+  cfg.morse.targetRawDots = cfg.morse.grid[targetIdx].rawDots;
+
+  // 7. Chromatic Override Keypad (Stroop)
+  cfg.stroopRoundCount = diff.stroopRounds;
+  for (uint8_t r = 0; r < diff.stroopRounds; ++r) {
+    uint8_t wordCid = static_cast<uint8_t>(rng.range(0, 4));
+    uint8_t inkCid  = static_cast<uint8_t>(rng.range(0, 4));
+    if (inkCid == wordCid && rng.range(0, 4) != 0) {
+      inkCid = static_cast<uint8_t>((wordCid + 1 + rng.range(0, 3)) % 4);
+    }
+
+    char keys[12];
+    uint32_t keyPoolLen = 4;
+    if (diff.stroopIncludeSymbols) {
+      const char full[12] = { '1','2','3','4','5','6','7','8','9','*','0','#' };
+      for (int i = 0; i < 12; ++i) keys[i] = full[i];
+      keyPoolLen = 12;
+    } else {
+      const char easy[4] = { '1','2','3','4' };
+      for (int i = 0; i < 4; ++i) keys[i] = easy[i];
+      keyPoolLen = 4;
+    }
+    shuffleArray(keys, keyPoolLen, rng);
+
+    uint8_t cols[4] = { 0, 1, 2, 3 };
+    shuffleArray(cols, 4, rng);
+
+    StroopRoundConfig& sr = cfg.stroopRounds[r];
+    sr.wordColorId = wordCid;
+    sr.wordText = STROOP_COLORS[wordCid].name;
+    sr.inkColorId = inkCid;
+    for (int i = 0; i < 4; ++i) sr.boxes[i] = { keys[i], cols[i] };
+  }
+
+  return cfg;
+}
+
+// ============================================================================
+// NITROGLYCERINE MOTION GUARD (Angle-Independent Agitation Meter)
+// ============================================================================
+bool updateImuGuard(ImuGuardState& st, const BombInputs& inp, BombOutputs& out, const DifficultyConfig& diff, uint32_t dtMs) {
+  const float dtS = static_cast<float>(dtMs) / 1000.0f;
+  st.strikeTriggered = false;
+
+  if (st.cooldownMs > 0) {
+    st.cooldownMs = (st.cooldownMs > dtMs) ? (st.cooldownMs - dtMs) : 0;
+  }
+
+  const float absRate = std::fabs(inp.angularRateDegS);
+  const float excess = (absRate > diff.imuSafeRateDegS) ? (absRate - diff.imuSafeRateDegS) : 0.0f;
+
+  if (excess > 0.0f) {
+    st.heat += excess * diff.imuHeatGainScale * dtS;
+    if (st.heat > IMU_STRIKE_HEAT) st.heat = IMU_STRIKE_HEAT;
+    st.warningActive = st.heat > 45.0f;
+    if (st.heat >= IMU_STRIKE_HEAT && st.cooldownMs == 0) {
+      st.strikeTriggered = true;
+      st.heat = 40.0f;
+      st.cooldownMs = IMU_STRIKE_COOLDOWN_MS;
+    }
+  } else {
+    st.heat -= diff.imuHeatDecayPerS * dtS;
+    if (st.heat < 0.0f) st.heat = 0.0f;
+    st.warningActive = false;
+  }
+
+  st.oledReadable = (std::fabs(inp.tiltDeg) >= OLED_PEEK_MIN_TILT_DEG) &&
+                    (absRate <= diff.imuSafeRateDegS * 1.25f);
+
+  const int litCount = static_cast<int>(std::ceil((st.heat / IMU_STRIKE_HEAT) * 10.0f));
+  for (int k = 0; k < 10; ++k) {
+    const int px = 5 + k;
+    if (k < litCount) {
+      if (k < 4)      out.stripRgb[px] = {  35, 220, 85 };
+      else if (k < 7) out.stripRgb[px] = { 250, 190, 20 };
+      else            out.stripRgb[px] = { 255,  40, 40 };
+    } else {
+      out.stripRgb[px] = (k == 0 && litCount == 0) ? Rgb{ 12, 42, 18 } : Rgb{ 10, 10, 14 };
+    }
+  }
+
+  return st.strikeTriggered;
+}
 
 // ============================================================================
 // STAGE 1 — PATCHBAY (Live Multimeter Probing)
