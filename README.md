@@ -159,18 +159,18 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 
 | Module (Part #) | Position `[X, Y]` (mm) | Through-Cutout (mm) | Underside Cradle / Standoffs (mm) |
 | :--- | :---: | :--- | :--- |
-| **VH96 Faceplate Logo** (Genos Bold) | `[-68.0, 72.5]` | *(flush `0.6 mm` inlay)* | `11.5 mm` Genos Bold + `33 × 1.1 mm` underline rule |
-| **4-Digit Clock** (`104030003`) | `[-68.0, 56.0]` | `30.4 × 14.4` | Grove standoffs `36 × 18` pitch, `h = 5.0` |
+| **VH96 Faceplate Logo** (Genos Bold) | `[-92.0, 72.5]` *(left)* | *(flush `0.6 mm` inlay)* | `11.5 mm` Genos Bold + `33 × 1.1 mm` rule, left-aligned w/ CoreS3 |
+| **4-Digit Clock** (`104030003`) | `[-76.8, 56.8]` | `30.4 × 14.4` | Cradle `42.4 × 24.4`, `h = 5.0`, right cable notch (`14 mm`) |
 | **M5Stack CoreS3** (`K128`) | `[-66.0, 13.0]` | `52.0 × 52.0` | Cradle `54.6 × 54.6`, `h = 6.0`, bottom cable notch (`24 mm`) |
 | **Rotary Dial + 24-LED Ring** (`111020001` + `104030013`) | `[-66.0, -49.0]` | Center `Ø7.4` (underside `Ø14.5` c'bore to `2.0 mm` wall) + 24 radial slots (`2.6 × 6.0` at `R = 19.0`, every `15°`) | Circular collar `Ø45.4` ID / `Ø49.6` OD, `h = 5.0`, `+X` cable exit (`14 mm`) |
-| **5-LED RGB Strip** (`35129` / `03893`) | `[-17.0, 60.5]` | `30.8 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`8 mm`) |
-| **10-LED RGB Stick** (`104020131`) | `[53.0, 60.5]` | `72.4 × 10.4` | Cradle `82.4 × 10.4`, `h = 4.0`, `-X` cable notch (`8 mm`) |
-| **Simon Red / Yellow / Blue** (`111020044/45/46`) | `[16, 32.3]`, `[48, 32.3]`, `[80, 32.3]` | `13.4 × 13.4` each (`32 mm` pitch) | Vertical Grove standoffs `0 × 20` pitch, `h = 6.0` each |
-| **FH206 2×6 Patch Panel** (`FH206`) | `[7.0, -10.0]` | `15.8 × 5.5` | Tight friction collar `15.8 × 5.5`, `wall = 2.2`, `h = 6.5` |
-| **Morse 8 mm RGB LED** (`104020048`) | `[-13.8, -46.0]` | `Ø8.4` | Grove standoffs `20 × 0` pitch, `h = 6.0` |
-| **Morse TX Mech Keycap** (`111020049`) | `[13.7, -46.0]` | `18.6 × 18.6` | Cradle `20.4 × 20.4`, `h = 5.5`, bottom cable notch (`12 mm`) |
-| **DRV2605L Haptic Motor** (`105020011`) | `[-24.0, -29.0]` | *(underside only)* | Cradle `20.4 × 20.4`, `h = 5.0`, top cable notch + `20 × 0` standoffs (`h = 3.5`) |
-| **12-Key Touch Keypad** (`101020636`) | `[72.0, -32.0]` | `54.0 × 75.0` | Cradle `58.4 × 79.4`, `h = 5.5`, top cable notch (`16 mm`) |
+| **5-LED RGB Strip** (`35129` / `03893`) | `[-3.0, 60.5]` | `33.0 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`6.86 mm` LED pitch) |
+| **10-LED RGB Stick** (`104020131`) | `[60.75, 60.5]` | `76.5 × 8.6` | Cradle `82.4 × 10.4`, `h = 4.0`, `-X` cable notch (`8.0 mm` LED pitch) |
+| **Simon Red / Yellow / Blue** (`111020044/45/46`) | `[-12.8, 32.3]`, `[39.75, 32.3]`, `[92.3, 32.3]` | `13.4 × 13.4` each | Horizontal `40 × 20` PCBs (`20 × 0` standoffs, `h = 6.0`); top flush w/ CoreS3 |
+| **FH206 2×6 Patch Panel** (`FH206`) | `[7.0, -11.0]` | `15.8 × 5.5` | Tight friction collar `15.8 × 5.5`, `wall = 2.2`, `h = 6.5` |
+| **Morse 8 mm RGB LED** (`104020048`) | `[-15.3, -46.0]` | `Ø8.4` | Vertical `20.4 × 40.4` cradle, `h = 5.0`, top cable notch (`12 mm`) |
+| **Morse TX Mech Keycap** (`111020049`) | `[15.2, -46.0]` | `18.6 × 18.6` | Cradle `20.4 × 20.4`, `h = 5.5`, bottom cable notch (`12 mm`) |
+| **DRV2605L Haptic Motor** (`105020011`) | `[-12.5, 8.2]` | *(underside only)* | Horizontal `42.4 × 24.4` cradle, `h = 5.0`, right cable notch (`14 mm`) |
+| **12-Key Touch Keypad** (`101020636`) | `[72.0, -33.5]` | `54.0 × 75.0` | Cradle `58.4 × 79.4`, `h = 5.5`, top cable notch (`16 mm`) |
 | **Bottom-Corner 0.96" OLED** (`104020249`) | `[68.0, 56.0]` *(bottom floor)* | `23.4 × 12.8` (`+1.0 mm` 45° outer viewing chamfer) | Interior floor cradle `43.4 × 24.4`, `h = 5.5`, `-X` cable notch (`14 mm`) |
 | **Interior Hub / EXT.IO2 Floor Mounts** | `[-66, -46]`, `[-22, -46]`, `[22, -46]`, `[66, -46]` | *(bottom floor)* | 4× Grove standoffs (`20 × 0` pitch, `h = 5.0`) |
 

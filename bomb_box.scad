@@ -45,32 +45,33 @@ inlay_font_xb = "Genos ExtraBold:style=ExtraBold";
 logo_font  = "Genos:style=Bold";
 
 /* [Module X,Y Positions from Center (mm)] */
-// Left column: VH96 Logo -> Clock -> CoreS3 -> Safe Dial + 24-LED Ring
-logo_pos      = [-68,  72.5]; // Upper-left: VH96 Genos Bold instrument badge
-clock_pos     = [-68,  56];   // Below logo: 4-digit MM:SS display (104030003)
-cores3_pos    = [-66,  13];   // Mid-left: M5Stack CoreS3 screen + LTR-553 sensor + dual mics
-dial_pos      = [-66, -49];   // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
+// --- STRICT 3-COLUMN SWISS GRID ---
+// Column 1 (left-aligned at X = -92.0 mm): VH96 Logo -> 4-Digit Clock -> CoreS3 -> Safe Dial
+logo_pos      = [-92.0,  72.5]; // Upper-left: VH96 Genos Bold badge (halign="left" at X = -92.0)
+clock_pos     = [-76.8,  56.8]; // Below logo: 4-digit MM:SS display (104030003, left edge = -92.0)
+cores3_pos    = [-66.0,  13.0]; // Mid-left: M5Stack CoreS3 (52x52 window: X=-92..-40, top=+39.0)
+dial_pos      = [-66.0, -49.0]; // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 
-// Top instrument rail (center & right): 5-LED Strip (35129) -> 10-LED Stick (31274)
+// Top instrument rail (Column 2 left = -19.5 mm -> Column 3 right = +99.0 mm)
 // Y = 60.5 aligns chevron bases (+66.3 mm) level with the VH96 underline bar (+66.15..+67.25 mm)
-led5_pos      = [-17,  60.5]; // Top-center: 5-LED RGB Strip (Kitronik 35129, 34.3x10.2 mm)
-ledstick_pos  = [ 53,  60.5]; // Top-right: 10-LED RGB Stick (104020131, 82x10 mm PCB)
+led5_pos      = [ -3.0,  60.5]; // 5-LED Kitronik ZIP Stick (35129: 33.0 mm window, left = -19.5)
+ledstick_pos  = [ 60.75, 60.5]; // 10-LED Grove Stick (104020131: 76.5 mm window, right = +99.0)
 
-// Upper-right: Horizontal Simon R/Y/B Buttons (Y = 32.3 aligns top edge +39.0 mm flush with CoreS3 top)
-btn_red_pos   = [ 16,  32.3]; // Simon Red LED button (111020044)
-btn_yel_pos   = [ 48,  32.3]; // Simon Yellow LED button (111020045)
-btn_blu_pos   = [ 80,  32.3]; // Simon Blue LED button (111020046)
+// Horizontal Simon R/Y/B Buttons (top = +39.0 flush with CoreS3; left = -19.5, right = +99.0)
+btn_red_pos   = [-12.8,  32.3]; // Simon Red LED button (111020044, 40x20 horizontal PCB)
+btn_yel_pos   = [ 39.75, 32.3]; // Simon Yellow LED button (111020045, 40x20 horizontal PCB)
+btn_blu_pos   = [ 92.3,  32.3]; // Simon Blue LED button (111020046, 40x20 horizontal PCB)
 
-// Center: FH206 2x6 Patch Panel -> Morse Beacon + Mech Keycap (aligned flush to Patch frame)
-patch_pos     = [  7, -10]; // Center: Single FH206 2x6 dual-row female header (15.7x5.4 mm)
-morse_led_pos = [-13.8, -46]; // Lower-center-left: 8mm RGB Morse LED (left edge flush with Patch inner border)
-morse_btn_pos = [ 13.7, -46]; // Lower-center-right: Grove Mech Keycap TX (right edge flush with Patch inner border)
+// Column 2: FH206 Patch Panel (frame X=-19.5..+24.5, top=+4.0) -> Morse LED (left=-19.5) & TX (right=+24.5)
+patch_pos     = [  7.0, -11.0]; // Single FH206 2x6 dual-row female header (15.7x5.4 mm)
+morse_led_pos = [-15.3, -46.0]; // 8mm Chainable RGB LED V2.0 (104020048, 20x40 mm vertical PCB!)
+morse_btn_pos = [ 15.2, -46.0]; // Grove Mech Keycap TX (111020049, 20x20 mm PCB)
 
-// Underside Haptic Motor Position (Grove DRV2605L 105020011, 20x20 mm PCB, tightly coupled to faceplate)
-haptic_pos    = [-24, -29]; // Right beside Safe Dial & CoreS3 for crisp tactile detents
+// Underside Haptic Motor (Grove DRV2605L 105020011, verified 42x24 mm PCB in open central bay)
+haptic_pos    = [-12.5,   8.2];
 
-// Bottom-right: 12-Key Capacitive Touch Keypad (101020636, 58x79 mm PCB)
-keypad_pos    = [ 72, -32];
+// Column 3: 12-Key Capacitive Touch Keypad (101020636, 58x79 mm PCB; X=+45..+99, top=+4.0 flush w/ Patch!)
+keypad_pos    = [ 72.0, -33.5];
 
 // Bottom ("Back") Plate Corner OLED Position (104020249, 0.96" I2C OLED)
 bottom_oled_pos = [68, 56]; // Rear-right corner of bottom plate, clear of corner foot & M3 boss
@@ -221,10 +222,10 @@ module patch_indicators_2d() {
 }
 
 module led5_indicators_2d() {
-    // 5 escalating slanted hazard bars above the 5-LED Strike Counter (pitch 6.16 mm)
+    // 5 escalating slanted hazard bars above 5-LED Strike Counter (exact Kitronik 6.86 mm LED pitch!)
     translate(led5_pos) {
         for (i = [0 : 4]) {
-            gx = (i - 2) * 6.16;
+            gx = (i - 2) * 6.86;
             bh = 1.6 + i * 0.9; // 1.6, 2.5, 3.4, 4.3, 5.2 mm
             bw = 3.2;
             skew = 0.30;        // Slanted hazard angle
@@ -274,12 +275,12 @@ module module_labels_2d() {
 }
 
 module vh96_logo_2d() {
-    // Sleek "VH96" Google Font (Genos Bold) nameplate + tactical underline bar
+    // Sleek "VH96" Google Font (Genos Bold) nameplate left-aligned with CoreS3 & Clock (X = -92.0)
     translate(logo_pos) {
         translate([0, 1.0])
-            text("VH96", size = 11.5, halign = "center", valign = "center", font = logo_font, spacing = 1.06);
-        // Clean 1.1 mm accent rule below text (prints cleanly with 0.4 mm nozzle)
-        translate([0, -5.8])
+            text("VH96", size = 11.5, halign = "left", valign = "center", font = logo_font, spacing = 1.06);
+        // Clean 1.1 mm accent rule below text (aligned left at X = -92.0, Y = +66.7)
+        translate([16.5, -5.8])
             square([33.0, 1.1], center = true);
     }
 }
@@ -474,13 +475,13 @@ module faceplate_cutouts() {
     translate(clock_pos)
         cube([30.4 + tol, 14.4 + tol, plate_t * 3], center = true);
 
-    // 3a. 5-LED RGB Strip (Kitronik 35129 / 03893, 34.3x10.2 mm PCB -> 30.8x8.6 mm LED window)
+    // 3a. 5-LED RGB Strip (Kitronik 35129: 34.3x10.2 mm PCB, 6.86 mm LED pitch -> 33.0x8.6 mm window)
     translate(led5_pos)
-        cube([30.8 + tol, 8.6 + tol, plate_t * 3], center = true);
+        cube([33.0 + tol, 8.6 + tol, plate_t * 3], center = true);
 
-    // 3b. 10-LED RGB Stick (104020131, 72 mm active LED span on 82x10 mm PCB)
+    // 3b. 10-LED RGB Stick (104020131: 80x10 mm PCB, 8.0 mm LED pitch -> 76.5x8.6 mm window)
     translate(ledstick_pos)
-        cube([72.4 + tol, 10.4 + tol, plate_t * 3], center = true);
+        cube([76.5 + tol, 8.6 + tol, plate_t * 3], center = true);
 
     // 4. Single FH206 Dual-Row 2x6 Female Header (15.7 x 5.4 mm body)
     translate(patch_pos)
@@ -543,22 +544,22 @@ module top_faceplate() {
             translate([cores3_pos[0], cores3_pos[1], 0])
                 rect_cradle(54.6 + tol, 54.6 + tol, wall = 2.0, h = 6.0, notch_side = "bottom", notch_w = 24);
 
-            // 4-Digit Clock standoffs (36x18 mm pitch)
+            // 4-Digit Clock retention cradle (104030003: verified 42x24 mm PCB, no corner screw holes)
             translate([clock_pos[0], clock_pos[1], 0])
-                grove_standoffs(36, 18, 5);
+                rect_cradle(42.4 + tol, 24.4 + tol, wall = 1.6, h = 5.0, notch_side = "right", notch_w = 14);
 
             // 5-LED Strip underside retention cradle (Kitronik 35129, 34.3x10.2 mm PCB, open ends for DIN/DOUT wires)
             translate([led5_pos[0], led5_pos[1], 0])
                 rect_cradle(34.6 + tol, 10.4 + tol, wall = 1.8, h = 4.0, notch_side = "both_x", notch_w = 8);
 
-            // 10-LED Stick underside retention cradle (82x10 mm PCB)
+            // 10-LED Stick underside retention cradle (104020131: 80x10 mm PCB + connector -> 82.4x10.4 mm)
             translate([ledstick_pos[0], ledstick_pos[1], 0])
                 rect_cradle(82.4 + tol, 10.4 + tol, wall = 1.8, h = 4.0, notch_side = "left", notch_w = 8);
 
-            // Simon 3x LED Buttons: vertical 20x40 mm PCBs -> 20 mm Y-pitch standoffs + side alignment ribs
+            // Simon 3x LED Buttons: horizontal 40x20 mm PCBs (20 mm X-pitch standoffs; leaves wide central bay)
             for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
                 translate([b[0], b[1], 0]) {
-                    grove_standoffs(0, 20, 6);
+                    grove_standoffs(20, 0, 6);
                 }
             }
 
@@ -576,20 +577,19 @@ module top_faceplate() {
             translate([patch_pos[0], patch_pos[1], 0])
                 rect_cradle(15.8 + tol, 5.5 + tol, wall = 2.2, h = 6.5, notch_side = "none");
 
-            // Morse LED standoffs
+            // Morse 8mm Chainable RGB LED V2.0 (104020048: verified 40x20 mm PCB, oriented VERTICALLY!)
             translate([morse_led_pos[0], morse_led_pos[1], 0])
-                grove_standoffs(20, 0, 6);
+                rect_cradle(20.4 + tol, 40.4 + tol, wall = 1.6, h = 5.0, notch_side = "top", notch_w = 12);
 
-            // Morse TX Mech Keycap cradle (20x20 mm PCB) + standoffs
+            // Morse TX Mech Keycap cradle (20x20 mm PCB)
             translate([morse_btn_pos[0], morse_btn_pos[1], 0]) {
                 rect_cradle(20.4 + tol, 20.4 + tol, wall = 1.8, h = 5.5, notch_side = "bottom", notch_w = 12);
             }
 
-            // Grove DRV2605L Haptic Motor underside mount (105020011, 20x20 mm PCB)
-            // Short 3.5 mm standoffs + snug cradle rigidly couple ERM coin motor to faceplate
+            // Grove DRV2605L Haptic Motor underside mount (105020011: verified 42x24 mm PCB!)
+            // Snug horizontal cradle in open central bay tightly couples ERM motor to faceplate
             translate([haptic_pos[0], haptic_pos[1], 0]) {
-                rect_cradle(20.4 + tol, 20.4 + tol, wall = 1.8, h = 5.0, notch_side = "top", notch_w = 12);
-                grove_standoffs(20, 0, 3.5);
+                rect_cradle(42.4 + tol, 24.4 + tol, wall = 1.4, h = 5.0, notch_side = "right", notch_w = 14);
             }
 
             // 12-Key Keypad underside retention cradle (58x79 mm PCB)
@@ -825,12 +825,12 @@ module lid() {
 // --- DIFFUSER INSERTS & PRINTED ACCESSORIES (White/Translucent PLA) ---
 // ============================================================================
 module diffuser_inserts() {
-    // 1a. 10-LED Stick diffuser bar
-    cube([72.0, 10.0, 1.2], center = true);
+    // 1a. 10-LED Stick diffuser bar (fits 76.5x8.6 mm window)
+    cube([76.1, 8.2, 1.2], center = true);
 
-    // 1b. 5-LED Strip diffuser bar (Kitronik 35129)
+    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x8.6 mm window)
     translate([-22, 16, 0])
-        cube([30.4, 8.2, 1.2], center = true);
+        cube([32.6, 8.2, 1.2], center = true);
 
     // 2. Morse 8mm LED diffuser dome
     translate([16, 20, 0]) {

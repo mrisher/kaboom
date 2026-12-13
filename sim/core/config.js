@@ -188,20 +188,20 @@
     CENTER_Y_PX: 500.0,
     PX_PER_MM: 5.461,
 
-    clock:     { x: -68.0, y:  56.0, w: 30.4, h: 14.4 },
+    clock:     { x: -76.8, y:  56.8, w: 30.4, h: 14.4 },
     cores3:    { x: -66.0, y:  13.0, w: 52.0, h: 52.0 },
     dial:      { x: -66.0, y: -49.0, ringR: 19.0, knobD: 22.0 },
-    led5:      { x: -17.0, y:  60.5, w: 30.8, h:  8.6, count: 5 },
-    led10:     { x:  53.0, y:  60.5, w: 72.4, h: 10.4, count: 10 },
+    led5:      { x:  -3.0, y:  60.5, w: 33.0, h:  8.6, count: 5 },
+    led10:     { x:  60.75, y: 60.5, w: 76.5, h:  8.6, count: 10 },
     simonBtns: [
-      { id: 0, name: 'RED',    color: '#ef4444', x: 16.0, y: 32.3, w: 13.4, h: 13.4 },
-      { id: 1, name: 'YELLOW', color: '#facc15', x: 48.0, y: 32.3, w: 13.4, h: 13.4 },
-      { id: 2, name: 'BLUE',   color: '#3b82f6', x: 80.0, y: 32.3, w: 13.4, h: 13.4 },
+      { id: 0, name: 'RED',    color: '#ef4444', x: -12.8, y: 32.3, w: 13.4, h: 13.4 },
+      { id: 1, name: 'YELLOW', color: '#facc15', x:  39.75, y: 32.3, w: 13.4, h: 13.4 },
+      { id: 2, name: 'BLUE',   color: '#3b82f6', x:  92.3, y: 32.3, w: 13.4, h: 13.4 },
     ],
-    patch:     { x:   7.0, y: -10.0, w: 15.8, h:  5.5, pitch: 2.54, cols: 6, rows: 2 },
-    morseLed:  { x: -13.8, y: -46.0, d:  8.4 },
-    morseBtn:  { x:  13.7, y: -46.0, w: 18.6, h: 18.6 },
-    keypad:    { x:  72.0, y: -32.0, w: 54.0, h: 75.0 },
+    patch:     { x:   7.0, y: -11.0, w: 15.8, h:  5.5, pitch: 2.54, cols: 6, rows: 2 },
+    morseLed:  { x: -15.3, y: -46.0, d:  8.4 },
+    morseBtn:  { x:  15.2, y: -46.0, w: 18.6, h: 18.6 },
+    keypad:    { x:  72.0, y: -33.5, w: 54.0, h: 75.0 },
   };
 
   const GamePhase = Object.freeze({
