@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, rotary_knob, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, rotary_knob, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -877,33 +877,37 @@ module rotary_knob(print_orientation = false) {
 }
 
 // ============================================================================
-// --- DIFFUSER INSERTS & PRINTED ACCESSORIES (White/Translucent PLA) ---
+// --- DIFFUSER INSERTS & PRINTED ACCESSORIES (All Flush on Z=0, White PLA) ---
 // ============================================================================
 module diffuser_inserts() {
-    // 1a. 10-LED Stick diffuser bar (fits 76.5x8.6 mm window)
-    cube([76.1, 8.2, 1.2], center = true);
+    // 1a. 10-LED Stick diffuser bar (fits 76.5x8.6 mm window, 1.2 mm thick)
+    translate([0, 0, 0.6])
+        cube([76.1, 8.2, 1.2], center = true);
 
-    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x8.6 mm window)
-    translate([-22, 16, 0])
+    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x8.6 mm window, 1.2 mm thick)
+    translate([-22, 16, 0.6])
         cube([32.6, 8.2, 1.2], center = true);
 
-    // 2. Morse 8mm LED diffuser dome
+    // 2. Morse 8mm LED diffuser dome (flat base on Z=0, 1.2 mm flange + hemisphere dome)
     translate([16, 20, 0]) {
-        cylinder(h = 1.2, d = 10.5, center = true);
-        translate([0, 0, 1.2]) sphere(d = 8.1);
+        cylinder(h = 1.2, d = 10.5);
+        intersection() {
+            translate([0, 0, 1.2]) sphere(d = 8.1);
+            translate([0, 0, 5.0]) cube([12, 12, 10.0], center = true);
+        }
     }
 
     // 3. 24-LED Ring translucent underside diffuser ring (sits between faceplate & Circular LED PCB)
     translate([0, 62, 0])
         difference() {
-            cylinder(h = 0.8, d = 44.6, center = true);
-            cylinder(h = 1.2, d = 32.0, center = true);
+            cylinder(h = 0.8, d = 44.6);
+            translate([0, 0, -0.2]) cylinder(h = 1.2, d = 32.0);
         }
 
     // 4. 4x Printable Corner Feet pucks (glue into bottom_box corner recesses if not using rubber dots)
     for (i = [0 : 3]) {
         translate([-24 + i * 16, -20, 0])
-            cylinder(h = 3.5, d = 11.8, center = true);
+            cylinder(h = 3.5, d = 11.8);
     }
 }
 
@@ -1009,10 +1013,20 @@ if (part == "assembly") {
     if (show_annotations) %ghost_mockups(plate_t);
 } else if (part == "faceplate_inlays") {
     faceplate_inlays();
+} else if (part == "faceplate_print_base") {
+    // Pre-flipped 180° face-down (cosmetic face & inlay pockets flush at Z=0 on PEI plate!)
+    translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+} else if (part == "faceplate_print_inlay") {
+    // Pre-flipped 180° face-down (matches faceplate_print_base at Z=0..0.6 mm!)
+    translate([0, 0, plate_t]) rotate([180, 0, 0]) faceplate_inlays();
 } else if (part == "bottom_box") {
     bottom_box();
 } else if (part == "lid") {
     lid();
+} else if (part == "lid_print") {
+    // Pre-flipped 180° top-down (flat roof flush at Z=0, 100% support-free!)
+    translate([0, 0, lid_step_h + plate_t + lid_inner_h + lid_wall_t])
+        rotate([180, 0, 0]) lid();
 } else if (part == "rotary_knob") {
     // Exported top-face-down for 100% support-free printing on Bambu PEI plate
     rotary_knob(true);

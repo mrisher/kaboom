@@ -129,6 +129,8 @@ def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (F
 
 if __name__ == "__main__":
     pairs = [
+        ("vh96_faceplate_base_facedown.stl", "vh96_faceplate_inlay_facedown.stl", "vh96_faceplate_dualcolor_facedown.3mf",
+         "VH96 Dual-Color Faceplate (Pre-Flipped Face-Down)", "VH96_Faceplate_DualColor"),
         ("vh96_test_base.stl", "vh96_test_inlay.stl", "vh96_bambu_dualcolor_test.3mf",
          "VH96 Dual-Color Bambu Test Coupon (Face-Down)", "VH96_DualColor_Test"),
         ("vh96_font_test_base.stl", "vh96_font_test_inlay.stl", "vh96_small_font_tests.3mf",
