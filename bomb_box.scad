@@ -195,29 +195,31 @@ module patch_indicators_2d() {
                 offset(r = 0.5) square([41.0, 27.0], center = true);
             }
 
-        // Fanned pin leaders + crisp 4.6 mm JetBrains Mono Bold numbers 1..6 (Row 0xA top, Row 0xB bottom)
+        // Fanned pin leaders + crisp 4.6 mm JetBrains Mono Bold labels
+        // Top Row (TX): 0..5, Bottom Row (RX): A..F
         // FH206 pins are 2.54 mm pitch -> x = -6.35 .. +6.35
-        // Numbers shifted +1.6 mm right (pitch 4.3 mm -> x = -9.15 .. +12.35) to give 0xA/0xB generous room
+        // Labels shifted +1.6 mm right (pitch 4.3 mm -> x = -9.15 .. +12.35) to give TX/RX generous breathing room
+        rx_labels = ["A", "B", "C", "D", "E", "F"];
         for (col = [0 : 5]) {
             pin_x = (col - 2.5) * 2.54;
             lbl_x = 1.6 + (col - 2.5) * 4.3;
 
-            // Top Row (0xA) leader tick + column number
+            // Top Row (TX) leader tick + column digit 0..5
             line_2d([pin_x, 3.8], [lbl_x, 6.8], w = 0.85);
             translate([lbl_x, 10.3])
-                text(str(col + 1), size = 4.6, halign = "center", valign = "center", font = inlay_font);
+                text(str(col), size = 4.6, halign = "center", valign = "center", font = inlay_font);
 
-            // Bottom Row (0xB) leader tick + column number
+            // Bottom Row (RX) leader tick + column letter A..F
             line_2d([pin_x, -3.8], [lbl_x, -6.8], w = 0.85);
             translate([lbl_x, -10.3])
-                text(str(col + 1), size = 4.6, halign = "center", valign = "center", font = inlay_font);
+                text(rx_labels[col], size = 4.6, halign = "center", valign = "center", font = inlay_font);
         }
 
-        // "0xA" in upper-left corner and "0xB" in lower-left corner (JetBrains Mono Bold 4.6 mm)
-        translate([-18.4, 10.3])
-            text("0xA", size = 4.6, halign = "center", valign = "center", font = inlay_font, spacing = 1.06);
-        translate([-18.4, -10.3])
-            text("0xB", size = 4.6, halign = "center", valign = "center", font = inlay_font, spacing = 1.06);
+        // "TX" in upper-left corner and "RX" in lower-left corner (JetBrains Mono Bold 4.6 mm)
+        translate([-19.2, 10.3])
+            text("TX", size = 4.6, halign = "center", valign = "center", font = inlay_font, spacing = 1.06);
+        translate([-19.2, -10.3])
+            text("RX", size = 4.6, halign = "center", valign = "center", font = inlay_font, spacing = 1.06);
     }
 }
 

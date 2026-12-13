@@ -206,9 +206,38 @@ function testHardModeThreeStrikeCap() {
   console.log('PASS testHardModeThreeStrikeCap');
 }
 
+function testBootFaultWhenWiresPresent() {
+  assert.strictEqual(BombSim.pinName(0), 'TX-0');
+  assert.strictEqual(BombSim.pinName(5), 'TX-5');
+  assert.strictEqual(BombSim.pinName(6), 'RX-A');
+  assert.strictEqual(BombSim.pinName(11), 'RX-F');
+
+  const engine = BombSim.createGameEngine(0x12345678, BombSim.DifficultyId.NORMAL);
+  const inp = BombSim.createInputState();
+  const out = BombSim.createOutputState();
+
+  // Pre-place a leftover wire before opening lid
+  inp.patchBridges.push({ fromPin: 0, toPin: 6 });
+  inp.lidClosed = false;
+  step(engine, inp, out, 10);
+  assert.strictEqual(engine.phase, BombSim.GamePhase.BOOT_FAULT);
+  assert.strictEqual(engine.strikes, 0);
+  assert.strictEqual(engine.remainingMs, engine.config.difficulty.initialTimeMs);
+  assert.strictEqual(out.clockText, '----');
+
+  // Remove the leftover wire -> arms cleanly into RUNNING!
+  inp.patchBridges.length = 0;
+  inp.patchRemoved = { fromPin: 0, toPin: 6 };
+  step(engine, inp, out, 2);
+  assert.strictEqual(engine.phase, BombSim.GamePhase.RUNNING);
+  assert.strictEqual(engine.strikes, 0);
+  console.log('PASS testBootFaultWhenWiresPresent');
+}
+
 testPatchCollisionFreedom300Seeds();
 testFullDefusalAtDifficulty(BombSim.DifficultyId.EASY,   0x10101010);
 testFullDefusalAtDifficulty(BombSim.DifficultyId.NORMAL, 0xCAFEBABE);
 testFullDefusalAtDifficulty(BombSim.DifficultyId.HARD,   0xDEADBEEF);
 testHardModeThreeStrikeCap();
+testBootFaultWhenWiresPresent();
 console.log('ALL MULTI-DIFFICULTY TESTS PASSED!');

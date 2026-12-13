@@ -245,6 +245,28 @@
         return;
       }
 
+      if (d.phase === Phase.BOOT_FAULT) {
+        const pulse = Math.floor(t / 350) % 2 === 0;
+        ctx.fillStyle = pulse ? '#240905' : '#140402';
+        ctx.fillRect(0, 0, 320, 240);
+        drawGrid('rgba(245, 158, 11, 0.16)');
+        ctx.strokeStyle = pulse ? '#f59e0b' : '#dc2626';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(12, 12, 296, 216);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 26px Menlo, monospace';
+        ctx.fillText('FAULT:', 160, 88);
+        ctx.fillStyle = '#fef2f2';
+        ctx.font = 'bold 18px Menlo, monospace';
+        ctx.fillText('Remove patchbay wires', 160, 128);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '12px Menlo, monospace';
+        ctx.fillText('CLEAR TX / RX BUS TO ARM', 160, 174);
+        drawScanlines();
+        return;
+      }
+
       if (d.transitionMs > 0) {
         drawGlitch(t);
         drawScanlines();
@@ -302,7 +324,7 @@
         ctx.textAlign = 'right';
         ctx.fillStyle = '#64748b';
         ctx.font = '12px Menlo, monospace';
-        ctx.fillText(d.patchProbed ? (d.patchProbePulled ? 'PROBE: PULLED' : 'PROBE: LIVE') : '0xA / 0xB', 306, 28);
+        ctx.fillText(d.patchProbed ? (d.patchProbePulled ? 'PROBE: PULLED' : 'PROBE: LIVE') : 'TX / RX', 306, 28);
 
         ctx.strokeStyle = waveCol;
         ctx.lineWidth = 3;

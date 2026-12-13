@@ -82,7 +82,7 @@
 
       // Dev / GM helper: skip straight to any stage (0..5) for playtesting
       jumpToStage(targetStage) {
-        if (this.phase === Phase.ARMED_CLOSED) this.phase = Phase.RUNNING;
+        if (this.phase === Phase.ARMED_CLOSED || this.phase === Phase.BOOT_FAULT) this.phase = Phase.RUNNING;
         this.stage = Math.max(Stage.PATCH, Math.min(Stage.VOICE_PIN, targetStage));
         this.patch.solved  = this.stage > Stage.PATCH;
         this.simon.solved  = this.stage > Stage.SIMON;
@@ -125,11 +125,18 @@
         // --- ARMED_CLOSED ---
         if (this.phase === Phase.ARMED_CLOSED) {
           if (!inp.lidClosed) {
-            this.phase = Phase.RUNNING;
-            this.transitionMs = 280;
-            out.soundCue = Sfx.ARM_OPEN;
-            out.hapticCue = Haptic.RELAY_CLACK;
-            out.eventLog.push(`LID OPENED -> Armed [${diff.name}] (${this.config.modelLot})`);
+            if (inp.patchBridges.length > 0) {
+              this.phase = Phase.BOOT_FAULT;
+              out.soundCue = Sfx.STRIKE;
+              out.hapticCue = Haptic.WARNING;
+              out.eventLog.push('FAULT: Remove patchbay wires before arming!');
+            } else {
+              this.phase = Phase.RUNNING;
+              this.transitionMs = 280;
+              out.soundCue = Sfx.ARM_OPEN;
+              out.hapticCue = Haptic.RELAY_CLACK;
+              out.eventLog.push(`LID OPENED -> Armed [${diff.name}] (${this.config.modelLot})`);
+            }
           } else {
             out.clockText = '----';
             out.clockColon = false;
@@ -147,6 +154,32 @@
         }
 
         this.wasLidClosed = inp.lidClosed;
+
+        // --- BOOT_FAULT (Jumpers present on TX/RX at boot) ---
+        if (this.phase === Phase.BOOT_FAULT) {
+          if (inp.patchBridges.length === 0) {
+            this.phase = Phase.RUNNING;
+            this.transitionMs = 280;
+            out.coreDisplay.phase = Phase.RUNNING;
+            out.soundCue = Sfx.ARM_OPEN;
+            out.hapticCue = Haptic.RELAY_CLACK;
+            out.eventLog.push(`PATCHBAY CLEARED -> Armed [${diff.name}] (${this.config.modelLot})`);
+          } else {
+            const flash = Math.floor(this.elapsedMs / 350) % 2 === 0;
+            out.clockText = '----';
+            out.clockColon = false;
+            out.clockBlink = true;
+            for (let i = 0; i < 5; i++) out.stripRgb[i] = flash ? [255, 110, 15] : [60, 10, 5];
+            for (let i = 5; i < 15; i++) out.stripRgb[i] = [0, 0, 0];
+            out.simonLed = [0, 0, 0];
+            out.ringLed.fill(0);
+            out.morseLedRgb = [0, 0, 0];
+            out.morseBtnLedRgb = [0, 0, 0];
+            out.bottomOled.visible = false;
+            out.coreDisplay.phase = Phase.BOOT_FAULT;
+            return;
+          }
+        }
 
         // --- DEFUSED / EXPLODED ---
         if (this.phase === Phase.DEFUSED || this.phase === Phase.EXPLODED) {

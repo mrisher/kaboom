@@ -177,6 +177,7 @@ enum class GamePhase : uint8_t {
   RUNNING      = 1,
   DEFUSED      = 2,
   EXPLODED     = 3,
+  BOOT_FAULT   = 4,
 };
 
 enum class StageId : uint8_t {
@@ -222,7 +223,7 @@ struct Rgb {
 };
 
 struct PatchBridge {
-  int8_t fromPin; // 0..5 = 0xA1..0xA6, 6..11 = 0xB1..0xB6
+  int8_t fromPin; // 0..5 = TX-0..TX-5, 6..11 = RX-A..RX-F
   int8_t toPin;
 };
 

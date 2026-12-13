@@ -8,10 +8,11 @@
 
   const BombSim = (root.BombSim = root.BombSim || {});
 
-  // Pin encoding: 0..5 = 0xA1..0xA6, 6..11 = 0xB1..0xB6
+  // Pin encoding: 0..5 = TX-0..TX-5, 6..11 = RX-A..RX-F
+  const RX_LETTERS = 'ABCDEF';
   function pinName(pinIdx) {
     if (pinIdx < 0 || pinIdx > 11) return '--';
-    return pinIdx < 6 ? ('0xA' + (pinIdx + 1)) : ('0xB' + (pinIdx - 5));
+    return pinIdx < 6 ? ('TX-' + pinIdx) : ('RX-' + RX_LETTERS[pinIdx - 6]);
   }
 
   function sameBridge(a, b) {
@@ -73,7 +74,7 @@
     const baseProbeCol = seriesNum - 1; // 1..4
     const errata1ProbeShift = diff.patchAllowErrata1 && netOn;
     const probeCol = baseProbeCol + (errata1ProbeShift ? 2 : 0); // 1..6
-    const probeBridge = { fromPin: probeCol - 1, toPin: (probeCol - 1) + 6 }; // 0xA[c] - 0xB[c]
+    const probeBridge = { fromPin: probeCol - 1, toPin: (probeCol - 1) + 6 }; // TX-[c] - RX-[A..F]
 
     // Live CoreS3 Reading triggered when Probe #1 is plugged
     const reading = BombSim.PATCH_READINGS[rng.range(0, BombSim.PATCH_READINGS.length)];

@@ -35,7 +35,7 @@
   const serialLog = document.getElementById('serial-log');
   const hapticBadge = document.getElementById('haptic-badge');
 
-  // Populate quick socket dropdowns (0xA1..0xA6, 0xB1..0xB6)
+  // Populate quick socket dropdowns (TX-0..TX-5, RX-A..RX-F)
   for (let p = 0; p < 12; p++) {
     const label = BombSim.pinName(p);
     selPinA.add(new Option(label, String(p)));
@@ -109,7 +109,7 @@
     if (inp.patchBridges.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'wire-empty';
-      empty.textContent = 'Patchboard empty — click 2 sockets on 0xA/0xB or use quick patch below.';
+      empty.textContent = 'Patchboard empty — click 2 sockets on TX/RX or use quick patch below.';
       wireTray.appendChild(empty);
       return;
     }

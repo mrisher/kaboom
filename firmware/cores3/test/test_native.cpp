@@ -356,12 +356,39 @@ static void dumpParitySummary(uint32_t seed, DifficultyId diff, const char* labe
   );
 }
 
+static void testBootFaultWhenWiresPresent() {
+  std::printf("=== Suite 3b: Boot Fault When Patchbay Wires Present ===\n");
+  GameEngine eng;
+  BombInputs inp;
+  BombOutputs out;
+  eng.reset(0x12345678u, DifficultyId::NORMAL);
+
+  // Pre-place leftover jumper before opening lid
+  inp.patchBridges[0] = { 0, 6 };
+  inp.patchBridgeCount = 1;
+  inp.lidClosed = false;
+  for (int i = 0; i < 10; ++i) stepEngine(eng, inp, out, 20);
+  check(eng.phase == GamePhase::BOOT_FAULT, "lid open with patch wires -> BOOT_FAULT");
+  check(eng.strikes == 0, "BOOT_FAULT adds 0 strikes");
+  check(eng.remainingMs == eng.config.difficulty.initialTimeMs, "BOOT_FAULT pauses countdown");
+  check(std::strcmp(out.clockText, "----") == 0, "BOOT_FAULT blanks clock to ----");
+
+  // Remove leftover jumper -> automatically arms into RUNNING
+  inp.patchBridgeCount = 0;
+  inp.hasPatchRemoved = true;
+  inp.patchRemoved = { 0, 6 };
+  stepEngine(eng, inp, out, 20);
+  check(eng.phase == GamePhase::RUNNING, "clearing patchbay wires -> RUNNING");
+  check(eng.strikes == 0, "clearing leftover wire triggers 0 strikes");
+}
+
 int main() {
   testInvariants300Seeds();
   runFullDefusal(0x10101010u, DifficultyId::EASY,   "EASY");
   runFullDefusal(0xCAFEBABEu, DifficultyId::NORMAL, "NORMAL");
   runFullDefusal(0xDEADBEEFu, DifficultyId::HARD,   "HARD");
   testHardStrikeCapAndImu();
+  testBootFaultWhenWiresPresent();
 
   std::printf("\n=== Suite 4: Bit-Exact JS/C++ Parity Vectors ===\n");
   dumpParitySummary(0x10101010u, DifficultyId::EASY,   "EASY");

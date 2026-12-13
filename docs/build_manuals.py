@@ -432,10 +432,10 @@ def render_patch_section(ed):
         errata1 = ""
         action_col_th = ""
         rows = f"""
-      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><code>0xA6 – 0xB6</code></td><td><code>0xA1 – 0xB1</code></td></tr>
-      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><code>0xA1 – 0xA5</code></td><td><code>0xA2 – 0xA6</code></td></tr>
-      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><code>0xB2 – 0xB5</code></td><td><code>0xB1 – 0xB6</code></td></tr>
-      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><code>0xA5 – 0xB1</code></td><td><code>0xA4 – 0xB6</code></td></tr>
+      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><code>TX-5 – RX-F</code></td><td><code>TX-0 – RX-A</code></td></tr>
+      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><code>TX-0 – TX-4</code></td><td><code>TX-1 – TX-5</code></td></tr>
+      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><code>RX-B – RX-E</code></td><td><code>RX-A – RX-F</code></td></tr>
+      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><code>TX-4 – RX-A</code></td><td><code>TX-3 – RX-F</code></td></tr>
         """
         step2_intro = (
             "Once the Probe Lead is seated, the Diagnostic Monitor oscilloscope updates immediately. "
@@ -447,15 +447,15 @@ def render_patch_section(ed):
         errata1 = """
   <div class="errata">
     <b class="tag">Field Bulletin (NET+):</b> If <b><code>NET+</code></b> is active on the Underside Data Plate, shift the Probe Lead <b>two columns to the right</b>.<br/>
-    <i>Example:</i> <code>MK2</code> &rarr; <code>0xA3–0xB3</code> &middot; <code>MK3</code> &rarr; <code>0xA4–0xB4</code> &middot; <code>MK4</code> &rarr; <code>0xA5–0xB5</code> &middot; <code>MK5</code> &rarr; <code>0xA6–0xB6</code>.
+    <i>Example:</i> <code>MK2</code> &rarr; <code>TX-2–RX-C</code> &middot; <code>MK3</code> &rarr; <code>TX-3–RX-D</code> &middot; <code>MK4</code> &rarr; <code>TX-4–RX-E</code> &middot; <code>MK5</code> &rarr; <code>TX-5–RX-F</code>.
   </div>
         """
         action_col_th = "<th>Probe Lead Action</th>"
         rows = f"""
-      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><b>LEAVE</b> seated</td><td><code>0xA6 – 0xB6</code></td><td><code>0xA1 – 0xB1</code></td></tr>
-      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><b>PULL FIRST</b></td><td><code>0xA1 – 0xA5</code></td><td><code>0xA2 – 0xA6</code></td></tr>
-      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><b>LEAVE</b> seated</td><td><code>0xB2 – 0xB5</code></td><td><code>0xB1 – 0xB6</code></td></tr>
-      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><b>PULL FIRST</b></td><td><code>0xA5 – 0xB1</code></td><td><code>0xA4 – 0xB6</code></td></tr>
+      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><b>LEAVE</b> seated</td><td><code>TX-5 – RX-F</code></td><td><code>TX-0 – RX-A</code></td></tr>
+      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><b>PULL FIRST</b></td><td><code>TX-0 – TX-4</code></td><td><code>TX-1 – TX-5</code></td></tr>
+      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><b>LEAVE</b> seated</td><td><code>RX-B – RX-E</code></td><td><code>RX-A – RX-F</code></td></tr>
+      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><b>PULL FIRST</b></td><td><code>TX-4 – RX-A</code></td><td><code>TX-3 – RX-F</code></td></tr>
         """
         step2_intro = (
             "Once the Probe Lead is seated, the Diagnostic Monitor oscilloscope updates immediately. "
@@ -468,14 +468,14 @@ def render_patch_section(ed):
         """
 
     return f"""
-  <h2>Diagnostic Bus &amp; Jumper Shunts (0xA / 0xB)</h2>
-  <p><i>Applies when the Diagnostic Monitor displays a live oscilloscope grid (<code>AWAITING PROBE</code>).</i> The <code>0xA</code>/<code>0xB</code> jumper bus begins <b>empty</b>. First bridge the <b>Probe Lead</b> to trigger a live diagnostic reading, then complete the circuit with the <b>Shunt Lead</b>.</p>
+  <h2>Diagnostic Bus &amp; Jumper Shunts (TX / RX)</h2>
+  <p><i>Applies when the Diagnostic Monitor displays a live oscilloscope grid (<code>AWAITING PROBE</code>).</i> The <code>TX</code> (<code>0–5</code>) / <code>RX</code> (<code>A–F</code>) jumper bus begins <b>empty</b>. First bridge the <b>Probe Lead</b> to trigger a live diagnostic reading, then complete the circuit with the <b>Shunt Lead</b>.</p>
 
   <h3>Initial Probe Lead</h3>
   <table>
     <thead><tr><th>Underside Data Plate Model</th><th><code>MK2</code></th><th><code>MK3</code></th><th><code>MK4</code></th><th><code>MK5</code></th></tr></thead>
     <tbody>
-      <tr><td><b>Probe Lead Bridge</b></td><td><code>0xA1 – 0xB1</code></td><td><code>0xA2 – 0xB2</code></td><td><code>0xA3 – 0xB3</code></td><td><code>0xA4 – 0xB4</code></td></tr>
+      <tr><td><b>Probe Lead Bridge</b></td><td><code>TX-0 – RX-A</code></td><td><code>TX-1 – RX-B</code></td><td><code>TX-2 – RX-C</code></td><td><code>TX-3 – RX-D</code></td></tr>
     </tbody>
   </table>
   {errata1}

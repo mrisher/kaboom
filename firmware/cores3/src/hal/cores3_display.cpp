@@ -61,6 +61,25 @@ void CoreS3Display::render(const CoreDisplayState& d) {
     return;
   }
 
+  if (d.phase == GamePhase::BOOT_FAULT) {
+    const bool pulse = ((d.elapsedMs / 350u) % 2u) == 0;
+    canvas.fillSprite(pulse ? 0x2040 : 0x1020);
+    canvas.drawRect(10, 10, 300, 220, pulse ? COL_AMBER : COL_RED);
+    canvas.drawRect(11, 11, 298, 218, pulse ? COL_AMBER : COL_RED);
+    canvas.setTextDatum(MC_DATUM);
+    canvas.setTextColor(COL_RED);
+    canvas.setTextSize(3);
+    canvas.drawString("FAULT:", 160, 82);
+    canvas.setTextColor(COL_WHITE);
+    canvas.setTextSize(2);
+    canvas.drawString("Remove patchbay wires", 160, 126);
+    canvas.setTextColor(COL_AMBER);
+    canvas.setTextSize(1.5);
+    canvas.drawString("CLEAR TX / RX BUS TO ARM", 160, 174);
+    canvas.pushSprite(0, 0);
+    return;
+  }
+
   if (d.transitionMs > 0) {
     drawGlitch(d.elapsedMs);
     canvas.pushSprite(0, 0);
@@ -116,7 +135,7 @@ void CoreS3Display::render(const CoreDisplayState& d) {
     canvas.setTextDatum(TR_DATUM);
     canvas.setTextColor(COL_SLATE);
     canvas.setTextSize(1.5);
-    canvas.drawString(d.patchProbed ? (d.patchProbePulled ? "PROBE:PULLED" : "PROBE:LIVE") : "0xA / 0xB", 306, 16);
+    canvas.drawString(d.patchProbed ? (d.patchProbePulled ? "PROBE:PULLED" : "PROBE:LIVE") : "TX / RX", 306, 16);
 
     int prevX = 14, prevY = 128;
     for (int x = 14; x <= 306; x += 4) {

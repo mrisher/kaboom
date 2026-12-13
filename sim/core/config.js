@@ -209,6 +209,7 @@
     RUNNING:      1,
     DEFUSED:      2,
     EXPLODED:     3,
+    BOOT_FAULT:   4,
   });
 
   const StageId = Object.freeze({
@@ -251,10 +252,10 @@
 
   // Stage 1: Live Multimeter Bus Readings revealed once Probe #1 is plugged
   const PATCH_READINGS = [
-    { id: 0, code: '48V SPIKE',   leaveDefault: true,  primary: [5, 11],  fallback: [0, 6]  }, // 0xA6-0xB6 (fb 0xA1-0xB1)
-    { id: 1, code: 'FLATLINE',    leaveDefault: false, primary: [0, 4],   fallback: [1, 5]  }, // 0xA1-0xA5 (fb 0xA2-0xA6)
-    { id: 2, code: 'SQUARE SYNC', leaveDefault: true,  primary: [7, 10],  fallback: [6, 11] }, // 0xB2-0xB5 (fb 0xB1-0xB6)
-    { id: 3, code: 'PHASE DRIFT', leaveDefault: false, primary: [4, 6],   fallback: [3, 11] }, // 0xA5-0xB1 (fb 0xA4-0xB6)
+    { id: 0, code: '48V SPIKE',   leaveDefault: true,  primary: [5, 11],  fallback: [0, 6]  }, // TX-5-RX-F (fb TX-0-RX-A)
+    { id: 1, code: 'FLATLINE',    leaveDefault: false, primary: [0, 4],   fallback: [1, 5]  }, // TX-0-TX-4 (fb TX-1-TX-5)
+    { id: 2, code: 'SQUARE SYNC', leaveDefault: true,  primary: [7, 10],  fallback: [6, 11] }, // RX-B-RX-E (fb RX-A-RX-F)
+    { id: 3, code: 'PHASE DRIFT', leaveDefault: false, primary: [4, 6],   fallback: [3, 11] }, // TX-4-RX-A (fb TX-3-RX-F)
   ];
 
   // Stage 2: 16 Schematic Board Stamps (0..5 EASY/NORMAL, 0..15 HARD)

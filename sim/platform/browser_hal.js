@@ -140,7 +140,7 @@
 
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 6; col++) {
-        const pinIdx = row * 6 + col; // 0..5 = 0xA1..0xA6, 6..11 = 0xB1..0xB6
+        const pinIdx = row * 6 + col; // 0..5 = TX-0..TX-5, 6..11 = RX-A..RX-F
         const pinX = L.patch.x + (col - 2.5) * L.patch.pitch;
         const pinY = L.patch.y + (row === 0 ? 1.27 : -1.27);
         const cx = L.CENTER_X_PX + pinX * L.PX_PER_MM;

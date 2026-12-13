@@ -1,5 +1,5 @@
 // ============================================================================
-// sim/core/puzzle_patch.js — Stage 1: Live Multimeter Probing (0xA / 0xB)
+// sim/core/puzzle_patch.js — Stage 1: Live Multimeter Probing (TX / RX)
 // Step 1: Plug Probe #1 -> CoreS3 oscilloscope reveals live bus reading!
 // Step 2: Follow Leave/Pull rule (+ Errata 2 on SER+) and plug Shunt #2!
 // ============================================================================

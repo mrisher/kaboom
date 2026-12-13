@@ -37,17 +37,17 @@
       </div>
 
       <div class="manual-section">
-        <h4>Stage 1 — Live Multimeter Probing (<code>0xA</code> / <code>0xB</code>)</h4>
-        <p><b>Step 1 — Plug Probe #1:</b> <code>MK2</code>→<code>0xA1–0xB1</code> · <code>MK3</code>→<code>0xA2–0xB2</code> · <code>MK4</code>→<code>0xA3–0xB3</code> · <code>MK5</code>→<code>0xA4–0xB4</code>.</p>
-        ${diff.patchAllowErrata1 ? `<div class="errata-box"><b>Errata 1:</b> If <b>NET+</b> on bottom OLED, shift Probe #1 <b>+2 columns right</b> (e.g., MK4 → <code>0xA5–0xB5</code>).</div>` : ''}
+        <h4>Stage 1 — Live Multimeter Probing (<code>TX</code> / <code>RX</code>)</h4>
+        <p><b>Step 1 — Plug Probe #1:</b> <code>MK2</code>→<code>TX-0–RX-A</code> · <code>MK3</code>→<code>TX-1–RX-B</code> · <code>MK4</code>→<code>TX-2–RX-C</code> · <code>MK5</code>→<code>TX-3–RX-D</code>.</p>
+        ${diff.patchAllowErrata1 ? `<div class="errata-box"><b>Errata 1:</b> If <b>NET+</b> on bottom OLED, shift Probe #1 <b>+2 columns right</b> (e.g., MK4 → <code>TX-4–RX-E</code>).</div>` : ''}
         <p><b>Step 2 — Read Live CoreS3 Oscilloscope &amp; Shunt:</b></p>
         <table class="mini-table">
           <thead><tr><th>CoreS3 Reading</th><th>Probe #1</th><th>Shunt #2 (Fallback)</th></tr></thead>
           <tbody>
-            <tr><td><b>48V SPIKE</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : 'LEAVE'}</td><td><code>0xA6–0xB6</code> (<code>0xA1–0xB1</code>)</td></tr>
-            <tr><td><b>FLATLINE</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : '<b>PULL FIRST</b>'}</td><td><code>0xA1–0xA5</code> (<code>0xA2–0xA6</code>)</td></tr>
-            <tr><td><b>SQUARE SYNC</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : 'LEAVE'}</td><td><code>0xB2–0xB5</code> (<code>0xB1–0xB6</code>)</td></tr>
-            <tr><td><b>PHASE DRIFT</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : '<b>PULL FIRST</b>'}</td><td><code>0xA5–0xB1</code> (<code>0xA4–0xB6</code>)</td></tr>
+            <tr><td><b>48V SPIKE</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : 'LEAVE'}</td><td><code>TX-5–RX-F</code> (<code>TX-0–RX-A</code>)</td></tr>
+            <tr><td><b>FLATLINE</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : '<b>PULL FIRST</b>'}</td><td><code>TX-0–TX-4</code> (<code>TX-1–TX-5</code>)</td></tr>
+            <tr><td><b>SQUARE SYNC</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : 'LEAVE'}</td><td><code>RX-B–RX-E</code> (<code>RX-A–RX-F</code>)</td></tr>
+            <tr><td><b>PHASE DRIFT</b></td><td>${diff.patchAlwaysLeaveProbe ? 'LEAVE' : '<b>PULL FIRST</b>'}</td><td><code>TX-4–RX-A</code> (<code>TX-3–RX-F</code>)</td></tr>
           </tbody>
         </table>
         ${diff.patchAllowErrata2 ? `<div class="errata-box" style="margin-top:5px"><b>Errata 2:</b> If <b>SER+</b> on bottom OLED, <b>REVERSE</b> the Leave / Pull rule! Use Fallback pins if Probe #1 stays in and occupies a Shunt #2 pin.</div>` : ''}

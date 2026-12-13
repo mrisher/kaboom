@@ -43,7 +43,7 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
 }
 
 void GameEngine::jumpToStage(StageId targetStage) {
-  if (phase == GamePhase::ARMED_CLOSED) phase = GamePhase::RUNNING;
+  if (phase == GamePhase::ARMED_CLOSED || phase == GamePhase::BOOT_FAULT) phase = GamePhase::RUNNING;
   stage = targetStage;
   const uint8_t t = static_cast<uint8_t>(targetStage);
   patch.solved = t > 0;
@@ -84,10 +84,16 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   // --- ARMED_CLOSED ---
   if (phase == GamePhase::ARMED_CLOSED) {
     if (!inp.lidClosed) {
-      phase = GamePhase::RUNNING;
-      transitionMs = 280;
-      out.soundCue = SoundEffect::ARM_OPEN;
-      out.hapticCue = HapticEffect::RELAY_CLACK;
+      if (inp.patchBridgeCount > 0) {
+        phase = GamePhase::BOOT_FAULT;
+        out.soundCue = SoundEffect::STRIKE;
+        out.hapticCue = HapticEffect::WARNING;
+      } else {
+        phase = GamePhase::RUNNING;
+        transitionMs = 280;
+        out.soundCue = SoundEffect::ARM_OPEN;
+        out.hapticCue = HapticEffect::RELAY_CLACK;
+      }
     } else {
       std::strcpy(out.clockText, "----");
       out.clockColon = false;
@@ -105,6 +111,31 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   }
 
   wasLidClosed = inp.lidClosed;
+
+  // --- BOOT_FAULT (Jumpers present on TX/RX at boot) ---
+  if (phase == GamePhase::BOOT_FAULT) {
+    if (inp.patchBridgeCount == 0) {
+      phase = GamePhase::RUNNING;
+      transitionMs = 280;
+      out.coreDisplay.phase = GamePhase::RUNNING;
+      out.soundCue = SoundEffect::ARM_OPEN;
+      out.hapticCue = HapticEffect::RELAY_CLACK;
+    } else {
+      const bool flash = ((elapsedMs / 350u) % 2u) == 0;
+      std::strcpy(out.clockText, "----");
+      out.clockColon = false;
+      out.clockBlink = true;
+      for (int i = 0; i < 5; ++i) out.stripRgb[i] = flash ? Rgb{ 255, 110, 15 } : Rgb{ 60, 10, 5 };
+      for (int i = 5; i < 15; ++i) out.stripRgb[i] = { 0, 0, 0 };
+      out.simonLed[0] = out.simonLed[1] = out.simonLed[2] = 0.0f;
+      for (int i = 0; i < 24; ++i) out.ringLed[i] = 0.0f;
+      out.morseLedRgb = { 0, 0, 0 };
+      out.morseBtnLedRgb = { 0, 0, 0 };
+      out.bottomOled.visible = false;
+      out.coreDisplay.phase = GamePhase::BOOT_FAULT;
+      return;
+    }
+  }
 
   // --- DEFUSED / EXPLODED ---
   if (phase == GamePhase::DEFUSED || phase == GamePhase::EXPLODED) {

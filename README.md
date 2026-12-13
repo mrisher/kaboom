@@ -175,13 +175,13 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | **Interior Hub / EXT.IO2 Floor Mounts** | `[-66, -46]`, `[-22, -46]`, `[22, -46]`, `[66, -46]` | *(bottom floor)* | 4× Grove standoffs (`20 × 0` pitch, `h = 5.0`) |
 
 ### Multi-Color Inlay Geometry Details
-- **Rotary Dial (`dial_pos = [-66, -44]`):**
+- **Rotary Dial (`dial_pos = [-66, -49]`):**
   - 12 o'clock pointer triangle at `R = 23.0..26.8 mm` (`0` index).
   - 23 remaining radial ticks every `15°`: major ticks (every 3rd LED) `R = 23.0..26.6 mm` (`1.15 mm` wide); minor ticks `R = 23.0..25.0 mm` (`0.85 mm` wide).
   - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`4.6 mm` JetBrains Mono Bold).
-- **5-LED Strike Hazard Bar (`led5_pos = [-17, 60.5]`):**
-  - 5 escalating slanted hazard bars (`3.2 mm` wide, heights `1.6 → 5.2 mm`, `+17°` slant) inlaid above the 5-LED window at `6.16 mm` center-to-center pitch (bases at `Y = +66.3 mm`, aligned with the `VH96` underline bar).
-- **Patch Panel (`patch_pos = [7, -10]`):**
-  - Outer rounded frame centered at `[2.5, -10.0]` (`44.0 × 30.0 mm` outer / `42.0 × 28.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED & Morse TX).
-  - **`0xA`** in upper-left corner and **`0xB`** in lower-left corner (`JetBrains Mono:style=Bold`, `4.6 mm`).
-  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.3 mm` label spacing (shifted `+1.6 mm` right) for crisp `1–6` numbers (`4.6 mm` JetBrains Mono Bold).
+- **5-LED Strike Hazard Bar (`led5_pos = [-3.0, 60.5]`):**
+  - 5 escalating slanted hazard bars (`3.2 mm` wide, heights `1.6 → 5.2 mm`, `+17°` slant) inlaid above the 5-LED window at `6.86 mm` center-to-center pitch (bases at `Y = +66.3 mm`, aligned with the `VH96` underline bar).
+- **Patch Panel (`patch_pos = [7.0, -11.0]`):**
+  - Outer rounded frame centered at `[2.5, -11.0]` (`44.0 × 30.0 mm` outer / `42.0 × 28.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED & Morse TX).
+  - **`TX`** in upper-left corner and **`RX`** in lower-left corner (`JetBrains Mono:style=Bold`, `4.6 mm`).
+  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.3 mm` label spacing (shifted `+1.6 mm` right) for crisp top-row **`0–5`** and bottom-row **`A–F`** pin labels (`4.6 mm` JetBrains Mono Bold).
