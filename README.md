@@ -115,7 +115,7 @@ Open [`bomb_box.scad`](bomb_box.scad) in OpenSCAD (Customizer panel or edit the 
 4. **Knurled Safe-Dial Rotary Knob (`part = "rotary_knob"`):**
    - Already oriented top-face-down for 100% support-free printing (`Ø22 × 15 mm`, 24 perimeter grip flutes, recessed 12 o'clock pointer groove, `Ø6 mm` D-shaft bore, and M7 nut clearance skirt).
 5. **Diffusers & Optional Feet (`part = "diffuser_inserts"`):**
-   - Print in white or translucent PLA: includes the 10-LED diffuser bar, 5-LED diffuser bar, Morse 8 mm diffuser dome, 24-LED underside diffuser ring, and 4 optional printable corner feet.
+   - Print in **White PETG** (or White PLA) at `0.20 mm` layers: thin **`0.6 mm` (3-layer)** 10-LED bar, 5-LED bar, 24-LED underside ring, and a hollow `0.6 mm`-wall Morse beacon dome for even, zero-color-shift RGB diffusion, plus 4 optional printable corner feet.
 
 ### Visual Previews
 

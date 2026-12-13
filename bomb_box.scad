@@ -877,34 +877,46 @@ module rotary_knob(print_orientation = false) {
 }
 
 // ============================================================================
-// --- DIFFUSER INSERTS & PRINTED ACCESSORIES (All Flush on Z=0, White PLA) ---
+// --- DIFFUSER INSERTS & PRINTED ACCESSORIES (All Flush on Z=0, White PETG) ---
+// Tuned for opaque White PETG printed thin (0.6 mm = 3 layers at 0.20 mm)
+// for even, zero-color-shift RGB diffusion without needing clear filament!
 // ============================================================================
 module diffuser_inserts() {
-    // 1a. 10-LED Stick diffuser bar (fits 76.5x8.6 mm window, 1.2 mm thick)
-    translate([0, 0, 0.6])
-        cube([76.1, 8.2, 1.2], center = true);
+    diff_t = 0.6; // 3 layers at 0.20 mm -> bright, even RGB diffusion in White PETG
 
-    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x8.6 mm window, 1.2 mm thick)
-    translate([-22, 16, 0.6])
-        cube([32.6, 8.2, 1.2], center = true);
+    // 1a. 10-LED Stick diffuser bar (fits 76.5x8.6 mm window, 0.6 mm thin)
+    translate([0, 0, diff_t/2])
+        cube([76.1, 8.2, diff_t], center = true);
 
-    // 2. Morse 8mm LED diffuser dome (flat base on Z=0, 1.2 mm flange + hemisphere dome)
+    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x8.6 mm window, 0.6 mm thin)
+    translate([-22, 16, diff_t/2])
+        cube([32.6, 8.2, diff_t], center = true);
+
+    // 2. Morse 8mm LED hollow jewel diffuser dome (0.6 mm uniform White PETG shell!)
+    // Flange glues to faceplate underside; hollow dome pokes ~2.8 mm proud of Ø8.4 mm hole
     translate([16, 20, 0]) {
-        cylinder(h = 1.2, d = 10.5);
-        intersection() {
-            translate([0, 0, 1.2]) sphere(d = 8.1);
-            translate([0, 0, 5.0]) cube([12, 12, 10.0], center = true);
+        difference() {
+            union() {
+                cylinder(h = 0.8, d = 10.5);             // Underside glue flange
+                cylinder(h = 2.6, d = 8.1);              // Collar through 3.0 mm faceplate
+                translate([0, 0, 2.6]) sphere(d = 8.1);  // Proud beacon dome
+            }
+            // Hollow interior leaving crisp 0.6 mm diffusing wall everywhere
+            translate([0, 0, -0.1]) cylinder(h = 2.75, d = 6.9);
+            translate([0, 0, 2.6]) sphere(d = 6.9);
+            // Guarantee flat Z=0 bottom
+            translate([0, 0, -5.0]) cube([14, 14, 10.0], center = true);
         }
     }
 
-    // 3. 24-LED Ring translucent underside diffuser ring (sits between faceplate & Circular LED PCB)
+    // 3. 24-LED Ring diffuser (0.6 mm thin White PETG, sits between faceplate & 24-LED PCB)
     translate([0, 62, 0])
         difference() {
-            cylinder(h = 0.8, d = 44.6);
-            translate([0, 0, -0.2]) cylinder(h = 1.2, d = 32.0);
+            cylinder(h = diff_t, d = 44.6);
+            translate([0, 0, -0.2]) cylinder(h = diff_t + 0.4, d = 32.0);
         }
 
-    // 4. 4x Printable Corner Feet pucks (glue into bottom_box corner recesses if not using rubber dots)
+    // 4. 4x Optional Printable Corner Feet pucks (glue into bottom_box corner recesses)
     for (i = [0 : 3]) {
         translate([-24 + i * 16, -20, 0])
             cylinder(h = 3.5, d = 11.8);
