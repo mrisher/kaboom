@@ -698,13 +698,13 @@ module bottom_box() {
             }
     }
 
-    // Optional Front Closure Magnet Lugs (internal gusseted bosses at x = ±32, leaves stepped rim unbroken!)
+    // Optional Front Closure Magnet Lugs (35° self-supporting gusset flush to wall — zero supports!)
     for (sx = [-1, 1]) {
         translate([sx * catch_mag_x, -(box_d/2 - wall_t), box_h]) {
             difference() {
                 hull() {
                     translate([0, 4.5, -2.5]) cube([9.5, 9.0, 5.0], center = true);
-                    translate([0, 1.0, -11.0]) cube([9.5, 2.0, 2.0], center = true);
+                    translate([0, 0.5, -18.0]) cube([9.5, 1.0, 2.0], center = true);
                 }
                 translate([0, 4.5, -catch_mag_h + 0.1])
                     cylinder(h = catch_mag_h + 0.2, d = catch_mag_d);
@@ -731,11 +731,11 @@ module bottom_box() {
                 // Horizontal mounting shelf (21 mm deep -> y = -82 .. -61, clear of Morse TX cradle)
                 translate([0, 10.5, 0])
                     cube([24.5, 21.0, 3.0], center = true);
-                // 45° printable gusset under shelf
+                // 38° self-supporting gusset flush into front wall (zero supports needed!)
                 hull() {
-                    translate([0, 1.5, -1.5]) cube([24.5, 3.0, 0.5], center = true);
+                    translate([0, 0.5, -1.5]) cube([24.5, 1.0, 0.5], center = true);
                     translate([0, 20.5, -1.5]) cube([24.5, 1.0, 0.5], center = true);
-                    translate([0, 1.5, -19.0]) cube([24.5, 1.0, 0.5], center = true);
+                    translate([0, 0.5, -28.0]) cube([24.5, 1.0, 0.5], center = true);
                 }
                 // Two alignment/retaining pins (20 mm Grove pitch)
                 translate([-10, 10.5, 1.5]) cylinder(h = 4.0, d = 2.0);
@@ -797,10 +797,10 @@ module lid() {
     // Sits at z = lid_step_h + plate_t + 0.5 (clears top_faceplate by 0.5 mm!) directly over front reed switch
     translate([reed_x, -(box_d/2 - lid_wall_t - 5.5), lid_step_h + plate_t + 0.5]) {
         difference() {
-            // Gusseted boss attached to inside front wall of lid (prints support-free upside down!)
+            // 36° self-supporting gusset attached to inside front wall of lid (prints support-free upside down!)
             hull() {
                 translate([0, 0, 2.5]) cube([14.0, 12.0, 5.0], center = true);
-                translate([0, -5.0, 13.0]) cube([14.0, 2.0, 2.0], center = true);
+                translate([0, -5.5, 20.0]) cube([14.0, 1.0, 2.0], center = true);
             }
             // Drop-in magnet pocket facing down toward reed switch
             translate([0, 0.5, -0.1])
@@ -814,7 +814,7 @@ module lid() {
             difference() {
                 hull() {
                     translate([0, 0, 2.5]) cube([9.5, 9.5, 5.0], center = true);
-                    translate([0, -4.0, 11.0]) cube([9.5, 2.0, 2.0], center = true);
+                    translate([0, -4.5, 18.0]) cube([9.5, 1.0, 2.0], center = true);
                 }
                 translate([0, 0.5, -0.1])
                     cylinder(h = catch_mag_h + 0.2, d = catch_mag_d);
