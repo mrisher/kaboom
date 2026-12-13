@@ -19,7 +19,7 @@ include_module_labels = false;
 /* [Enclosure Dimensions (mm)] */
 box_w = 236;
 box_d = 172;
-box_h = 62;
+box_h = 50;
 wall_t = 4.0;            // Outer wall thickness (supports 2.0 mm stepped lid rim)
 floor_t = 3.0;           // Bottom floor thickness (recesses bottom OLED)
 plate_t = 3.0;           // Faceplate thickness

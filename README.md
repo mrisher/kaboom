@@ -142,16 +142,16 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Feature | Value (mm) | Notes |
 | :--- | :---: | :--- |
 | Outer Footprint (`box_w × box_d`) | `236.0 × 172.0` | Corner radius `corner_r = 8.0` |
-| Bottom Box Height (`box_h`) | `62.0` | Closed total height (box + faceplate + lid) = `91.0` |
+| Bottom Box Height (`box_h`) | `50.0` | Closed total height (box + faceplate + lid) = `82.0` |
 | Outer Wall Thickness (`wall_t`) | `4.0` | Stepped at top `4.5 mm` to a `2.0 mm` rabbet rim |
 | Bottom Floor Thickness (`floor_t`) | `3.0` | Recesses bottom OLED glass `3.0 mm` above table |
 | Top Faceplate Size (`plate_w × plate_d × plate_t`) | `231.4 × 167.4 × 3.0` | Corner radius `5.7`; sits cleanly inside stepped rim |
-| Internal Usable Cavity (`X × Y × Z`) | `228.0 × 164.0 × 59.0` | `X ∈ [-114, +114]`, `Y ∈ [-82, +82]` |
+| Internal Usable Cavity (`X × Y × Z`) | `228.0 × 164.0 × 47.0` | `X ∈ [-114, +114]`, `Y ∈ [-82, +82]` |
 | Corner M3 Screw Bosses (`±boss_x, ±boss_y`) | `[±109.5, ±77.5]` | Boss `Ø8.4`, pilot `Ø2.8`; faceplate c'sink `Ø3.3 / Ø6.2` |
 | Bottom Corner Foot Recesses | `[±104.0, ±72.0]` | `Ø12.4 × 1.0` deep (for stick-on rubber feet or printed `Ø11.8 × 3.5` pucks) |
 | Lid Shell & Clearance | `lid_wall_t = 3.0`, `lid_inner_h = 26.0` | Clears rotary knob, Mech Keycap, and patch jumpers; skirt overlap `lid_step_h = 4.5`, slip clearance `lid_tol = 0.30` |
-| Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 57.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×30 bolt) |
-| Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 53.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 65.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |
+| Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 45.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×35 bolt + nyloc) |
+| Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 41.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 53.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |
 | Front Catch Magnet Lugs | `X = ±32.0`, `Y ≈ -77.5` | `Ø6.2 × 3.2` pockets in both box and lid (`32 mm` away from center reed switch) |
 | Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate); `VH96` logo in `Genos:style=Bold`, dial/patch labels in `JetBrains Mono:style=Bold` |
 
