@@ -83,9 +83,11 @@ void CoreS3HAL::begin() {
     oled.sendBuffer();
   }
 
-  // Mount microSD card (CoreS3 TF CS = GPIO 4) for /nato/A.wav..Z.wav voice clips
-  hasSd = SD.begin(GPIO_NUM_4, SPI, 25000000);
-  Serial.printf("[HAL] microSD: %s\n", hasSd ? "MOUNTED" : "not present");
+  // Mount onboard 16 MB Flash LittleFS for /nato/*.wav (501 KB total — no microSD needed!)
+  // Optional microSD fallback (CoreS3 TF CS = GPIO 4) if a card is inserted.
+  hasFs = LittleFS.begin(false);
+  hasSd = hasFs ? false : SD.begin(GPIO_NUM_4, SPI, 25000000);
+  Serial.printf("[HAL] Audio FS: %s\n", hasFs ? "LittleFS (onboard flash)" : (hasSd ? "microSD" : "none"));
 
   display.begin();
   calibrateGyroBias();
@@ -301,11 +303,11 @@ void CoreS3HAL::playNatoWav(char ch, float signalStrength) {
     return;
   }
 
-  if (!hasSd) {
-    Serial.printf("[VOICE] (no SD) %s (sig=%.2f)\n", path, signalStrength);
+  if (!hasFs && !hasSd) {
+    Serial.printf("[VOICE] (no FS) %s (sig=%.2f)\n", path, signalStrength);
     return;
   }
-  File f = SD.open(path, FILE_READ);
+  File f = hasFs ? LittleFS.open(path, FILE_READ) : SD.open(path, FILE_READ);
   if (!f) {
     Serial.printf("[VOICE] missing %s\n", path);
     return;

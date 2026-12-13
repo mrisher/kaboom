@@ -18,9 +18,9 @@ clang++ -std=c++17 -Wall -Wextra \
 ## Build & Flash to M5Stack CoreS3 (PlatformIO)
 1. Install PlatformIO (`brew install platformio` or VS Code PlatformIO extension).
 2. Before connecting both `EXT.IO2` units, reprogram #2 from `0x45` → `0x46` (see [`HARDWARE_CHECKLIST.md`](../../HARDWARE_CHECKLIST.md)).
-3. Connect CoreS3 via USB-C and run:
+3. Connect CoreS3 via USB-C and upload both the firmware and the `501 KB` onboard LittleFS NATO WAV filesystem (no microSD card required!):
    ```bash
    cd firmware/cores3
-   pio run -t upload && pio device monitor
+   pio run -t uploadfs && pio run -t upload && pio device monitor
    ```
-4. Useful USB Serial monitor commands (`115200` baud): `SCAN`, `CAL`, `STATUS`, `DIFF 0|1|2`, `STAGE 0..4`.
+4. Useful USB Serial monitor commands (`115200` baud): `SCAN`, `CAL`, `STATUS`, `DIFF 0|1|2`, `STAGE 0..5`.

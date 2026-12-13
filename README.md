@@ -20,11 +20,11 @@ Players split into two rooms: the **Defuser** physically handles the bomb prop w
 
 1. **Arming & Lid Trigger (`Reed Switch 31349` + `LTR-553` Light Sensor):**
    - Closing the lid brings a `Ø8 × 3 mm` neodymium magnet directly above the front-center magnetic reed switch (`Port B G9`) and darkens the CoreS3 `LTR-553` ambient light sensor, resetting/re-arming the unit.
-   - Opening the lid wakes the CoreS3, starts the `MM:SS` countdown on the 4-digit display, plays spoken audio from microSD, and pairs via **ESP-NOW** with the Cardputer Adv.
+   - Opening the lid wakes the CoreS3, starts the `MM:SS` countdown on the 4-digit display, plays vintage shortwave audio from onboard 16 MB LittleFS flash (no microSD card required), and pairs via **ESP-NOW** with the Cardputer Adv.
 2. **Bottom-Plate Serial Inspection & IMU Guard (`0.96" OLED 37348` + `BMI270 IMU` + `5-LED / 10-LED Bars`):**
    - Players must physically pick up and carefully tilt the bomb (`< 45°/sec`) to read the randomized serial number and port glyphs on the recessed bottom-corner OLED. Jerking or shaking triggers haptic/audio warnings and strikes.
 3. **Patchboard Wires (`FH206` 2×6 Header + `FCR60` Solid-Core Jumpers):**
-   - Guided by the bottom-plate serial/ports, the Expert tells the Defuser which solid-core jumpers to pull or re-patch between Row `A` (`1–6`) and Row `B` (`1–6`).
+   - Guided by the bottom-plate serial/ports, the Expert tells the Defuser which solid-core jumpers to patch between Row `TX` (`0–5`) and Row `RX` (`A–F`).
 4. **Color Sequence / Simon (`3× Grove LED Buttons` — Red / Yellow / Blue):**
    - Three horizontally arrayed illuminated buttons flash a sequence; the Defuser inputs the rule-translated response.
 5. **Safe Cracker (`Rotary Encoder 32244` + `Ø45 mm 24-LED Ring 32234` + `DRV2605L Haptic`):**
@@ -41,7 +41,7 @@ Verified against GoTronic Order n°000696398 and component datasheets:
 
 | Category | Item | Ref / Code | Qty | Physical Specs / Notes |
 | :--- | :--- | :--- | :---: | :--- |
-| **Controller** | M5Stack CoreS3 IoT Kit (`K128`) | `38353` | 1 | `54 × 54 × 15.5 mm` body; 2" IPS touch, speaker, microSD, BMI270 IMU, LTR-553 light sensor, dual front MEMS mics |
+| **Controller** | M5Stack CoreS3 IoT Kit (`K128`) | `38353` | 1 | `54 × 54 × 15.5 mm` body (`31.5 mm` w/ DinBase + built-in `500 mAh` battery); 16 MB flash (LittleFS audio), 2" IPS touch, speaker, BMI270 IMU, LTR-553 light sensor, dual MEMS mics |
 | **Remote** | M5Stack Cardputer Adv (`STAMP3`) | `39634` | 1 | Remote Expert / Game Master terminal (ESP-NOW) |
 | **Bus & I/O** | Grove 6-Port I2C Hub (`103020272`) | `36652` | 2 | Daisy-chained on CoreS3 `Port A` (10 usable I2C ports) |
 | **Bus & I/O** | M5Stack `EXT.IO2` (`U011-B`) | `37868` | 2 | 16 total I2C-expanded GPIO pins (`0x45`, `0x46`) |
@@ -93,7 +93,7 @@ Open [`bomb_box.scad`](bomb_box.scad) in OpenSCAD (Customizer panel or edit the 
 ### Configurable Top-Level Parameters
 | Parameter | Default | Options / Description |
 | :--- | :--- | :--- |
-| `part` | `"assembly"` | `"assembly"`, `"faceplate_multicolor"`, `"top_faceplate"`, `"faceplate_inlays"`, `"bottom_box"`, `"lid"`, `"diffuser_inserts"`, `"2d_fit_check"` |
+| `part` | `"assembly"` | `"assembly"`, `"faceplate_multicolor"`, `"top_faceplate"`, `"faceplate_inlays"`, `"bottom_box"`, `"lid"`, `"rotary_knob"`, `"diffuser_inserts"`, `"2d_fit_check"` |
 | `lid_style` | `"hinged_m3"` | `"hinged_m3"` (built-in 3D-printed rear knuckle hinges using M3×30 bolts) or `"lift_off"` (removable slip-fit cover) |
 | `lid_open_angle` | `105` | `0`–`135°` preview opening angle in `"assembly"` mode |
 | `show_annotations` | `true` | Shows non-printing `%` ghost module mockups in F5 preview (ignored on F6/STL export) |
@@ -112,7 +112,9 @@ Open [`bomb_box.scad`](bomb_box.scad) in OpenSCAD (Customizer panel or edit the 
    - Print right-side-up (100% flat bottom on build plate, zero supports required—rear hinge knuckles, front catch lugs, and reed switch shelf all have 45° printable gussets).
 3. **Lid (`part = "lid"`):**
    - **Flip 180° top-down** on the build plate (zero supports required—internal magnet bosses and rear hinge knuckles are gusseted for top-down printing).
-4. **Diffusers & Optional Feet (`part = "diffuser_inserts"`):**
+4. **Knurled Safe-Dial Rotary Knob (`part = "rotary_knob"`):**
+   - Already oriented top-face-down for 100% support-free printing (`Ø22 × 15 mm`, 24 perimeter grip flutes, recessed 12 o'clock pointer groove, `Ø6 mm` D-shaft bore, and M7 nut clearance skirt).
+5. **Diffusers & Optional Feet (`part = "diffuser_inserts"`):**
    - Print in white or translucent PLA: includes the 10-LED diffuser bar, 5-LED diffuser bar, Morse 8 mm diffuser dome, 24-LED underside diffuser ring, and 4 optional printable corner feet.
 
 ### Visual Previews

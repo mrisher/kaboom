@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, rotary_knob, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -824,6 +824,59 @@ module lid() {
 }
 
 // ============================================================================
+// --- KNURLED SAFE-DIAL ROTARY KNOB (Ø22x15 mm, Ø6 mm D-Shaft, Support-Free) ---
+// ============================================================================
+module rotary_knob(print_orientation = false) {
+    // Upright local coordinates: Z=0 is bottom skirt (sits ~1.5 mm above faceplate), Z=15 is top face
+    // Fits Grove Rotary Encoder (111020001) Ø6.0 mm D-shaft (4.5 mm flat-to-back) & clears M7 nut
+    knob_d  = 22.0;
+    knob_h  = 15.0;
+    bevel_h = 1.6;
+    shaft_d = 6.0 + tol;          // 6.25 mm snug press-fit on Ø6.0 mm metal shaft
+    flat_x  = 1.5 + tol * 0.6;    // D-flat plane (4.5 - 3.0 = 1.5 mm + 0.15 mm clearance)
+
+    rotate([print_orientation ? 180 : 0, 0, 0])
+    translate([0, 0, print_orientation ? -knob_h : 0])
+    difference() {
+        union() {
+            // Main cylindrical body with chamfered top & subtle bottom edge relief
+            cylinder(h = knob_h - bevel_h, d = knob_d);
+            translate([0, 0, knob_h - bevel_h])
+                cylinder(h = bevel_h, d1 = knob_d, d2 = knob_d - bevel_h * 2);
+        }
+
+        // 24 crisp perimeter grip flutes (aligned to the 24 detents of the safe dial)
+        for (i = [0 : 23]) {
+            rotate([0, 0, i * 15])
+                translate([knob_d/2 + 0.35, 0, -0.5])
+                    cylinder(h = knob_h + 1.0, d = 1.8, $fn = 16);
+        }
+
+        // Recessed top index pointer groove toward 12 o'clock (+Y)
+        translate([0, 5.8, knob_h - 0.75])
+            hull() {
+                translate([0, -2.2, 0]) cylinder(h = 1.0, d = 1.4, $fn = 16);
+                translate([0,  3.0, 0]) cylinder(h = 1.0, d = 1.4, $fn = 16);
+            }
+
+        // Underside M7 panel-nut clearance skirt (Ø14.2 x 3.0 mm + 45° support-free ceiling taper)
+        translate([0, 0, -0.1])
+            cylinder(h = 3.1, d = 14.2);
+        translate([0, 0, 2.95])
+            cylinder(h = 2.05, d1 = 14.2, d2 = 10.2);
+
+        // Ø6 mm D-shaft press-fit bore (11.5 mm deep from underside)
+        translate([0, 0, -0.1])
+            linear_extrude(height = 11.6)
+                intersection() {
+                    circle(d = shaft_d);
+                    translate([-shaft_d/2, -shaft_d/2])
+                        square([shaft_d/2 + flat_x, shaft_d]);
+                }
+    }
+}
+
+// ============================================================================
 // --- DIFFUSER INSERTS & PRINTED ACCESSORIES (White/Translucent PLA) ---
 // ============================================================================
 module diffuser_inserts() {
@@ -931,6 +984,7 @@ if (part == "assembly") {
     color("#2c3e50") bottom_box();
     color("#4a5568") translate([0, 0, box_h]) top_faceplate();
     color("#f8fafc") translate([0, 0, box_h]) faceplate_inlays();
+    color("#1f2937") translate([dial_pos[0], dial_pos[1], box_h + plate_t + 1.5]) rotary_knob(false);
 
     // Lid positioned in assembly (pivots cleanly UPWARD around rear seam hinge if hinged_m3)
     if (lid_style == "hinged_m3") {
@@ -959,6 +1013,9 @@ if (part == "assembly") {
     bottom_box();
 } else if (part == "lid") {
     lid();
+} else if (part == "rotary_knob") {
+    // Exported top-face-down for 100% support-free printing on Bambu PEI plate
+    rotary_knob(true);
 } else if (part == "diffuser_inserts") {
     diffuser_inserts();
 } else if (part == "2d_fit_check") {

@@ -4,6 +4,26 @@ Use this checklist when your GoTronic order (n°000696398) arrives—**before** 
 
 ---
 
+## 0. Mechanical Assembly Hardware & Consumables (Not in GoTronic Order)
+
+| Category | Qty | Exact Spec | Where It Goes (`bomb_box.scad`) |
+| :--- | :---: | :--- | :--- |
+| **Faceplate Screws** | `4` | **M3 × 10 mm or 12 mm** *(pan/button/low-profile SHCS)* | 4 corner bosses (`Ø6.2 × 2.1 mm` counterbore, `Ø2.8 × 15 mm` self-tapping PLA pilot) |
+| **Lid Hinge Pins** | `2` | **M3 × 35 mm bolts + M3 nyloc locknuts** *(or M3 × 30 mm flush)* | Rear lid hinge knuckles (`28.8 mm` total span, `Ø3.3 mm` bore) |
+| **Standoff Screws** | `14` | **M2 × 6 mm pan-head** *(buy a pack of ~25)* | `6×` for 3 Simon LED buttons + `8×` for 4 floor mounts (`2×` I2C hubs + `2×` `EXT.IO2`, `Ø1.9 mm` pilot) |
+| **Reed Magnet** | `1` | **Ø8 × 3 mm neodymium disc** *(required)* | Lid front-center boss (`Ø8.2 × 3.2 mm` pocket) above the reed switch |
+| **Catch Magnets** | `4` | **Ø6 × 3 mm neodymium discs** *(optional)* | Front box + lid closure lugs (`Ø6.2 × 3.2 mm` pockets — verify polarity before gluing!) |
+| **Rubber Feet** | `4` | **Ø12 mm stick-on rubber bumper dots** *(optional)* | 4 bottom-plate recesses (`Ø12.4 × 1.0 mm`) to protect OLED glass *(printable PLA fallback included in `diffuser_inserts`)* |
+| **Adhesives** | — | **Hot glue** + **CA / superglue** + **thin double-sided tape** | Hot glue for cradle-mounted PCBs; CA glue for magnets, diffusers, and `FH206` header; double-sided tape to couple `DRV2605L` haptic motor to faceplate |
+| **Hookup Wire** | — | **26–28 AWG silicone wire + solder** | Short leads to daisy-chain the 5-LED ZIP Stick (`35129`) inline before the 10-LED stick (`Port B G8`), plus `FH206` patch-matrix leads |
+
+**What you do NOT need to buy separately:**
+- **Rotary Encoder Knob:** Included directly in `bomb_box.scad` (`part = "rotary_knob"`, support-free `Ø22 × 15 mm` 24-flute knurled `Ø6 mm` D-shaft knob with M7 nut clearance skirt).
+- **microSD Card:** Not needed — all 28 vintage shortwave NATO WAV files (`501 KB` total) fit comfortably in the CoreS3's **16 MB onboard LittleFS flash** (`pio run -t uploadfs`). *(MicroSD slot remains supported as an optional fallback.)*
+- **Battery:** The **M5Stack CoreS3 IoT Kit (`K128`)** ships with the **DinBase**, which includes a built-in **500 mAh LiPo battery**, physical power switch, and USB-C charging (`AXP2101`/`TP4057`). *(An internal USB power bank is only needed later if you want multi-hour endurance between charges.)*
+
+---
+
 ## 1. Mechanical & Caliper Checks (vs. `bomb_box.scad`)
 
 All outer PCB footprints have been verified against official Seeed Studio / Kitronik / GoTronic datasheets (including the `40 × 20 mm` Morse RGB LED, `42 × 24 mm` Haptic Motor & 4-Digit Clock cradles, `6.86 mm` Kitronik 5-LED pitch, and `8.0 mm` Grove 10-LED pitch).
@@ -45,7 +65,7 @@ Before printing the final multi-color faceplate, measure these **3 exact items**
   - `0x45` — `EXT.IO2` #1
   - `0x46` — `EXT.IO2` #2
   - `0x5A` — `DRV2605L` Haptic Motor
-- [ ] **Resolve `FH206` Patchboard Sensing Pins (Important!):** In the original Port Map, all 16 GPIO pins across `EXT.IO2` #1 & #2 are assigned to Encoder, Clock, 24-LED Ring, Morse LED, and 4× LED Buttons. Decide and bench-test how the 12 patch sockets (`A1–A6` ↔ `B1–B6`) will be read before final wiring—e.g.:
+- [ ] **Resolve `FH206` Patchboard Sensing Pins (Important!):** In the original Port Map, all 16 GPIO pins across `EXT.IO2` #1 & #2 are assigned to Encoder, Clock, 24-LED Ring, Morse LED, and 4× LED Buttons. Decide and bench-test how the 12 patch sockets (`TX-0..5` ↔ `RX-A..F`) will be read before final wiring—e.g.:
   - Use free CoreS3 M-Bus / bottom-base GPIOs (since the CoreS3 sits right inside the box), **or**
   - Use a simple resistor-ladder on **1 analog pin** per row (with `FCR60` jumpers pulling known voltage dividers).
 - [ ] **Verify `32234` (`104030013`) Circular LED Driver Protocol:** Confirm whether your received unit uses the 2-wire `MY9221` (`DI`/`DCKI`) library on `EXT.IO2` `IO4–5` and verify there's no flicker when driven over I2C-expanded GPIO (if bit-banging `MY9221` over I2C is slow, verify update latency on bench!).
@@ -58,7 +78,7 @@ Before printing the final multi-color faceplate, measure these **3 exact items**
   - Place the optional `Ø6 × 3 mm` front catch magnets `32 mm` to the left and right of the reed switch and verify they **never** falsely trigger the center reed switch.
 - [ ] **CoreS3 `LTR-553` Light Sensor & Audio Volume Check:**
   - Measure `LTR-553` lux readings with the lid shut (should be `~0` lux) vs. open in dim room lighting so you can set a reliable wake/confirm threshold.
-  - Play a test WAV from microSD with the CoreS3 seated inside the closed box; if the speaker sounds muffled, add a small acoustic vent slot in the left/bottom wall near the speaker.
+  - Play a test WAV from onboard LittleFS flash (`pio run -t uploadfs`) with the CoreS3 seated inside the closed box; if the speaker sounds muffled, add a small acoustic vent slot in the left/bottom wall near the speaker.
 - [ ] **ESP-NOW Range Test (`CoreS3` ↔ `Cardputer Adv`):**
   - Test wireless pairing and 4-byte seed sync across the actual two rooms you'll play in, confirming reliable packet delivery through closed doors/walls.
 
