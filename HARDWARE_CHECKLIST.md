@@ -8,9 +8,9 @@ Use this checklist when your GoTronic order (n°000696398) arrives—**before** 
 
 | Category | Qty | Exact Spec | Where It Goes (`bomb_box.scad`) |
 | :--- | :---: | :--- | :--- |
-| **Faceplate Screws** | `4` | **M3 × 10 mm or 12 mm** *(pan/button/low-profile SHCS)* | 4 corner bosses (`Ø6.2 × 2.1 mm` counterbore, `Ø2.8 × 15 mm` self-tapping PLA pilot) |
-| **Lid Hinge Pins** | `2` | **M3 × 35 mm bolts + M3 nyloc locknuts** *(or M3 × 30 mm flush)* | Rear lid hinge knuckles (`28.8 mm` total span, `Ø3.3 mm` bore) |
-| **Standoff Screws** | `14` | **M2 × 6 mm pan-head** *(buy a pack of ~25)* | `6×` for 3 Simon LED buttons + `8×` for 4 floor mounts (`2×` I2C hubs + `2×` `EXT.IO2`, `Ø1.9 mm` pilot) |
+| **Faceplate Screws** | `4` | **M3 × 12 mm countersunk** *(from 1490-pc carbon steel kit)* | 4 corner bosses (true 90° countersink in faceplate, `Ø2.8 × 15 mm` self-tapping PLA pilot) |
+| **Lid Hinge Pins** | `2` | **3D-printed horizontal hinge pins + keeper caps** *(or M3 × 35 mm bolts + nyloc)* | Printed flat on `vh96_knob_and_hinge_pins.stl` (`Ø3.05 × 31.2 mm` shaft fits `28.8 mm` knuckle span; glue/press keeper cap onto protruding tip) |
+| **Standoff Screws** | `14` | **M2 × 8 mm countersunk + M2 washers** *(from kit)* | `6×` w/ `1×` M2 washer each for 3 Simon buttons (`6.0 mm` standoffs); `8×` w/ `2×` M2 washers each for 4 floor mounts (`5.2 mm` standoffs) |
 | **Reed Magnet** | `1` | **Ø8 × 3 mm neodymium disc** *(required)* | Lid front-center boss (`Ø8.2 × 3.2 mm` pocket) above the reed switch |
 | **Catch Magnets** | `4` | **Ø6 × 3 mm neodymium discs** *(optional)* | Front box + lid closure lugs (`Ø6.2 × 3.2 mm` pockets — verify polarity before gluing!) |
 | **Rubber Feet** | `4` | **Ø12 mm stick-on rubber bumper dots** *(optional)* | 4 bottom-plate recesses (`Ø12.4 × 1.0 mm`) to protect OLED glass *(printable PLA fallback included in `diffuser_inserts`)* |

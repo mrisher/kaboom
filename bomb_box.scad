@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, rotary_knob, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, rotary_knob, knob_and_pins, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -526,12 +526,13 @@ module faceplate_cutouts() {
     translate(keypad_pos)
         cube([54.0 + tol, 75.0 + tol, plate_t * 3], center = true);
 
-    // 10. 4x Corner M3 Countersunk Mounting Screws
+    // 10. 4x Corner True 90° M3 Countersunk Mounting Holes (ISO 10642 / DIN 965 M3x12 flathead)
+    // 45° cone prints 100% support-free face-down and seats black M3 flatheads dead flush!
     for (sx = [-1, 1], sy = [-1, 1]) {
         translate([sx * boss_x, sy * boss_y, 0]) {
             cylinder(h = plate_t * 3, d = 3.3, center = true);
-            translate([0, 0, plate_t/2 - 1.0])
-                cylinder(h = 2.1, d = 6.2, center = true);
+            translate([0, 0, plate_t/2 - 1.55])
+                cylinder(h = 1.65, d1 = 3.3, d2 = 6.6);
         }
     }
 }
@@ -877,6 +878,57 @@ module rotary_knob(print_orientation = false) {
 }
 
 // ============================================================================
+// --- PRINTABLE HORIZONTAL HINGE PINS + KEEPER CAPS (2x, Fits Ø3.3 mm Bore) ---
+// Printed lying flat on Z=0 with a 0.25 mm flat bottom so filaments run full
+// length (10x stronger than vertical pins!) — fits 28.8 mm hinge stack!
+// ============================================================================
+module single_hinge_pin() {
+    pin_d = 3.05;
+    pin_l = 31.2; // Clears 28.8 mm knuckle stack + 2.4 mm for press-fit keeper cap
+    head_d = 6.4;
+    head_t = 2.2;
+    flat_cut = 0.25;
+
+    // Orient along +X, flat bottom resting cleanly on Z = 0
+    intersection() {
+        translate([0, 0, pin_d/2 - flat_cut]) {
+            // Flat-sided end flange (same Z=0 flat as pin shaft so zero overhang!)
+            translate([0, 0, 0])
+                rotate([0, 90, 0])
+                    cylinder(h = head_t, d = head_d, $fn = 32);
+            // Main pin shaft
+            translate([head_t - 0.1, 0, 0])
+                rotate([0, 90, 0])
+                    cylinder(h = pin_l - 0.5, d = pin_d, $fn = 32);
+            // Chamfered lead-in tip
+            translate([head_t + pin_l - 0.6, 0, 0])
+                rotate([0, 90, 0])
+                    cylinder(h = 0.6, d1 = pin_d, d2 = pin_d - 0.8, $fn = 32);
+        }
+        // Clip cleanly at Z = 0
+        translate([-2, -10, 0]) cube([head_t + pin_l + 4, 20, 12]);
+    }
+}
+
+module single_hinge_cap() {
+    // Press-fit / CA-glue keeper cap for protruding 2.4 mm pin tip
+    difference() {
+        cylinder(h = 3.0, d = 6.4, $fn = 32);
+        translate([0, 0, 0.9])
+            cylinder(h = 2.3, d = 3.05, $fn = 32);
+    }
+}
+
+module knob_and_pins() {
+    // Rotary knob (top-down at origin) + 2x horizontal hinge pins + 2x keeper caps
+    rotary_knob(true);
+    translate([-16, 18, 0]) single_hinge_pin();
+    translate([-16, 28, 0]) single_hinge_pin();
+    translate([22, 18, 0])  single_hinge_cap();
+    translate([22, 28, 0])  single_hinge_cap();
+}
+
+// ============================================================================
 // --- DIFFUSER INSERTS & PRINTED ACCESSORIES (All Flush on Z=0, White PETG) ---
 // Tuned for opaque White PETG printed thin (0.6 mm = 3 layers at 0.20 mm)
 // for even, zero-color-shift RGB diffusion without needing clear filament!
@@ -1042,6 +1094,9 @@ if (part == "assembly") {
 } else if (part == "rotary_knob") {
     // Exported top-face-down for 100% support-free printing on Bambu PEI plate
     rotary_knob(true);
+} else if (part == "knob_and_pins") {
+    // Rotary knob + 2x horizontal hinge pins + 2x keeper caps (all flat on Z=0)
+    knob_and_pins();
 } else if (part == "diffuser_inserts") {
     diffuser_inserts();
 } else if (part == "2d_fit_check") {
