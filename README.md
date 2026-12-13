@@ -151,7 +151,7 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 57.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×30 bolt) |
 | Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 53.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 65.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |
 | Front Catch Magnet Lugs | `X = ±32.0`, `Y ≈ -77.5` | `Ø6.2 × 3.2` pockets in both box and lid (`32 mm` away from center reed switch) |
-| Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate), font `Genos:style=Bold` |
+| Multi-Color Inlay Depth (`inlay_depth`) | `0.6` | Flush with top surface (`Z = 2.4..3.0` on faceplate); `VH96` logo in `Genos:style=Bold`, dial/patch labels in `JetBrains Mono:style=Bold` |
 
 ### Module Positions, Cutouts & Underside Retention Geometry
 
@@ -163,9 +163,9 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | **4-Digit Clock** (`104030003`) | `[-68.0, 56.0]` | `30.4 × 14.4` | Grove standoffs `36 × 18` pitch, `h = 5.0` |
 | **M5Stack CoreS3** (`K128`) | `[-66.0, 13.0]` | `52.0 × 52.0` | Cradle `54.6 × 54.6`, `h = 6.0`, bottom cable notch (`24 mm`) |
 | **Rotary Dial + 24-LED Ring** (`111020001` + `104030013`) | `[-66.0, -49.0]` | Center `Ø7.4` (underside `Ø14.5` c'bore to `2.0 mm` wall) + 24 radial slots (`2.6 × 6.0` at `R = 19.0`, every `15°`) | Circular collar `Ø45.4` ID / `Ø49.6` OD, `h = 5.0`, `+X` cable exit (`14 mm`) |
-| **5-LED RGB Strip** (`35129` / `03893`) | `[-17.0, 67.0]` | `30.8 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`8 mm`) |
-| **10-LED RGB Stick** (`104020131`) | `[53.0, 67.0]` | `72.4 × 10.4` | Cradle `82.4 × 10.4`, `h = 4.0`, `-X` cable notch (`8 mm`) |
-| **Simon Red / Yellow / Blue** (`111020044/45/46`) | `[16, 37]`, `[48, 37]`, `[80, 37]` | `13.4 × 13.4` each (`32 mm` pitch) | Vertical Grove standoffs `0 × 20` pitch, `h = 6.0` each |
+| **5-LED RGB Strip** (`35129` / `03893`) | `[-17.0, 60.5]` | `30.8 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`8 mm`) |
+| **10-LED RGB Stick** (`104020131`) | `[53.0, 60.5]` | `72.4 × 10.4` | Cradle `82.4 × 10.4`, `h = 4.0`, `-X` cable notch (`8 mm`) |
+| **Simon Red / Yellow / Blue** (`111020044/45/46`) | `[16, 32.3]`, `[48, 32.3]`, `[80, 32.3]` | `13.4 × 13.4` each (`32 mm` pitch) | Vertical Grove standoffs `0 × 20` pitch, `h = 6.0` each |
 | **FH206 2×6 Patch Panel** (`FH206`) | `[7.0, -10.0]` | `15.8 × 5.5` | Tight friction collar `15.8 × 5.5`, `wall = 2.2`, `h = 6.5` |
 | **Morse 8 mm RGB LED** (`104020048`) | `[-13.8, -46.0]` | `Ø8.4` | Grove standoffs `20 × 0` pitch, `h = 6.0` |
 | **Morse TX Mech Keycap** (`111020049`) | `[13.7, -46.0]` | `18.6 × 18.6` | Cradle `20.4 × 20.4`, `h = 5.5`, bottom cable notch (`12 mm`) |
@@ -178,10 +178,10 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 - **Rotary Dial (`dial_pos = [-66, -44]`):**
   - 12 o'clock pointer triangle at `R = 23.0..26.8 mm` (`0` index).
   - 23 remaining radial ticks every `15°`: major ticks (every 3rd LED) `R = 23.0..26.6 mm` (`1.15 mm` wide); minor ticks `R = 23.0..25.0 mm` (`0.85 mm` wide).
-  - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`4.6 mm` Genos Bold).
-- **5-LED Strike Hazard Bar (`led5_pos = [-17, 67]`):**
-  - 5 escalating slanted hazard bars (`3.2 mm` wide, heights `1.6 → 5.2 mm`, `+17°` slant) inlaid above the 5-LED window at `6.16 mm` center-to-center pitch.
+  - Numbers `0, 3, 6, 9, 12, 15, 18, 21` at `R = 30.4 mm` (`4.6 mm` JetBrains Mono Bold).
+- **5-LED Strike Hazard Bar (`led5_pos = [-17, 60.5]`):**
+  - 5 escalating slanted hazard bars (`3.2 mm` wide, heights `1.6 → 5.2 mm`, `+17°` slant) inlaid above the 5-LED window at `6.16 mm` center-to-center pitch (bases at `Y = +66.3 mm`, aligned with the `VH96` underline bar).
 - **Patch Panel (`patch_pos = [7, -10]`):**
-  - Outer rounded frame centered at `[2.5, -10.0]` (`43.0 × 28.0 mm` outer / `41.0 × 26.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED left edge at `X = -18.0` and Morse TX right edge at `X = +23.0`).
-  - **`0xA`** in upper-left corner and **`0xB`** in lower-left corner (`Genos:style=Bold`, `4.0 mm`).
-  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.6 mm` label spacing (`±11.5 mm`) for crisp `1–6` numbers (`4.2 mm` Genos Bold).
+  - Outer rounded frame centered at `[2.5, -10.0]` (`44.0 × 30.0 mm` outer / `42.0 × 28.0 mm` inner, `1.0 mm` stroke width — aligned flush with Morse LED & Morse TX).
+  - **`0xA`** in upper-left corner and **`0xB`** in lower-left corner (`JetBrains Mono:style=Bold`, `4.6 mm`).
+  - Fanned leader lines (`0.85 mm` wide) expanding exact `2.54 mm` pin pitch (`±6.35 mm`) to `4.3 mm` label spacing (shifted `+1.6 mm` right) for crisp `1–6` numbers (`4.6 mm` JetBrains Mono Bold).

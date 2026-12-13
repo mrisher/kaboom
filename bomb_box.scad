@@ -40,7 +40,7 @@ hinge_x_offset = 65;     // Rear hinge X positions (±)
 
 /* [Multi-Color PLA Inlay Settings (mm)] */
 inlay_depth = 0.6;       // 3 layers at 0.20 mm layer height (print faceplate face-down)
-inlay_font = "Genos:style=Bold";
+inlay_font = "JetBrains Mono:style=Bold";
 inlay_font_xb = "Genos ExtraBold:style=ExtraBold";
 logo_font  = "Genos:style=Bold";
 
@@ -52,13 +52,14 @@ cores3_pos    = [-66,  13];   // Mid-left: M5Stack CoreS3 screen + LTR-553 senso
 dial_pos      = [-66, -49];   // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 
 // Top instrument rail (center & right): 5-LED Strip (35129) -> 10-LED Stick (31274)
-led5_pos      = [-17,  67]; // Top-center: 5-LED RGB Strip (Kitronik 35129, 34.3x10.2 mm)
-ledstick_pos  = [ 53,  67]; // Top-right: 10-LED RGB Stick (104020131, 82x10 mm PCB)
+// Y = 60.5 aligns chevron bases (+66.3 mm) level with the VH96 underline bar (+66.15..+67.25 mm)
+led5_pos      = [-17,  60.5]; // Top-center: 5-LED RGB Strip (Kitronik 35129, 34.3x10.2 mm)
+ledstick_pos  = [ 53,  60.5]; // Top-right: 10-LED RGB Stick (104020131, 82x10 mm PCB)
 
-// Upper-right: Horizontal Simon R/Y/B Buttons
-btn_red_pos   = [ 16,  37]; // Simon Red LED button (111020044)
-btn_yel_pos   = [ 48,  37]; // Simon Yellow LED button (111020045)
-btn_blu_pos   = [ 80,  37]; // Simon Blue LED button (111020046)
+// Upper-right: Horizontal Simon R/Y/B Buttons (Y = 32.3 aligns top edge +39.0 mm flush with CoreS3 top)
+btn_red_pos   = [ 16,  32.3]; // Simon Red LED button (111020044)
+btn_yel_pos   = [ 48,  32.3]; // Simon Yellow LED button (111020045)
+btn_blu_pos   = [ 80,  32.3]; // Simon Blue LED button (111020046)
 
 // Center: FH206 2x6 Patch Panel -> Morse Beacon + Mech Keycap (aligned flush to Patch frame)
 patch_pos     = [  7, -10]; // Center: Single FH206 2x6 dual-row female header (15.7x5.4 mm)
@@ -174,7 +175,7 @@ module dial_indicators_2d() {
         translate([0, 23.0])
             polygon([[-2.0, 3.8], [2.0, 3.8], [0, 0]]);
 
-        // Major dial numbers (0, 3, 6, 9, 12, 15, 18, 21) at R = 30.4 mm
+        // Major dial numbers (0, 3, 6, 9, 12, 15, 18, 21) at R = 30.4 mm (JetBrains Mono Bold)
         for (i = [0 : 3 : 21]) {
             ang = 90 - i * 15;
             r_txt = 30.4;
@@ -186,36 +187,36 @@ module dial_indicators_2d() {
 
 module patch_indicators_2d() {
     translate(patch_pos) {
-        // Outer framing box around FH206 patch panel (inner span x = -25.0 .. +16.0 -> world -18.0 .. +23.0)
+        // Outer framing box around FH206 patch panel (inner span 41.0 x 27.0 mm, flush with Morse LED/TX)
         translate([-4.5, 0])
             difference() {
-                offset(r = 1.5) square([40.0, 25.0], center = true);
-                offset(r = 0.5) square([40.0, 25.0], center = true);
+                offset(r = 1.5) square([41.0, 27.0], center = true);
+                offset(r = 0.5) square([41.0, 27.0], center = true);
             }
 
-        // Fanned pin leaders + crisp numbers 1..6 (Row 0xA top, Row 0xB bottom)
+        // Fanned pin leaders + crisp 4.6 mm JetBrains Mono Bold numbers 1..6 (Row 0xA top, Row 0xB bottom)
         // FH206 pins are 2.54 mm pitch -> x = -6.35 .. +6.35
-        // Numbers spread to 4.6 mm pitch -> x = -11.5 .. +11.5 for crisp 0.4 mm nozzle printing
+        // Numbers shifted +1.6 mm right (pitch 4.3 mm -> x = -9.15 .. +12.35) to give 0xA/0xB generous room
         for (col = [0 : 5]) {
             pin_x = (col - 2.5) * 2.54;
-            lbl_x = (col - 2.5) * 4.6;
+            lbl_x = 1.6 + (col - 2.5) * 4.3;
 
             // Top Row (0xA) leader tick + column number
-            line_2d([pin_x, 3.8], [lbl_x, 7.0], w = 0.85);
-            translate([lbl_x, 10.0])
-                text(str(col + 1), size = 4.2, halign = "center", valign = "center", font = inlay_font);
+            line_2d([pin_x, 3.8], [lbl_x, 6.8], w = 0.85);
+            translate([lbl_x, 10.3])
+                text(str(col + 1), size = 4.6, halign = "center", valign = "center", font = inlay_font);
 
             // Bottom Row (0xB) leader tick + column number
-            line_2d([pin_x, -3.8], [lbl_x, -7.0], w = 0.85);
-            translate([lbl_x, -10.0])
-                text(str(col + 1), size = 4.2, halign = "center", valign = "center", font = inlay_font);
+            line_2d([pin_x, -3.8], [lbl_x, -6.8], w = 0.85);
+            translate([lbl_x, -10.3])
+                text(str(col + 1), size = 4.6, halign = "center", valign = "center", font = inlay_font);
         }
 
-        // "0xA" in upper-left corner and "0xB" in lower-left corner
-        translate([-19.2, 10.0])
-            text("0xA", size = 4.0, halign = "center", valign = "center", font = inlay_font);
-        translate([-19.2, -10.0])
-            text("0xB", size = 4.0, halign = "center", valign = "center", font = inlay_font);
+        // "0xA" in upper-left corner and "0xB" in lower-left corner (JetBrains Mono Bold 4.6 mm)
+        translate([-18.4, 10.3])
+            text("0xA", size = 4.6, halign = "center", valign = "center", font = inlay_font, spacing = 1.06);
+        translate([-18.4, -10.3])
+            text("0xB", size = 4.6, halign = "center", valign = "center", font = inlay_font, spacing = 1.06);
     }
 }
 
