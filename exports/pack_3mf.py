@@ -133,8 +133,8 @@ if __name__ == "__main__":
          "VH96 Dual-Color Bambu Test Coupon (Face-Down)", "VH96_DualColor_Test"),
         ("vh96_font_test_base.stl", "vh96_font_test_inlay.stl", "vh96_small_font_tests.3mf",
          "VH96 6-Row Small Font Calibration Swatch (Face-Down)", "VH96_SmallFont_Tests"),
-        ("vh96_mini_font_base.stl", "vh96_mini_font_inlay.stl", "vh96_mini_font_test.3mf",
-         "VH96 3-Row Arachne Mini Font Test (Face-Down)", "VH96_MiniFont_Test"),
+        ("vh96_mini_font_base.stl", "vh96_mini_font_inlay.stl", "vh96_plabasic_font_test.3mf",
+         "VH96 3-Row PLA Basic Font Test (Face-Down)", "VH96_PLABasic_FontTest"),
     ]
     for b, i, o, title, name in pairs:
         bp, ip = os.path.join(DIR, b), os.path.join(DIR, i)

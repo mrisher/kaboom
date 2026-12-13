@@ -406,42 +406,42 @@ module font_test_inlay() {
 }
 
 // ============================================================================
-// --- QUICK 3-ROW ARACHNE MINI SWATCH (72x36x1.6 mm, ~5-min face-down test) ---
-// All 3 rows keep true lowercase hex "0xA / 0xB":
-//   Row 1: Genos ExtraBold 4.6 mm, spacing 1.22 (same family as VH96 logo)
-//   Row 2: Chakra Petch Bold 4.2 mm, spacing 1.12 (chamfered sci-fi, taller x)
-//   Row 3: JetBrains Mono ExtraBold 3.9 mm, spacing 1.08 (dotted-0 hex mono)
+// --- QUICK 3-ROW PLA-BASIC MINI SWATCH (78x38x1.6 mm, ~5-min face-down!) ---
+// Optimized for 0.4 mm nozzle + Arachne + PLA Basic (open counters, >=4.6 mm):
+//   Row 1: Chakra Petch Bold 4.6 mm, spacing 1.12 (chamfered sci-fi, fits frame)
+//   Row 2: JetBrains Mono Bold (700) 4.6 mm, spacing 1.08 (lighter than ExtraBold)
+//   Row 3: Space Mono Bold (700) 4.6 mm, spacing 1.06 (militaristic, open 0)
 // ============================================================================
 module mini_font_inlays_2d() {
-    row_ys = [10, 0, -10];
+    row_ys = [10.5, 0, -10.5];
     mirror([1, 0]) {
         for (i = [0 : 2]) {
-            translate([-29.5, row_ys[i]])
+            translate([-32.5, row_ys[i]])
                 text(str(i + 1), size = 5.0, halign = "center", valign = "center", font = logo_font);
         }
-        // Row 1: Genos ExtraBold 4.6 mm, wide spacing 1.22
-        translate([-16, row_ys[0]])
-            text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.22);
-        translate([16, row_ys[0]])
-            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.12);
+        // Row 1: Chakra Petch Bold 4.6 mm (chamfered corners matching VH96 logo)
+        translate([-21, row_ys[0]])
+            text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = "Chakra Petch:style=Bold", spacing = 1.12);
+        translate([13.5, row_ys[0]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = "Chakra Petch:style=Bold", spacing = 1.08);
 
-        // Row 2: Chakra Petch Bold 4.2 mm, spacing 1.12 (matches Genos chamfered corners!)
-        translate([-16, row_ys[1]])
-            text("0xA  0xB", size = 4.2, halign = "left", valign = "center", font = "Chakra Petch:style=Bold", spacing = 1.12);
-        translate([16, row_ys[1]])
-            text("1 2 3", size = 4.2, halign = "left", valign = "center", font = "Chakra Petch:style=Bold", spacing = 1.08);
+        // Row 2: JetBrains Mono Bold (700) 4.6 mm (open counters vs ExtraBold)
+        translate([-21, row_ys[1]])
+            text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = "JetBrains Mono:style=Bold", spacing = 1.08);
+        translate([13.5, row_ys[1]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = "JetBrains Mono:style=Bold", spacing = 1.05);
 
-        // Row 3: JetBrains Mono ExtraBold 3.9 mm, spacing 1.08 (ultra-crisp dotted-0 hex!)
-        translate([-16, row_ys[2]])
-            text("0xA  0xB", size = 3.9, halign = "left", valign = "center", font = "JetBrains Mono ExtraBold:style=ExtraBold", spacing = 1.08);
-        translate([16, row_ys[2]])
-            text("1 2 3", size = 3.9, halign = "left", valign = "center", font = "JetBrains Mono ExtraBold:style=ExtraBold", spacing = 1.05);
+        // Row 3: Space Mono Bold (700) 4.6 mm (militaristic retro-tech mono)
+        translate([-21, row_ys[2]])
+            text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = "Space Mono:style=Bold", spacing = 1.06);
+        translate([13.5, row_ys[2]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = "Space Mono:style=Bold", spacing = 1.04);
     }
 }
 
 module mini_font_base() {
     difference() {
-        rounded_rect(72.0, 36.0, 1.6, 3.0);
+        rounded_rect(78.0, 38.0, 1.6, 3.0);
         translate([0, 0, -0.05])
             linear_extrude(height = inlay_depth + 0.05)
                 mini_font_inlays_2d();
@@ -980,6 +980,6 @@ if (part == "assembly") {
 } else if (part == "mini_font_inlay") {
     mini_font_inlay();
 } else if (part == "mini_font_preview") {
-    color("#3f4856") rounded_rect(72.0, 36.0, 1.0, 3.0);
+    color("#3f4856") rounded_rect(78.0, 38.0, 1.0, 3.0);
     color("#dc2626") translate([0, 0, 1.0]) linear_extrude(0.6) mirror([1, 0]) mini_font_inlays_2d();
 }
