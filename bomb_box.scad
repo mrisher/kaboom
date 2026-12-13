@@ -48,7 +48,7 @@ logo_font  = "Genos:style=Bold";
 // --- STRICT 3-COLUMN SWISS GRID ---
 // Column 1 (left-aligned at X = -92.0 mm): VH96 Logo -> 4-Digit Clock -> CoreS3 -> Safe Dial
 logo_pos      = [-92.0,  72.5]; // Upper-left: VH96 Genos Bold badge (halign="left" at X = -92.0)
-clock_pos     = [-76.8,  56.8]; // Below logo: 4-digit MM:SS display (104030003, left edge = -92.0)
+clock_pos     = [-66.0,  56.8]; // Below logo: 4-digit MM:SS display (104030003, centered on CoreS3)
 cores3_pos    = [-66.0,  13.0]; // Mid-left: M5Stack CoreS3 (52x52 window: X=-92..-40, top=+39.0)
 dial_pos      = [-66.0, -49.0]; // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 

@@ -160,7 +160,7 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Module (Part #) | Position `[X, Y]` (mm) | Through-Cutout (mm) | Underside Cradle / Standoffs (mm) |
 | :--- | :---: | :--- | :--- |
 | **VH96 Faceplate Logo** (Genos Bold) | `[-92.0, 72.5]` *(left)* | *(flush `0.6 mm` inlay)* | `11.5 mm` Genos Bold + `33 × 1.1 mm` rule, left-aligned w/ CoreS3 |
-| **4-Digit Clock** (`104030003`) | `[-76.8, 56.8]` | `30.4 × 14.4` | Cradle `42.4 × 24.4`, `h = 5.0`, right cable notch (`14 mm`) |
+| **4-Digit Clock** (`104030003`) | `[-66.0, 56.8]` | `30.4 × 14.4` | Cradle `42.4 × 24.4`, `h = 5.0`, right cable notch (`14 mm`) |
 | **M5Stack CoreS3** (`K128`) | `[-66.0, 13.0]` | `52.0 × 52.0` | Cradle `54.6 × 54.6`, `h = 6.0`, bottom cable notch (`24 mm`) |
 | **Rotary Dial + 24-LED Ring** (`111020001` + `104030013`) | `[-66.0, -49.0]` | Center `Ø7.4` (underside `Ø14.5` c'bore to `2.0 mm` wall) + 24 radial slots (`2.6 × 6.0` at `R = 19.0`, every `15°`) | Circular collar `Ø45.4` ID / `Ø49.6` OD, `h = 5.0`, `+X` cable exit (`14 mm`) |
 | **5-LED RGB Strip** (`35129` / `03893`) | `[-3.0, 60.5]` | `33.0 × 8.6` | Cradle `34.6 × 10.4`, `h = 4.0`, open notches both `±X` ends (`6.86 mm` LED pitch) |
