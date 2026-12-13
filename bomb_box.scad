@@ -407,9 +407,10 @@ module font_test_inlay() {
 
 // ============================================================================
 // --- QUICK 3-ROW ARACHNE MINI SWATCH (72x36x1.6 mm, ~5-min face-down test) ---
-//   Row 1: Current faceplate size — Genos Bold 4.0 mm (0xA / 0xB / 1 2 3)
-//   Row 2: Genos Bold 4.6 mm ALL-CAPS (0XA / 0XB / 1 2 3)
-//   Row 3: Genos ExtraBold 4.6 mm, spacing 1.22 (0xA / 0xB / 1 2 3)
+// All 3 rows keep true lowercase hex "0xA / 0xB":
+//   Row 1: Genos ExtraBold 4.6 mm, spacing 1.22 (same family as VH96 logo)
+//   Row 2: Chakra Petch Bold 4.2 mm, spacing 1.12 (chamfered sci-fi, taller x)
+//   Row 3: JetBrains Mono ExtraBold 3.9 mm, spacing 1.08 (dotted-0 hex mono)
 // ============================================================================
 module mini_font_inlays_2d() {
     row_ys = [10, 0, -10];
@@ -418,23 +419,23 @@ module mini_font_inlays_2d() {
             translate([-29.5, row_ys[i]])
                 text(str(i + 1), size = 5.0, halign = "center", valign = "center", font = logo_font);
         }
-        // Row 1: Current faceplate baseline (Genos Bold 4.0 mm)
-        translate([-15, row_ys[0]])
-            text("0xA  0xB", size = 4.0, halign = "left", valign = "center", font = inlay_font, spacing = 1.05);
-        translate([15, row_ys[0]])
-            text("1 2 3", size = 4.2, halign = "left", valign = "center", font = inlay_font, spacing = 1.05);
-
-        // Row 2: Genos Bold 4.6 mm ALL-CAPS 0XA / 0XB
-        translate([-15, row_ys[1]])
-            text("0XA  0XB", size = 4.6, halign = "left", valign = "center", font = inlay_font, spacing = 1.18);
-        translate([15, row_ys[1]])
-            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font, spacing = 1.12);
-
-        // Row 3: Genos ExtraBold 4.6 mm, spacing 1.22
-        translate([-15, row_ys[2]])
+        // Row 1: Genos ExtraBold 4.6 mm, wide spacing 1.22
+        translate([-16, row_ys[0]])
             text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.22);
-        translate([15, row_ys[2]])
+        translate([16, row_ys[0]])
             text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.12);
+
+        // Row 2: Chakra Petch Bold 4.2 mm, spacing 1.12 (matches Genos chamfered corners!)
+        translate([-16, row_ys[1]])
+            text("0xA  0xB", size = 4.2, halign = "left", valign = "center", font = "Chakra Petch:style=Bold", spacing = 1.12);
+        translate([16, row_ys[1]])
+            text("1 2 3", size = 4.2, halign = "left", valign = "center", font = "Chakra Petch:style=Bold", spacing = 1.08);
+
+        // Row 3: JetBrains Mono ExtraBold 3.9 mm, spacing 1.08 (ultra-crisp dotted-0 hex!)
+        translate([-16, row_ys[2]])
+            text("0xA  0xB", size = 3.9, halign = "left", valign = "center", font = "JetBrains Mono ExtraBold:style=ExtraBold", spacing = 1.08);
+        translate([16, row_ys[2]])
+            text("1 2 3", size = 3.9, halign = "left", valign = "center", font = "JetBrains Mono ExtraBold:style=ExtraBold", spacing = 1.05);
     }
 }
 
@@ -978,4 +979,7 @@ if (part == "assembly") {
     mini_font_base();
 } else if (part == "mini_font_inlay") {
     mini_font_inlay();
+} else if (part == "mini_font_preview") {
+    color("#3f4856") rounded_rect(72.0, 36.0, 1.0, 3.0);
+    color("#dc2626") translate([0, 0, 1.0]) linear_extrude(0.6) mirror([1, 0]) mini_font_inlays_2d();
 }
