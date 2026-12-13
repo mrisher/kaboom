@@ -102,7 +102,7 @@ def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (F
         '  <resources>\n'
         '    <basematerials id="1">\n'
         '      <base name="Base_DarkGrey_PLA" displaycolor="#3F4856"/>\n'
-        '      <base name="Inlay_White_PLA" displaycolor="#F8FAFC"/>\n'
+        '      <base name="Inlay_Red_Aux_PLA" displaycolor="#DC2626"/>\n'
         '    </basematerials>\n'
         + mesh_xml(2, base_name, 0, bv, bt) + "\n"
         + mesh_xml(3, inlay_name, 1, iv, it) + "\n"
@@ -133,6 +133,8 @@ if __name__ == "__main__":
          "VH96 Dual-Color Bambu Test Coupon (Face-Down)", "VH96_DualColor_Test"),
         ("vh96_font_test_base.stl", "vh96_font_test_inlay.stl", "vh96_small_font_tests.3mf",
          "VH96 6-Row Small Font Calibration Swatch (Face-Down)", "VH96_SmallFont_Tests"),
+        ("vh96_mini_font_base.stl", "vh96_mini_font_inlay.stl", "vh96_mini_font_test.3mf",
+         "VH96 3-Row Arachne Mini Font Test (Face-Down)", "VH96_MiniFont_Test"),
     ]
     for b, i, o, title, name in pairs:
         bp, ip = os.path.join(DIR, b), os.path.join(DIR, i)

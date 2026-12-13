@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, bottom_box, lid, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -403,6 +403,53 @@ module font_test_base() {
 module font_test_inlay() {
     linear_extrude(height = inlay_depth)
         font_test_inlays_2d();
+}
+
+// ============================================================================
+// --- QUICK 3-ROW ARACHNE MINI SWATCH (72x36x1.6 mm, ~5-min face-down test) ---
+//   Row 1: Current faceplate size — Genos Bold 4.0 mm (0xA / 0xB / 1 2 3)
+//   Row 2: Genos Bold 4.6 mm ALL-CAPS (0XA / 0XB / 1 2 3)
+//   Row 3: Genos ExtraBold 4.6 mm, spacing 1.22 (0xA / 0xB / 1 2 3)
+// ============================================================================
+module mini_font_inlays_2d() {
+    row_ys = [10, 0, -10];
+    mirror([1, 0]) {
+        for (i = [0 : 2]) {
+            translate([-29.5, row_ys[i]])
+                text(str(i + 1), size = 5.0, halign = "center", valign = "center", font = logo_font);
+        }
+        // Row 1: Current faceplate baseline (Genos Bold 4.0 mm)
+        translate([-15, row_ys[0]])
+            text("0xA  0xB", size = 4.0, halign = "left", valign = "center", font = inlay_font, spacing = 1.05);
+        translate([15, row_ys[0]])
+            text("1 2 3", size = 4.2, halign = "left", valign = "center", font = inlay_font, spacing = 1.05);
+
+        // Row 2: Genos Bold 4.6 mm ALL-CAPS 0XA / 0XB
+        translate([-15, row_ys[1]])
+            text("0XA  0XB", size = 4.6, halign = "left", valign = "center", font = inlay_font, spacing = 1.18);
+        translate([15, row_ys[1]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font, spacing = 1.12);
+
+        // Row 3: Genos ExtraBold 4.6 mm, spacing 1.22
+        translate([-15, row_ys[2]])
+            text("0xA  0xB", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.22);
+        translate([15, row_ys[2]])
+            text("1 2 3", size = 4.6, halign = "left", valign = "center", font = inlay_font_xb, spacing = 1.12);
+    }
+}
+
+module mini_font_base() {
+    difference() {
+        rounded_rect(72.0, 36.0, 1.6, 3.0);
+        translate([0, 0, -0.05])
+            linear_extrude(height = inlay_depth + 0.05)
+                mini_font_inlays_2d();
+    }
+}
+
+module mini_font_inlay() {
+    linear_extrude(height = inlay_depth)
+        mini_font_inlays_2d();
 }
 
 // Exportable companion STL for Bambu Studio multi-color assembly
@@ -927,4 +974,8 @@ if (part == "assembly") {
     font_test_base();
 } else if (part == "font_test_inlay") {
     font_test_inlay();
+} else if (part == "mini_font_base") {
+    mini_font_base();
+} else if (part == "mini_font_inlay") {
+    mini_font_inlay();
 }

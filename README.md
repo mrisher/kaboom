@@ -8,7 +8,7 @@ This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bo
 
 > **Quick Links:**
 > - **Printable VH96 Expert Manuals (zero if/else clutter):** [`VH96_MANUAL_EASY.pdf`](docs/VH96_MANUAL_EASY.pdf) · [`VH96_MANUAL_NORMAL.pdf`](docs/VH96_MANUAL_NORMAL.pdf) · [`VH96_MANUAL_HARD.pdf`](docs/VH96_MANUAL_HARD.pdf) *(rebuilt via `python3 docs/build_manuals.py`)* — in-world ordnance terminology and non-linear subsystem sections.
-> - **Bambu Dual-Color Test Prints (pre-flipped face-down):** [`vh96_bambu_dualcolor_test.3mf`](exports/vh96_bambu_dualcolor_test.3mf) (`54 × 24 × 2.0 mm` logo swatch) · [`vh96_small_font_tests.3mf`](exports/vh96_small_font_tests.3mf) (`78 × 66 × 2.0 mm` 6-row small-font calibration swatch for `0xA`/`0xB`).
+> - **Bambu Dual-Color Test Prints (pre-flipped face-down):** [`vh96_bambu_dualcolor_test.3mf`](exports/vh96_bambu_dualcolor_test.3mf) (`54 × 24 × 2.0 mm` logo swatch) · [`vh96_mini_font_test.3mf`](exports/vh96_mini_font_test.3mf) (`72 × 36 × 1.6 mm` quick 3-row Arachne test) · [`vh96_small_font_tests.3mf`](exports/vh96_small_font_tests.3mf) (`78 × 66 × 2.0 mm` full 6-row swatch).
 > - **M5Stack CoreS3 Firmware (PlatformIO C++17):** [`firmware/cores3/`](firmware/cores3/README.md) — bit-for-bit parity with the JS simulator (`src/core/` tested natively with `clang++` — 14,716 assertions passing) + M5GFX DMA display renderer & Grove/EXT.IO2/BMI270/ESP-NOW HAL.
 > - **Interactive HTML Simulator:** Open [`sim/index.html`](sim/index.html) directly in any browser (no server or build step needed) to playtest all 5 sequential stages + Nitroglycerine motion guard overlaid pixel-accurately onto `docs/images/faceplate_top.png` — see [`sim/README.md`](sim/README.md) and run `node sim/test_engine.js`.
 
