@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, rotary_knob, knob_and_pins, diffuser_inserts, 2d_fit_check, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -27,11 +27,14 @@ corner_r = 8.0;
 tol = 0.25;              // Printer fit tolerance
 
 /* [Lid & Reed Switch Settings (mm)] */
-lid_inner_h = 26.0;      // Internal clearance above faceplate (clears knob, keycap & jumpers)
+lid_inner_h = 23.0;      // Internal clearance above faceplate (clears Morse keycap, knob & solid-core jumpers)
 lid_wall_t = 3.0;        // Lid shell thickness
 lid_step_h = 4.5;        // Stepped perimeter lip overlap height
 lid_tol = 0.30;          // Slip-fit radial clearance for lid skirt
-magnet_d = 8.2;          // Lid magnet pocket diameter (fits Ø8x3 mm neodymium disc)
+lid_logo_enabled = true; // Deboss centered VH96 logo into top exterior of lid
+lid_logo_depth = 0.4;    // 2 layers at 0.20 mm (clean support-free bridging on PEI, leaves 2.6 mm roof)
+lid_logo_size = 56.0;    // Genos Bold text size (~185 x 51 mm mark centered on 236 x 172 mm lid)
+magnet_d = 6.2;          // Lid magnet pocket diameter (standardized on Ø6x3 mm neodymium discs!)
 magnet_h = 3.2;          // Lid magnet pocket depth
 catch_mag_d = 6.2;       // Optional front closure magnets (fits Ø6x3 mm discs)
 catch_mag_h = 3.2;
@@ -48,30 +51,29 @@ logo_font  = "Genos:style=Bold";
 // --- STRICT 3-COLUMN SWISS GRID ---
 // Column 1 (left-aligned at X = -92.0 mm): VH96 Logo -> 4-Digit Clock -> CoreS3 -> Safe Dial
 logo_pos      = [-92.0,  72.5]; // Upper-left: VH96 Genos Bold badge (halign="left" at X = -92.0)
-clock_pos     = [-66.0,  56.8]; // Below logo: 4-digit MM:SS display (104030003, centered on CoreS3)
-cores3_pos    = [-66.0,  13.0]; // Mid-left: M5Stack CoreS3 (52x52 window: X=-92..-40, top=+39.0)
+clock_pos     = [-66.0,  57.5]; // Below logo: 4-digit MM:SS display (104030003; +0.7 mm Y clears CoreS3 DinBase ear boss)
+cores3_pos    = [-66.0,  11.5]; // Mid-left: M5Stack CoreS3 (50.1x50.0 R=3.0 window; -1.5 mm Y clears top/bot DinBase ears)
 dial_pos      = [-66.0, -49.0]; // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 
-// Top instrument rail (Column 2 left = -19.5 mm -> Column 3 right = +99.0 mm)
-// Y = 60.5 aligns chevron bases (+66.3 mm) level with the VH96 underline bar (+66.15..+67.25 mm)
-led5_pos      = [ -3.0,  60.5]; // 5-LED Kitronik ZIP Stick (35129: 33.0 mm window, left = -19.5)
-ledstick_pos  = [ 60.75, 60.5]; // 10-LED Grove Stick (104020131: 76.5 mm window, right = +99.0)
+// Top instrument rail (5-LED shifted left to X=-8.0 -> 12 mm open bend gap before 10-LED stick!)
+led5_pos      = [ -8.0,  60.5]; // 5-LED Kitronik ZIP Stick (35129: 33.0x5.6 mm window, 12 mm daisy-chain gap)
+ledstick_pos  = [ 61.5,  60.5]; // 10-LED Grove Stick (104020131: 76.5x5.6 mm window matching 5-LED height)
 
-// Horizontal Simon R/Y/B Buttons (top = +39.0 flush with CoreS3; left = -19.5, right = +99.0)
-btn_red_pos   = [-12.8,  32.3]; // Simon Red LED button (111020044, 40x20 horizontal PCB)
-btn_yel_pos   = [ 39.75, 32.3]; // Simon Yellow LED button (111020045, 40x20 horizontal PCB)
-btn_blu_pos   = [ 92.3,  32.3]; // Simon Blue LED button (111020046, 40x20 horizontal PCB)
+// Horizontal Simon R/Y/B Buttons (40x20 Grove PCBs, Grove end +X, Ø9.15 mm round cutouts)
+btn_red_pos   = [-12.8,  32.3]; // Simon Red LED button (111020044)
+btn_yel_pos   = [ 39.75, 32.3]; // Simon Yellow LED button (111020045)
+btn_blu_pos   = [ 92.3,  32.3]; // Simon Blue LED button (111020046)
 
 // Column 2: FH206 Patch Panel (frame X=-19.5..+24.5, top=+4.0) -> Morse LED (left=-19.5) & TX (right=+24.5)
-patch_pos     = [  7.0, -11.0]; // Single FH206 2x6 dual-row female header (15.7x5.4 mm)
+patch_pos     = [  7.0, -11.0]; // Single FH206 2x6 dual-row female header (15.7x5.2 mm)
 morse_led_pos = [-15.3, -46.0]; // 8mm Chainable RGB LED V2.0 (104020048, 20x40 mm vertical PCB!)
-morse_btn_pos = [ 15.2, -46.0]; // Grove Mech Keycap TX (111020049, 20x20 mm PCB)
+morse_btn_pos = [ 15.2, -46.0]; // Grove Mech Keycap TX (111020049, 20x20 mm PCB w/ ±2 mm midpoint side ears)
 
-// Underside Haptic Motor (Grove DRV2605L 105020011, verified 42x24 mm PCB in open central bay)
-haptic_pos    = [-12.5,   8.2];
+// Underside Haptic Motor (Grove DRV2605L 105020011, verified 40x20 mm Grove PCB mounted flat against faceplate)
+haptic_pos    = [-15.5,   5.5];
 
-// Column 3: 12-Key Capacitive Touch Keypad (101020636, 58x79 mm PCB; X=+45..+99, top=+4.0 flush w/ Patch!)
-keypad_pos    = [ 72.0, -33.5];
+// Column 3: 12-Key Capacitive Touch Keypad (101020636, 60x80 mm PCB; 54x65 mm window shifted +5 mm Y -> Y=-59..+6, centered on Patch/Morse!)
+keypad_pos    = [ 72.0, -31.5];
 
 // Bottom ("Back") Plate Corner OLED Position (104020249, 0.96" I2C OLED)
 bottom_oled_pos = [68, 56]; // Rear-right corner of bottom plate, clear of corner foot & M3 boss
@@ -118,6 +120,50 @@ module grove_standoffs(pitch_x, pitch_y, h = 6) {
             translate([sx * pitch_x/2, sy * pitch_y/2, -h])
                 single_standoff(h);
         }
+    }
+}
+
+module grove_40x20_mount(spacer_h = 1.5, grove_dir = 1) {
+    // Verified 6-point Seeed 40x20 mm Grove PCB mount (Simon LED buttons & DRV2605L Haptic):
+    //   grove_dir = +1: Grove end at +20 mm, far end at -20 mm
+    //   grove_dir = -1: Grove end at -20 mm, far end at +20 mm
+    //   3x hollow M2 screw posts (pilot holes subtracted in top_faceplate): [grove_dir*10, ±10] & [-grove_dir*20, 0]
+    //   3x Ø5 mm half-circle registration pegs: [-grove_dir*10, ±10] & [grove_dir*20, 0] (inward half-round)
+    pin_pts = [
+        [ grove_dir * 10.0,  10.0],
+        [ grove_dir * 10.0, -10.0],
+        [-grove_dir * 20.0,   0.0]
+    ];
+    if (spacer_h > 0) {
+        for (p = pin_pts) {
+            translate([p[0], p[1], -spacer_h])
+                cylinder(h = spacer_h + 0.3, d = 5.2, $fn = 24);
+        }
+    }
+    // Side Ø5 mm registration half-circle pegs (Ø4.6 mm, 30 mm from Grove end; extends 2.2 mm past spacer_h to fully engage 1.6 mm PCB!)
+    for (sy = [-1, 1]) {
+        translate([-grove_dir * 10.0, sy * 10.0, -(spacer_h + 2.2)])
+            cylinder(h = spacer_h + 2.5, d = 4.6, $fn = 24);
+    }
+    // Grove-end Ø5 mm registration half-circle peg (clipped flush to ±20.0 mm outer edge; extends +0.3 into plate!)
+    intersection() {
+        translate([grove_dir * 20.0, 0, -(spacer_h + 1.8)])
+            cylinder(h = spacer_h + 2.1, d = 4.6, $fn = 24);
+        translate([0, 0, -4.0])
+            cube([40.0, 20.0, 12.0], center = true);
+    }
+}
+
+module grove_40x20_pilots(spacer_h = 1.5, grove_dir = 1, blind_in_plate = 1.5) {
+    // Subtracted inside top_faceplate() difference() so Ø1.9 mm M2 pilot bores cleanly into both post & faceplate
+    pin_pts = [
+        [ grove_dir * 10.0,  10.0],
+        [ grove_dir * 10.0, -10.0],
+        [-grove_dir * 20.0,   0.0]
+    ];
+    for (p = pin_pts) {
+        translate([p[0], p[1], -(spacer_h + 0.2)])
+            cylinder(h = spacer_h + blind_in_plate + 0.2, d = 1.9, $fn = 24);
     }
 }
 
@@ -285,6 +331,16 @@ module vh96_logo_2d() {
         translate([16.5, -5.8])
             square([33.0, 1.1], center = true);
     }
+}
+
+module lid_logo_2d() {
+    // Centered large VH96 debossed emblem for the top of the lid (matches faceplate Genos Bold style)
+    bar_w = lid_logo_size * 3.297; // Exact rendered width of "VH96" at spacing = 1.06
+    bar_h = lid_logo_size * 0.093; // ~5.2 mm thick rule at size = 56
+    translate([0, lid_logo_size * 0.135])
+        text("VH96", size = lid_logo_size, halign = "center", valign = "center", font = logo_font, spacing = 1.06);
+    translate([0, -lid_logo_size * 0.41])
+        square([bar_w, bar_h], center = true);
 }
 
 module all_inlays_2d() {
@@ -468,35 +524,53 @@ module faceplate_inlays() {
 // --- TOP FACEPLATE CUTOUTS & ASSEMBLY ---
 // ============================================================================
 module faceplate_cutouts() {
-    // 1. M5Stack CoreS3 (52x52 window exposes touch + top LTR-553 light sensor)
-    translate(cores3_pos) {
-        cube([52.0 + tol, 52.0 + tol, plate_t * 3], center = true);
+    // 1. M5Stack CoreS3 (verified 54.1x54.0 mm body -> 50.1x50.0 R=3.0 window = clean 2.0 mm bezel, exposes sensors & mics)
+    translate([cores3_pos[0], cores3_pos[1], -plate_t * 1.5]) {
+        rounded_rect(50.1, 50.0, plate_t * 3, 3.0);
     }
 
     // 2. 4-Digit Clock (104030003)
     translate(clock_pos)
         cube([30.4 + tol, 14.4 + tol, plate_t * 3], center = true);
 
-    // 3a. 5-LED RGB Strip (Kitronik 35129: 34.3x10.2 mm PCB, 6.86 mm LED pitch -> 33.0x8.6 mm window)
+    // 3a. 5-LED RGB Strip (Kitronik 35129: 34.3x10.25 mm PCB, 5.0 mm LEDs -> 33.0x5.6 mm window)
     translate(led5_pos)
-        cube([33.0 + tol, 8.6 + tol, plate_t * 3], center = true);
+        cube([33.0 + tol, 5.6 + tol, plate_t * 3], center = true);
 
-    // 3b. 10-LED RGB Stick (104020131: 80x10 mm PCB, 8.0 mm LED pitch -> 76.5x8.6 mm window)
+    // 3b. 10-LED RGB Stick (104020131: 80x10 mm PCB, 3.5 mm LEDs -> 76.5x5.6 mm window matching 5-LED bar w/ diffuser)
     translate(ledstick_pos)
-        cube([76.5 + tol, 8.6 + tol, plate_t * 3], center = true);
+        cube([76.5 + tol, 5.6 + tol, plate_t * 3], center = true);
 
-    // 4. Single FH206 Dual-Row 2x6 Female Header (15.7 x 5.4 mm body)
+    // 4. Single FH206 Dual-Row 2x6 Female Header (verified 15.7 x 5.2 mm body)
     translate(patch_pos)
-        cube([15.8 + tol, 5.5 + tol, plate_t * 3], center = true);
+        cube([15.8 + tol, 5.25 + tol, plate_t * 3], center = true);
 
     // 5. Rotary Encoder (111020001) + Ø45mm 24-LED Circular Ring (104030013)
+    // Uniform 1.8 mm deep circular recess across the ENTIRE Ø45.65 mm ring -> leaves 1.2 mm (6-layer) front face!
+    //   - 1.5 mm proud LEDs sit right at/slightly proud (+0.3 mm) of the front surface inside the 24 radial slots (no diffuser!)
+    //   - 2x true 90° M2 countersunk through-holes on North/South (90/270 deg, 20.0 mm C-C) for M2x12 flatheads + M2 nuts
+    //     clamping faceplate (1.2) + ring PCB (1.6) + 4.5 mm dial spacer + encoder PCB (1.6) = 8.9 mm -> 3.1 mm for steel nut!
     translate(dial_pos) {
         // Center Ø7.4 mm shaft hole
         cylinder(h = plate_t * 3, d = 7.4 + tol, center = true);
-        // Underside counterbore (thins center hub to 2.0 mm so M7 encoder nut threads cleanly)
-        translate([0, 0, -plate_t/2 + 0.5])
-            cylinder(h = 1.2, d = 14.5, center = true);
-        // 24 individual radial LED aperture slots (R = 16.5..21.5 mm, every 15°)
+        // Step 1: Full Ø45.65 mm uniform recess 1.8 mm deep (Z = -0.1..+1.8 -> leaves 1.2 mm front wall everywhere!)
+        translate([0, 0, -plate_t/2 + 0.85])
+            cylinder(h = 1.9, d = 45.4 + tol, center = true);
+        // Step 2: Snug rectangular anti-rotation pocket for 12.0x15.5 mm encoder base (Z = +1.7..+2.2 -> 0.8 mm hub, 4.2 mm M7 thread!)
+        translate([0, 0, -plate_t/2 + 1.95])
+            cube([12.15 + tol, 15.65 + tol, 0.5], center = true);
+        // Step 3: Anti-rotation tooth slot for encoder's 1 mm-wide bottom-center tooth (Y = -5.8, hidden under Ø22 mm knob!)
+        translate([0, -5.8, -plate_t/2 + 2.5])
+            cube([2.0, 2.4, 1.4], center = true);
+        // 2x M2 countersunk through-holes on North/South (90/270 deg, 20.0 mm C-C; 45° cone prints support-free face-down!)
+        for (ang = [90, 270]) {
+            translate([10.0 * cos(ang), 10.0 * sin(ang), 0]) {
+                cylinder(h = plate_t * 3, d = 2.3, center = true, $fn = 24);
+                translate([0, 0, plate_t/2 - 0.95])
+                    cylinder(h = 1.05, d1 = 2.3, d2 = 4.4, $fn = 24);
+            }
+        }
+        // 24 individual radial LED aperture slots (R = 16.0..22.0 mm, every 15°)
         // Bridges between slots keep central encoder hub solid & isolate each LED
         for (i = [0 : 23]) {
             ang = 90 - i * 15;
@@ -508,23 +582,45 @@ module faceplate_cutouts() {
         }
     }
 
-    // 6. 3x Horizontal Simon LED Buttons (111020044/45/46, 13.4x13.4 mm square caps)
+    // 6. 3x Horizontal Simon LED Buttons (111020044/45/46, Ø7.0 cap / Ø8.5 bezel, 15x12 mm wider switch base!)
+    // Underside 15.85x12.85 mm pocket recessed 2.0 mm deep (leaves 1.0 mm front bezel) so button pops +2.5 mm proud (+1.0 mm pressed)!
     for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
-        translate(b)
-            cube([13.4 + tol, 13.4 + tol, plate_t * 3], center = true);
+        translate(b) {
+            cylinder(h = plate_t * 3, d = 8.9 + tol, center = true);
+            translate([0, 0, -plate_t/2 + 0.95])
+                cube([15.6 + tol, 12.6 + tol, 2.1], center = true);
+        }
     }
 
-    // 7. Morse 8mm RGB LED (104020048)
+    // 7. Morse 8mm RGB LED (104020048, verified Ø9.15 mm collar -> Ø9.40 mm clearance bore)
     translate(morse_led_pos)
-        cylinder(h = plate_t * 3, d = 8.4 + tol, center = true);
+        cylinder(h = plate_t * 3, d = 9.15 + tol, center = true);
 
-    // 8. Morse TX Grove Mech Keycap (111020049, ~18 mm Cherry-MX keycap)
+    // 8. Morse TX Grove Mech Keycap (111020049: verified 16x16 mm switch opening; 1 mm from PCB top, 3 mm from PCB bottom)
     translate(morse_btn_pos)
-        cube([18.6 + tol, 18.6 + tol, plate_t * 3], center = true);
+        cube([16.0 + tol, 16.0 + tol, plate_t * 3], center = true);
 
-    // 9. 12-Key Capacitive Touch Keypad (101020636, 58x79 mm PCB -> 54x75 mm window)
-    translate(keypad_pos)
-        cube([54.0 + tol, 75.0 + tol, plate_t * 3], center = true);
+    // 9. 12-Key Capacitive Touch Keypad (101020636, 60x80 mm PCB):
+    //   - 54x65 mm window (10 mm shorter at bottom -> covers blank area below 12 keys, shifted +5.0 mm Y relative to PCB!)
+    //   - 2.0 mm deep underside PCB recess (Z = -0.1..+2.0 -> leaves 1.0 mm front bezel skin!)
+    //   - Bottom-center Grove connector & cable-bend pocket (18 mm wide, 8.5 mm past PCB bottom -> Z = -0.1..+2.0, 1.0 mm front skin!)
+    //   - 4x corner clamp-tab seat pockets (0.4 mm deep to Z = +0.4 = flush with 1.6 mm PCB back!)
+    translate(keypad_pos) {
+        // Through-window for the 12 capacitive keys (shifted +5.0 mm Y -> world Y = -59.0..+6.0)
+        translate([0, 5.0, 0])
+            cube([54.0 + tol, 65.0 + tol, plate_t * 3], center = true);
+        // Underside PCB recess (60.45 x 80.45 mm, 2.0 mm deep -> Z = -0.1..+2.0, leaves 1.0 mm front skin!)
+        translate([0, 0, -plate_t/2 + 0.95])
+            cube([60.2 + tol, 80.2 + tol, 2.1], center = true);
+        // Bottom-center Grove connector & cable-bend clearance pocket (18 mm wide, extends 8.5 mm below PCB bottom edge, cuts cradle & plate to Z = +2.0!)
+        translate([0, -(40.2 + 8.5/2 - 1.0), -plate_t/2 - 1.5])
+            cube([18.0, 10.5, 7.0], center = true);
+        // 4x corner clamp-tab seat pockets (cuts cradle wall & 0.4 mm into plate -> flat seat at Z = +0.4, flush with 1.6 mm PCB back!)
+        for (sx = [-1, 1], sy = [-1, 1]) {
+            translate([sx * 24.0, sy * 44.0, -plate_t/2 - 2.3])
+                cube([8.2, 8.8, 5.4], center = true);
+        }
+    }
 
     // 10. 4x Corner True 90° M3 Countersunk Mounting Holes (ISO 10642 / DIN 965 M3x12 flathead)
     // 45° cone prints 100% support-free face-down and seats black M3 flatheads dead flush!
@@ -543,27 +639,67 @@ module top_faceplate() {
             // Main plate (100% flat top face at z = plate_t for face-down Bambu printing)
             rounded_rect(plate_w, plate_d, plate_t, plate_r);
 
-            // CoreS3 underside retention cradle (54.6x54.6 mm inner cavity)
-            translate([cores3_pos[0], cores3_pos[1], 0])
-                rect_cradle(54.6 + tol, 54.6 + tol, wall = 2.0, h = 6.0, notch_side = "bottom", notch_w = 24);
-
-            // 4-Digit Clock retention cradle (104030003: verified 42x24 mm PCB, no corner screw holes)
-            translate([clock_pos[0], clock_pos[1], 0])
-                rect_cradle(42.4 + tol, 24.4 + tol, wall = 1.6, h = 5.0, notch_side = "right", notch_w = 14);
-
-            // 5-LED Strip underside retention cradle (Kitronik 35129, 34.3x10.2 mm PCB, open ends for DIN/DOUT wires)
-            translate([led5_pos[0], led5_pos[1], 0])
-                rect_cradle(34.6 + tol, 10.4 + tol, wall = 1.8, h = 4.0, notch_side = "both_x", notch_w = 8);
-
-            // 10-LED Stick underside retention cradle (104020131: 80x10 mm PCB + connector -> 82.4x10.4 mm)
-            translate([ledstick_pos[0], ledstick_pos[1], 0])
-                rect_cradle(82.4 + tol, 10.4 + tol, wall = 1.8, h = 4.0, notch_side = "left", notch_w = 8);
-
-            // Simon 3x LED Buttons: horizontal 40x20 mm PCBs (20 mm X-pitch standoffs; leaves wide central bay)
-            for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
-                translate([b[0], b[1], 0]) {
-                    grove_standoffs(20, 0, 6);
+            // CoreS3 underside retention cradle (verified 54.1x54.0 mm body, R=4.2 mm rounded corners!)
+            translate([cores3_pos[0], cores3_pos[1], -6.0]) {
+                difference() {
+                    rounded_rect(54.1 + tol + 4.0, 54.0 + tol + 4.0, 6.0, 6.2);
+                    translate([0, 0, -0.2])
+                        rounded_rect(54.1 + tol, 54.0 + tol, 6.4, 4.2);
+                    // Bottom cable/port exit notch
+                    translate([0, -28.0, 3.0]) cube([24, 5.0, 6.6], center = true);
                 }
+            }
+
+            // CoreS3 DinBase 4x Hanging-Ear Standoff Pillars (30 mm L/R x 62 mm T/B, 26.0 mm from screen glass, Ø2.8 mm M3 pilot!)
+            // Top two pillars (Y=+42.5) get a clean 45°-chamfered flat along the clock PCB cavity (Y <= +45.2) for Z = 0..-5 mm!
+            difference() {
+                for (sx = [-1, 1], sy = [-1, 1]) {
+                    translate([cores3_pos[0] + sx * 15.0, cores3_pos[1] + sy * 31.0, -26.0]) {
+                        difference() {
+                            cylinder(h = 26.3, d = 7.0);
+                            // M3 self-tapping pilot hole (12 mm deep at tip)
+                            translate([0, 0, -0.2])
+                                cylinder(h = 12.2, d = 2.8);
+                        }
+                    }
+                }
+                // Keep 4-Digit Clock PCB + back solder pins 100% clear down to Z = -8.5 mm
+                // (45° printable flare back to full Ø7.0 mm at Z = -9.7..-26.0 mm, well above M3 pilot Z = -14..-26)
+                translate([clock_pos[0] - 2.1, clock_pos[1], -4.25])
+                    cube([42.4 + tol, 24.4 + tol, 8.7], center = true);
+                hull() {
+                    translate([clock_pos[0] - 2.1, clock_pos[1], -8.5])
+                        cube([42.4 + tol, 24.4 + tol, 0.2], center = true);
+                    translate([clock_pos[0] - 2.1, clock_pos[1] + 1.2, -9.7])
+                        cube([42.4 + tol, 24.4 + tol, 0.2], center = true);
+                }
+            }
+
+            // 4-Digit Clock retention cradle (104030003: verified 42x24 mm PCB, display 2.8 mm from Grove end / 7.0 mm other end -> PCB shifted -2.1 mm X)
+            // Open notches BOTH ends: right (+X) for Grove end, left (-X) for far-end ear!
+            translate([clock_pos[0] - 2.1, clock_pos[1], 0])
+                rect_cradle(42.4 + tol, 24.4 + tol, wall = 1.6, h = 5.0, notch_side = "both_x", notch_w = 12);
+
+            // 5-LED Strip underside retention cradle (Kitronik 35129: 34.3x10.25 mm PCB; 5 mm LEDs offset 1.5 mm from bottom edge -> cradle shifted +1.125 mm Y)
+            // + 2x Ø1.7 mm locating pins at ±8.575 mm (17.15 mm = 2.5 x 6.86 mm Imperial pitch, matching 15.1 mm inner edges!), 2 mm from top edge
+            translate([led5_pos[0], led5_pos[1] + 1.125, 0]) {
+                rect_cradle(34.6 + tol, 10.35 + tol, wall = 1.8, h = 4.0, notch_side = "both_x", notch_w = 8);
+                for (sx = [-1, 1]) {
+                    translate([sx * 8.575, 10.25/2 - 2.0, -3.2])
+                        cylinder(h = 3.5, d = 1.7, $fn = 24);
+                }
+            }
+
+            // 10-LED Stick underside retention cradle (104020131: 80x10 mm PCB, rear Grove plug -> 80.4x10.4 mm cradle, 12 mm open bend gap left of it)
+            translate([ledstick_pos[0], ledstick_pos[1], 0])
+                rect_cradle(80.4 + tol, 10.4 + tol, wall = 1.8, h = 4.0, notch_side = "left", notch_w = 8);
+
+            // Simon 3x LED Buttons: 15x12 mm switch base seats 2.0 mm into faceplate pocket -> PCB sits at -2.0 mm!
+            // 2.0 mm hollow M2 screw posts (+ 1.6 mm blind = 3.6 mm thread -> M2x5 screws, zero sleeves!)
+            // Buttons sit +2.5 mm proud unpressed / +1.0 mm pressed; Ø4.6 mm pegs extend 2.2 mm past posts to engage PCB!
+            for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
+                translate([b[0], b[1], 0])
+                    grove_40x20_mount(spacer_h = 2.0, grove_dir = 1);
             }
 
             // 24-LED Circular Ring (Ø45 mm PCB) concentric underside cradle with cable exit gap
@@ -576,32 +712,70 @@ module top_faceplate() {
                 }
             }
 
-            // FH206 Patch Header friction-fit underside collar (holds 8.4 mm header rigid during pulls)
+            // FH206 Patch Header friction-fit underside collar (verified 15.7 x 5.2 mm body; holds rigid during pulls)
             translate([patch_pos[0], patch_pos[1], 0])
-                rect_cradle(15.8 + tol, 5.5 + tol, wall = 2.2, h = 6.5, notch_side = "none");
+                rect_cradle(15.8 + tol, 5.25 + tol, wall = 2.2, h = 6.5, notch_side = "none");
 
-            // Morse 8mm Chainable RGB LED V2.0 (104020048: verified 40x20 mm PCB, oriented VERTICALLY!)
-            translate([morse_led_pos[0], morse_led_pos[1], 0])
-                rect_cradle(20.4 + tol, 40.4 + tol, wall = 1.6, h = 5.0, notch_side = "top", notch_w = 12);
-
-            // Morse TX Mech Keycap cradle (20x20 mm PCB)
-            translate([morse_btn_pos[0], morse_btn_pos[1], 0]) {
-                rect_cradle(20.4 + tol, 20.4 + tol, wall = 1.8, h = 5.5, notch_side = "bottom", notch_w = 12);
+            // Morse 8mm Chainable RGB LED V2.0 (104020048: 20x40 mm vertical PCB, flush at Z=0, NO cage!)
+            // 4-point side mount (both ends have rear IN/OUT Grove sockets; IN at top):
+            //   - Top 2x M2 blind screw pilots at [±10, +10] (subtracted below)
+            //   - Bottom 2x Ø4.6 mm registration half-circle pegs at [±10, -10] (extend 2.2 mm below Z=0 to engage 1.6 mm PCB)
+            translate([morse_led_pos[0], morse_led_pos[1], 0]) {
+                for (sx = [-1, 1]) {
+                    translate([sx * 10.0, -10.0, -2.2])
+                        cylinder(h = 2.5, d = 4.6, $fn = 24);
+                }
             }
 
-            // Grove DRV2605L Haptic Motor underside mount (105020011: verified 42x24 mm PCB!)
-            // Snug horizontal cradle in open central bay tightly couples ERM motor to faceplate
-            translate([haptic_pos[0], haptic_pos[1], 0]) {
-                rect_cradle(42.4 + tol, 24.4 + tol, wall = 1.4, h = 5.0, notch_side = "right", notch_w = 14);
+            // Morse TX Mech Keycap mount (20x20 mm PCB shifted -1.0 mm Y: 1 mm top / 3 mm bottom around 16x16 opening)
+            // 2x hollow Ø5.4 mm M2 screw posts at 20.0 mm centers (1.8 mm spacer + 1.6 mm blind = 3.4 mm -> M2x5 screws exact!)
+            translate([morse_btn_pos[0], morse_btn_pos[1] - 1.0, 0]) {
+                for (sx = [-1, 1]) {
+                    translate([sx * 10.0, 0, -1.8]) cylinder(h = 2.1, d = 5.4, $fn = 24);
+                }
+                // Low top/bottom guide rails keep PCB aligned while starting M2 screws
+                translate([0,  11.0, -1.8]) cube([14.0, 1.6, 3.6], center = true);
+                translate([0, -11.0, -1.8]) cube([14.0, 1.6, 3.6], center = true);
             }
 
-            // 12-Key Keypad underside retention cradle (58x79 mm PCB)
+            // Grove DRV2605L Haptic Motor underside mount (105020011: verified 40x20 mm Grove PCB, flat at 0.0 mm -> M2x8 + 4.5 mm sleeves!)
+            translate([haptic_pos[0], haptic_pos[1], 0])
+                grove_40x20_mount(spacer_h = 0.0, grove_dir = -1);
+
+            // 12-Key Keypad underside retention cradle (60x80 mm PCB recessed 2.0 mm into faceplate -> PCB back at Z = +0.4 mm!)
+            // Bottom 18 mm Grove connector notch & 4x corner clamp-tab channels are cleanly carved through cradle & plate in faceplate_cutouts()
             translate([keypad_pos[0], keypad_pos[1], 0])
-                rect_cradle(58.4 + tol, 79.4 + tol, wall = 2.0, h = 5.5, notch_side = "top", notch_w = 16);
+                rect_cradle(60.2 + tol, 80.2 + tol, wall = 2.0, h = 4.0, notch_side = "none");
         }
 
         // Through-cutouts
         translate([0, 0, plate_t/2]) faceplate_cutouts();
+
+        // Blind Ø1.9 mm M2 screw pilot holes (safe >=1.0-1.4 mm front faceplate skin untouched!)
+        // 1) Simon 3x LED Buttons (2.0 mm post + 1.6 mm blind = 3.6 mm thread -> M2x5 mm screws exact!)
+        for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
+            translate([b[0], b[1], 0])
+                grove_40x20_pilots(spacer_h = 2.0, grove_dir = 1, blind_in_plate = 1.6);
+        }
+        // 2) Morse TX 2x M2 screw posts at 20 mm centers (1.8 mm post + 1.6 mm blind = 3.4 mm thread -> M2x5 mm screws exact!)
+        for (sx = [-1, 1]) {
+            translate([morse_btn_pos[0] + sx * 10.0, morse_btn_pos[1] - 1.0, -2.0])
+                cylinder(h = 3.6, d = 1.9, $fn = 24);
+        }
+        // 3) Haptic Motor 3x M2 screw holes (0.0 mm flat + 2.1 mm blind -> M2x4 mm w/ washer or M2x3 mm!)
+        translate([haptic_pos[0], haptic_pos[1], 0])
+            grove_40x20_pilots(spacer_h = 0.0, grove_dir = -1, blind_in_plate = 2.1);
+        // 4) Keypad 4x corner M2 clamp bosses (seat at Z = +0.4 -> 1.8 mm blind thread to Z = +2.2, leaves 0.8 mm front skin!)
+        //    Fasten w/ 2.2 mm clamp tabs + M2x4 mm screws (or 3.2 mm clamp tabs + M2x5 mm screws exact!)
+        for (sx = [-1, 1], sy = [-1, 1]) {
+            translate([keypad_pos[0] + sx * 24.0, keypad_pos[1] + sy * 43.8, 0.2])
+                cylinder(h = 2.0, d = 1.9, $fn = 24);
+        }
+        // 5) Morse 8mm RGB LED top 2x M2 screw eyes at [±10, +10] (flush PCB at Z = 0 -> 2.1 mm blind thread, M2x3 or M2x4 w/ washer!)
+        for (sx = [-1, 1]) {
+            translate([morse_led_pos[0] + sx * 10.0, morse_led_pos[1] + 10.0, -0.2])
+                cylinder(h = 2.3, d = 1.9, $fn = 24);
+        }
 
         // Subtract flush multi-color PLA inlay pockets from top surface
         translate([0, 0, plate_t - inlay_depth])
@@ -778,13 +952,20 @@ module lid() {
             }
         }
 
-        // Lower skirt cavity (slips cleanly over bottom_box stepped rim)
+        // Lower skirt cavity (slips cleanly over BOTH bottom_box stepped rim AND 3 mm faceplate!)
         translate([0, 0, -0.1])
-            rounded_rect(skirt_inner_w, skirt_inner_d, lid_step_h + 0.2, skirt_inner_r);
+            rounded_rect(skirt_inner_w, skirt_inner_d, lid_step_h + plate_t + 0.4, skirt_inner_r);
 
-        // Main upper lid interior cavity (26 mm clearance above faceplate)
-        translate([0, 0, lid_step_h])
-            rounded_rect(box_w - lid_wall_t*2, box_d - lid_wall_t*2, plate_t + lid_inner_h, corner_r - lid_wall_t);
+        // Main upper lid interior cavity (lid_inner_h clearance above top of faceplate)
+        translate([0, 0, lid_step_h + plate_t])
+            rounded_rect(box_w - lid_wall_t*2, box_d - lid_wall_t*2, lid_inner_h, corner_r - lid_wall_t);
+
+        // Centered debossed VH96 logo on top exterior face (prints top-down with clean 0.8 mm bridging)
+        if (lid_logo_enabled) {
+            translate([0, 0, total_lid_h - lid_logo_depth])
+                linear_extrude(height = lid_logo_depth + 0.1)
+                    lid_logo_2d();
+        }
 
         // Front-center finger-lift notch on exterior bottom edge
         translate([0, -box_d/2, 0])
@@ -796,12 +977,13 @@ module lid() {
 
     // Internal Front-Center Reed Trigger Magnet Boss
     // Sits at z = lid_step_h + plate_t + 0.5 (clears top_faceplate by 0.5 mm!) directly over front reed switch
+    reed_gusset_z = min(20.0, lid_inner_h - 2.0);
     translate([reed_x, -(box_d/2 - lid_wall_t - 5.5), lid_step_h + plate_t + 0.5]) {
         difference() {
             // 36° self-supporting gusset attached to inside front wall of lid (prints support-free upside down!)
             hull() {
                 translate([0, 0, 2.5]) cube([14.0, 12.0, 5.0], center = true);
-                translate([0, -5.5, 20.0]) cube([14.0, 1.0, 2.0], center = true);
+                translate([0, -5.5, reed_gusset_z]) cube([14.0, 1.0, 2.0], center = true);
             }
             // Drop-in magnet pocket facing down toward reed switch
             translate([0, 0.5, -0.1])
@@ -810,12 +992,13 @@ module lid() {
     }
 
     // Internal Front Closure Catch Magnet Lugs (aligned with box lugs at x = ±32, clears faceplate!)
+    catch_gusset_z = min(18.0, lid_inner_h - 2.0);
     for (sx = [-1, 1]) {
         translate([sx * catch_mag_x, -(box_d/2 - lid_wall_t - 4.5), lid_step_h + plate_t + 0.5]) {
             difference() {
                 hull() {
                     translate([0, 0, 2.5]) cube([9.5, 9.5, 5.0], center = true);
-                    translate([0, -4.5, 18.0]) cube([9.5, 1.0, 2.0], center = true);
+                    translate([0, -4.5, catch_gusset_z]) cube([9.5, 1.0, 2.0], center = true);
                 }
                 translate([0, 0.5, -0.1])
                     cylinder(h = catch_mag_h + 0.2, d = catch_mag_d);
@@ -919,13 +1102,162 @@ module single_hinge_cap() {
     }
 }
 
+module lid_deboss_test_base() {
+    // Micro ~1.3g lid tone-on-tone swatch (32x44x0.8 mm, 4 layers at 0.20 mm, pre-flipped face-down!)
+    // Tests exact 11.5 mm width of the "H" vertical bar across 3 zero-support single-filament styles:
+    //   Row 1: 0.2 mm (1-layer) solid micro-deboss
+    //   Row 2: 0.4 mm (2-layer) solid shallow deboss
+    //   Row 3: Flush 0.4 mm alternate-surface-pattern insert (zero bridging — override bottom pattern in slicer!)
+    difference() {
+        rounded_rect(32.0, 44.0, 0.8, 2.5);
+
+        // Row labels "1", "2", "3" (0.2 mm deep, mirrored in Y so upright when flipped off PEI)
+        translate([0, 0, -0.05])
+            linear_extrude(height = 0.25)
+                mirror([0, 1]) {
+                    translate([-11.0,  13.5]) text("1", size = 5.0, halign = "center", valign = "center", font = logo_font);
+                    translate([-11.0,   0.0]) text("2", size = 5.0, halign = "center", valign = "center", font = logo_font);
+                    translate([-11.0, -13.5]) text("3", size = 5.0, halign = "center", valign = "center", font = logo_font);
+                }
+
+        // Row 1: 0.2 mm (1 layer) solid deboss (11.5 mm span = exact H vertical stroke)
+        translate([0, 0, -0.05])
+            linear_extrude(height = 0.25)
+                mirror([0, 1])
+                    translate([3.5, 13.5])
+                        square([18.0, 11.5], center = true);
+
+        // Row 2: 0.4 mm (2 layers) solid deboss (11.5 mm span = exact H vertical stroke)
+        translate([0, 0, -0.05])
+            linear_extrude(height = 0.45)
+                mirror([0, 1])
+                    translate([3.5, 0.0])
+                        square([18.0, 11.5], center = true);
+
+        // Row 3: 0.4 mm pocket for flush alternate-surface-pattern part (paired in vh96_lid_deboss_test.3mf)
+        translate([0, 0, -0.05])
+            linear_extrude(height = 0.45)
+                mirror([0, 1])
+                    translate([3.5, -13.5])
+                        square([18.0, 11.5], center = true);
+    }
+}
+
+module lid_deboss_test_pattern() {
+    // Companion 0.4 mm flush insert for Row 3 (assign same filament, change Bottom Surface Pattern in slicer!)
+    linear_extrude(height = 0.4)
+        mirror([0, 1])
+            translate([3.5, -13.5])
+                square([18.0, 11.5], center = true);
+}
+
+module lid_deboss_test() {
+    lid_deboss_test_base();
+}
+
 module knob_and_pins() {
-    // Rotary knob (top-down at origin) + 2x horizontal hinge pins + 2x keeper caps
+    // Rotary knob (top-down at origin) + 2x horizontal hinge pins + 2x keeper caps + mini deboss swatch
     rotary_knob(true);
     translate([-16, 18, 0]) single_hinge_pin();
     translate([-16, 28, 0]) single_hinge_pin();
     translate([22, 18, 0])  single_hinge_cap();
     translate([22, 28, 0])  single_hinge_cap();
+    translate([0, -40, 0])  lid_deboss_test();
+}
+
+// ============================================================================
+// --- PRINTABLE HARDWARE CLIPS & M2x8 SPACER SLEEVES (~2.5g PLA, Support-Free) ---
+// Lets you fasten EVERY faceplate PCB with your existing M2x8 mm metal screws
+// without buying short screws or poking through the 3.0 mm faceplate!
+//   - 4x Keypad Corner Clamp Tabs (12.5x7.0x3.5 mm): M2x8 -> 3.5 clip + 1.6 boss + 2.9 thread
+//   - 14x 3.5 mm Sleeves (Ø5.2 OD): 3x Simon buttons (9) + Morse TX (2) + 3 spares
+//   - 5x  4.5 mm Sleeves (Ø5.6 OD): Haptic motor (3) + 2 spares (wider & taller so easy to spot)
+// ============================================================================
+module hardware_clips() {
+    // 4x Keypad corner clamp tabs (2.2 mm thick for M2x5 mm screws: 2.2 clip + 2.8 thread in 3.2 mm boss/plate!)
+    for (i = [0 : 3]) {
+        translate([-18 + i * 12, 16, 0]) {
+            difference() {
+                rounded_rect(7.0, 12.5, 2.2, 1.5);
+                translate([0, -2.75, -0.1])
+                    cylinder(h = 2.4, d = 2.3, $fn = 24);
+            }
+        }
+    }
+    // 4x Optional 3.2 mm thick keypad clamp tabs (if using M2x6 mm screws instead of M2x5 mm!)
+    for (i = [0 : 3]) {
+        translate([-18 + i * 12, 0, 0]) {
+            difference() {
+                rounded_rect(7.0, 12.5, 3.2, 1.5);
+                translate([0, -2.75, -0.1])
+                    cylinder(h = 3.4, d = 2.3, $fn = 24);
+            }
+        }
+    }
+}
+
+// ============================================================================
+// --- 24-LED RING TO ENCODER 4.5 mm DIAL SPACER (Ø26 mm OD, Support-Free) ---
+// Sits between the back of the 24-LED Ring PCB (104030013) and the Rotary
+// Encoder PCB (111020001). Stays inside R = 13 mm to clear rear MY9221 ICs;
+// 15.9x15.9 mm center cutout clears the 15 mm encoder body in any orientation.
+// 4x Ø2.3 mm M2 holes at 20 mm C-C (0/90/180/270 deg):
+//   - Encoder axis: M2x10 + M2 washer through encoder PCB + spacer + ring PCB
+//   - Ring-only axis: M2x8 + M2 washer through spacer + ring PCB
+// ============================================================================
+module dial_spacer() {
+    spacer_t = 4.5;
+    difference() {
+        cylinder(h = spacer_t, d = 26.0, $fn = 64);
+        // Center cutout accommodating 15+ mm encoder body in either 0° or 90° orientation
+        translate([0, 0, -0.2])
+            rounded_rect(15.65 + tol, 15.65 + tol, spacer_t + 0.4, 1.0);
+        // 4x M2 clearance holes at 20.0 mm C-C (0/90/180/270 deg)
+        for (ang = [0, 90, 180, 270]) {
+            translate([10.0 * cos(ang), 10.0 * sin(ang), -0.2])
+                cylinder(h = spacer_t + 0.4, d = 2.3, $fn = 24);
+        }
+    }
+}
+
+module mini_fit_test() {
+    // Ultra-tiny ~4g 2-piece FULL-THICKNESS (3.0 mm) dry-fit test (pre-flipped face-down at Z=0!)
+    //   Piece 1 (Left, 24x24x3.0 mm):  Encoder 1.6 mm thinned hub + Ø7.65 shaft + 1 mm bottom tooth notch
+    //   Piece 2 (Right, 46x24x3.0 mm): Simon Ø9.15 hole + 15.85x12.85x2.0 mm pocket + 2.0 mm M2 posts + pegs
+    translate([0, 0, plate_t]) rotate([180, 0, 0]) {
+        // Piece 1: Encoder 12.4x15.9 mm rectangular pocket + 1 mm bottom tooth notch (centered at X = -24)
+        translate([-24.0, 0, 0])
+        difference() {
+            rounded_rect(24.0, 24.0, plate_t, 2.5);
+            translate([0, 0, plate_t/2]) {
+                cylinder(h = plate_t * 3, d = 7.4 + tol, center = true);
+                // Step 1: 1.2 mm underside recess matching Ø45.65 mm LED ring depth (leaves 1.8 mm wall)
+                translate([0, 0, -plate_t/2 + 0.55])
+                    cylinder(h = 1.3, d = 21.5, center = true);
+                // Step 2: Snug rectangular 12.4x15.9 mm pocket for 12.0x15.5 mm encoder base (0.5 mm deeper -> 1.3 mm hub)
+                translate([0, 0, -plate_t/2 + 1.4])
+                    cube([12.15 + tol, 15.65 + tol, 0.6], center = true);
+                // Step 3: Blind 0.9 mm anti-rotation notch for 1 mm tooth (~5.6 mm from shaft center -> Y = -7.0..-4.6, 0.4 mm front skin)
+                translate([0, -5.8, -plate_t/2 + 2.1])
+                    cube([2.0, 2.4, 1.0], center = true);
+            }
+        }
+
+        // Piece 2: Simon button recess + 2.0 mm M2 posts + taller pegs (centered at X = +18)
+        translate([18.0, 0, 0])
+        difference() {
+            union() {
+                rounded_rect(46.0, 24.0, plate_t, 2.5);
+                grove_40x20_mount(spacer_h = 2.0, grove_dir = 1);
+            }
+            translate([0, 0, plate_t/2]) {
+                cylinder(h = plate_t * 3, d = 8.9 + tol, center = true);
+                translate([0, 0, -plate_t/2 + 0.95])
+                    cube([15.6 + tol, 12.6 + tol, 2.1], center = true);
+            }
+            grove_40x20_pilots(spacer_h = 2.0, grove_dir = 1, blind_in_plate = 1.6);
+        }
+    }
 }
 
 // ============================================================================
@@ -936,13 +1268,13 @@ module knob_and_pins() {
 module diffuser_inserts() {
     diff_t = 0.6; // 3 layers at 0.20 mm -> bright, even RGB diffusion in White PETG
 
-    // 1a. 10-LED Stick diffuser bar (fits 76.5x8.6 mm window, 0.6 mm thin)
+    // 1a. 10-LED Stick diffuser bar (fits 76.5x5.6 mm window, 0.6 mm thin)
     translate([0, 0, diff_t/2])
-        cube([76.1, 8.2, diff_t], center = true);
+        cube([76.1, 5.3, diff_t], center = true);
 
-    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x8.6 mm window, 0.6 mm thin)
+    // 1b. 5-LED Strip diffuser bar (Kitronik 35129, fits 33.0x5.6 mm window, 0.6 mm thin)
     translate([-22, 16, diff_t/2])
-        cube([32.6, 8.2, diff_t], center = true);
+        cube([32.6, 5.3, diff_t], center = true);
 
     // 2. Morse 8mm LED hollow jewel diffuser dome (0.6 mm uniform White PETG shell!)
     // Flange glues to faceplate underside; hollow dome pokes ~2.8 mm proud of Ø8.4 mm hole
@@ -1026,10 +1358,10 @@ module ghost_mockups(z_base) {
     translate([morse_led_pos[0], morse_led_pos[1], z_base + 2]) color("orange", 0.8) sphere(d = 8);
     translate([morse_btn_pos[0], morse_btn_pos[1], z_base + 5]) color("white", 0.75) cube([18, 18, 10], center = true);
 
-    // 12-Key Keypad (58x79 mm PCB)
-    translate([keypad_pos[0], keypad_pos[1], z_base])
-        color("#9b59b6", 0.55) cube([54.0, 75.0, 1.5], center = true);
-    label_tag(keypad_pos, "12-KEY PAD", z_base + 5, 3.2);
+    // 12-Key Keypad (60x80 mm PCB, 54x65 mm window shifted +5 mm Y)
+    translate([keypad_pos[0], keypad_pos[1] + 5.0, z_base])
+        color("#9b59b6", 0.55) cube([54.0, 65.0, 1.5], center = true);
+    label_tag([keypad_pos[0], keypad_pos[1] + 5.0], "12-KEY PAD", z_base + 5, 3.2);
 
     // Bottom 0.96" OLED ghost (under bottom floor)
     translate([bottom_oled_pos[0], bottom_oled_pos[1], -1.5])
@@ -1091,6 +1423,14 @@ if (part == "assembly") {
     // Pre-flipped 180° top-down (flat roof flush at Z=0, 100% support-free!)
     translate([0, 0, lid_step_h + plate_t + lid_inner_h + lid_wall_t])
         rotate([180, 0, 0]) lid();
+} else if (part == "lid_deboss_test") {
+    // Preview both base + Row 3 alternate-pattern insert
+    color("#3f4856") lid_deboss_test_base();
+    color("#1f2937") lid_deboss_test_pattern();
+} else if (part == "lid_deboss_test_base") {
+    lid_deboss_test_base();
+} else if (part == "lid_deboss_test_pattern") {
+    lid_deboss_test_pattern();
 } else if (part == "rotary_knob") {
     // Exported top-face-down for 100% support-free printing on Bambu PEI plate
     rotary_knob(true);
@@ -1099,8 +1439,36 @@ if (part == "assembly") {
     knob_and_pins();
 } else if (part == "diffuser_inserts") {
     diffuser_inserts();
+} else if (part == "hardware_clips") {
+    hardware_clips();
+} else if (part == "dial_spacer") {
+    dial_spacer();
+} else if (part == "mini_fit_test") {
+    mini_fit_test();
 } else if (part == "2d_fit_check") {
     projection(cut = true) translate([0, 0, -plate_t/2]) top_faceplate();
+} else if (part == "faceplate_dryfit_0.6mm") {
+    // 0.6 mm (3-layer) thin dry-fit sheet + 0.8 mm spacer pads + 1.4 mm locating pins & cradle walls
+    // + 4x Ø2.8 mm raised center marker pins on the CoreS3 DinBase 30x62 mm ear stubs!
+    linear_extrude(height = 0.6)
+        projection(cut = true)
+            translate([0, 0, -1.5])
+                translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+    translate([0, 0, 0.6])
+        linear_extrude(height = 0.8)
+            projection(cut = true)
+                translate([0, 0, -3.5])
+                    translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+    translate([0, 0, 1.4])
+        linear_extrude(height = 1.4)
+            projection(cut = true)
+                translate([0, 0, -4.6])
+                    translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+    // 4x Ø2.8 mm center marker pins on CoreS3 DinBase ear stubs (note Y flipped by rotate([180,0,0]))
+    for (sx = [-1, 1], sy = [-1, 1]) {
+        translate([cores3_pos[0] + sx * 15.0, -(cores3_pos[1] + sy * 31.0), 2.6])
+            cylinder(h = 2.0, d = 2.8);
+    }
 } else if (part == "logo_test_preview") {
     color("#4a5568") logo_test_base();
     color("#f8fafc") logo_test_inlay();
