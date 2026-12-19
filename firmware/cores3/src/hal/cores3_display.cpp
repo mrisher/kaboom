@@ -336,4 +336,129 @@ void CoreS3Display::render(const CoreDisplayState& d) {
   canvas.pushSprite(0, 0);
 }
 
+void CoreS3Display::renderDiag(const DiagSnapshot& s) {
+  if (!initialized) return;
+
+  canvas.fillSprite(COL_BG);
+  drawGrid(COL_GRID_B);
+
+  // Header bar
+  canvas.fillRect(0, 0, 320, 26, 0x0985);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.setTextSize(1.5);
+  canvas.setTextColor(COL_AMBER);
+  canvas.drawString("VH96 BRING-UP DIAG", 8, 13);
+  canvas.setTextDatum(MR_DATUM);
+  canvas.setTextSize(1);
+  canvas.setTextColor(s.hasFs || s.hasSd ? COL_GREEN : COL_RED);
+  canvas.drawString(s.hasFs ? "FS:LITTLEFS" : (s.hasSd ? "FS:SD" : "FS:NONE"), 312, 13);
+
+  // Row 1: I2C Bus Pills (Port A)
+  struct Pill { const char* lbl; bool ok; };
+  const Pill i2cPills[4] = {
+    { "OLED 3C", s.hasOled },
+    { "IO1 45",  s.hasExtIo1 },
+    { "IO2 46",  s.hasExtIo2 },
+    { "HAP 5A",  s.hasDrv }
+  };
+  canvas.setTextDatum(MC_DATUM);
+  canvas.setTextSize(1);
+  for (int i = 0; i < 4; ++i) {
+    const int bx = 8 + i * 78;
+    const uint16_t fill = i2cPills[i].ok ? 0x0320 : 0x3800;
+    const uint16_t bdr  = i2cPills[i].ok ? COL_GREEN : COL_RED;
+    canvas.fillRect(bx, 32, 72, 22, fill);
+    canvas.drawRect(bx, 32, 72, 22, bdr);
+    canvas.setTextColor(i2cPills[i].ok ? COL_WHITE : 0xFBEF);
+    canvas.drawString(i2cPills[i].lbl, bx + 36, 43);
+  }
+
+  // Row 2: Reed Switch (Port B G9) + 12-Key Keypad (Port C UART)
+  char buf[48];
+  canvas.fillRect(8, 60, 148, 30, s.lidClosed ? 0x0320 : COL_DARKBOX);
+  canvas.drawRect(8, 60, 148, 30, s.lidClosed ? COL_GREEN : COL_SLATE);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.setTextColor(COL_SLATE);
+  canvas.drawString("REED G9", 14, 70);
+  canvas.setTextColor(s.lidClosed ? COL_GREEN : COL_AMBER);
+  canvas.drawString(s.lidClosed ? "CLOSED (MAG)" : "OPEN", 14, 82);
+
+  canvas.fillRect(164, 60, 148, 30, COL_DARKBOX);
+  canvas.drawRect(164, 60, 148, 30, s.lastKey ? COL_CYAN : COL_SLATE);
+  canvas.setTextColor(COL_SLATE);
+  canvas.drawString("KEYPAD UART", 170, 70);
+  if (s.lastKey) {
+    std::snprintf(buf, sizeof(buf), "KEY '%c' (0x%02X)", s.lastKey, s.lastKeyHex);
+    canvas.setTextColor(COL_CYAN);
+  } else {
+    std::snprintf(buf, sizeof(buf), "NONE (0x%02X)", s.lastKeyHex);
+    canvas.setTextColor(COL_SLATE);
+  }
+  canvas.drawString(buf, 170, 82);
+
+  // Row 3: Encoder + 24-Ring / 15-LED status
+  canvas.fillRect(8, 96, 148, 30, COL_DARKBOX);
+  canvas.drawRect(8, 96, 148, 30, s.hasExtIo1 ? COL_CYAN : COL_SLATE);
+  canvas.setTextColor(COL_SLATE);
+  canvas.drawString("ENC (IO1 0-1)", 14, 106);
+  std::snprintf(buf, sizeof(buf), "CNT:%ld AB:%u%u",
+    static_cast<long>(s.encCount),
+    static_cast<unsigned>((s.encRawAB >> 1) & 1),
+    static_cast<unsigned>(s.encRawAB & 1));
+  canvas.setTextColor(COL_WHITE);
+  canvas.drawString(buf, 14, 118);
+
+  canvas.fillRect(164, 96, 148, 30, COL_DARKBOX);
+  canvas.drawRect(164, 96, 148, 30, COL_SLATE);
+  canvas.setTextColor(COL_SLATE);
+  std::snprintf(buf, sizeof(buf), "LED15:%s", s.ledLabel);
+  canvas.drawString(buf, 170, 106);
+  std::snprintf(buf, sizeof(buf), "RING:%s", s.ringLabel);
+  canvas.setTextColor(COL_YELLOW);
+  canvas.drawString(buf, 170, 118);
+
+  // Row 4: Simon R / Y / B + Morse TX Buttons (EXT.IO2 #2)
+  const char* btnLbls[4] = { "SIM R", "SIM Y", "SIM B", "TX KEY" };
+  const uint16_t btnCols[4] = { COL_RED, COL_YELLOW, COL_CYAN, COL_WHITE };
+  canvas.setTextDatum(MC_DATUM);
+  for (int i = 0; i < 4; ++i) {
+    const int bx = 8 + i * 78;
+    const bool dn = s.btnDown[i];
+    canvas.fillRect(bx, 132, 72, 24, dn ? btnCols[i] : COL_DARKBOX);
+    canvas.drawRect(bx, 132, 72, 24, dn ? COL_WHITE : btnCols[i]);
+    canvas.setTextColor(dn ? 0x0000 : btnCols[i]);
+    canvas.drawString(btnLbls[i], bx + 36, 144);
+  }
+
+  // Row 5: BMI270 Gyro & Tilt (Nitroglycerine Calibration)
+  const uint16_t imuCol = (s.omegaDegS > 75.0f) ? COL_RED
+                        : (s.omegaDegS > 45.0f) ? COL_AMBER : COL_GREEN;
+  canvas.fillRect(8, 162, 304, 42, COL_DARKBOX);
+  canvas.drawRect(8, 162, 304, 42, imuCol);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.setTextColor(imuCol);
+  canvas.setTextSize(1.5);
+  std::snprintf(buf, sizeof(buf), "GYRO:%5.1f d/s", s.omegaDegS);
+  canvas.drawString(buf, 14, 177);
+  canvas.setTextDatum(MR_DATUM);
+  canvas.setTextColor(COL_CYAN);
+  std::snprintf(buf, sizeof(buf), "TILT:%5.1f", s.tiltDeg);
+  canvas.drawString(buf, 306, 177);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.setTextSize(1);
+  canvas.setTextColor(COL_SLATE);
+  std::snprintf(buf, sizeof(buf), "PEAK:%5.1f d/s  (TAP SCREEN = SCAN + ZERO PEAK)", s.peakOmegaDegS);
+  canvas.drawString(buf, 14, 195);
+
+  // Footer: Last action / serial hint
+  canvas.fillRect(0, 212, 320, 28, 0x0841);
+  canvas.setTextDatum(MC_DATUM);
+  canvas.setTextColor(COL_WHITE);
+  canvas.drawString(s.statusMsg, 160, 221);
+  canvas.setTextColor(COL_SLATE);
+  canvas.drawString("USB 115200: HELP SCAN SETIO2 RING0 LED CLK OLED BUZZ WAV", 160, 233);
+
+  canvas.pushSprite(0, 0);
+}
+
 } // namespace bomb

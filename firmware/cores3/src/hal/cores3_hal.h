@@ -47,10 +47,25 @@ public:
   void sampleInputs(BombInputs& inp, uint32_t dtMs);
   void applyOutputs(const BombOutputs& out);
 
-  // Bench bring-up helpers
+  // Bench bring-up & calibration helpers
   void runI2cScan();
+  void reprobeI2c();
+  bool reprogramExtIo2To0x46();
   void calibrateGyroBias();
   void injectSerialBridge(int8_t pinA, int8_t pinB, bool add, BombInputs& inp);
+
+  // Interactive DIAG / Hardware Bring-Up Mode
+  void diagEnter();
+  void diagTick(uint32_t dtMs);
+  void diagSetLedMode(uint8_t mode);             // 0=OFF, 1=RED, 2=GRN, 3=BLU, 4=CHASE
+  void diagSetRingMode(uint8_t mode, int8_t idx = 0); // 0=OFF, 1=BLINK_IDX, 2=SOLID_IDX, 3=SWEEP
+  void diagSetClock(const char text[5], bool colon);
+  void diagSetMorseRgb(uint8_t r, uint8_t g, uint8_t b);
+  void diagTestOled();
+  void diagBuzz(uint8_t waveformId);
+  void diagBuzzTest();
+  void diagPlayWav(char ch);
+  void diagResetPeak();
 
 private:
   CoreS3Display display;
@@ -62,7 +77,7 @@ private:
   bool hasFs = false;
   bool hasSd = false;
 
-  U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled{ U8G2_R0, U8X8_PIN_NONE };
+  U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled{ U8G2_R0, U8X8_PIN_NONE, PIN_PORTA_SCL, PIN_PORTA_SDA };
   CRGB leds[15] = {};
 
   // IMU gyro bias + EMA filter + haptic blanking
@@ -70,21 +85,41 @@ private:
   float filteredOmega = 0.0f;
   uint32_t hapticBlankMs = 0;
 
-  // Edge tracking
+  // Edge tracking & dirty-check output caches
   bool prevSimonBtn[3] = { false, false, false };
   uint8_t prevEncAB = 0;
   char lastOledModel[12] = {};
   uint8_t lastOledMask = 0xFF;
   bool lastOledVis = false;
 
-  // Low-level EXT.IO2 I2C helpers (M5Stack U011-B register protocol)
+  char lastClockText[5] = {};
+  bool lastClockColon = false;
+  bool clockCacheValid = false;
+  uint32_t lastRingHash = 0xFFFFFFFFu;
+  uint32_t lastMorseRgbPacked = 0xFFFFFFFFu;
+  uint32_t lastKeyRgbPacked = 0xFFFFFFFFu;
+
+  // Interactive DIAG state
+  DiagSnapshot diagState{};
+  uint8_t diagLedMode = 0;
+  uint8_t diagRingMode = 0;
+  int8_t  diagRingIdx = 0;
+  uint32_t diagAnimMs = 0;
+  uint32_t diagDisplayMs = 0;
+  bool diagPrevTouch = false;
+
+  // Low-level EXT.IO2 I2C helpers (M5Stack U011-B official register protocol)
+  void initExtIo1();
+  void initExtIo2();
   void extioSetMode(uint8_t addr, uint8_t pin, uint8_t mode);
   void extioWrite(uint8_t addr, uint8_t pin, bool high);
+  void extioWriteRgb(uint8_t addr, uint8_t pin, uint8_t r, uint8_t g, uint8_t b);
   uint8_t extioReadAll(uint8_t addr);
 
   // Peripheral output helpers
   void writeClockTM1637(const char text[5], bool colon);
   void writeRingMY9221(const float ringLed[24]);
+  void writeMorseLedP9813(uint8_t r, uint8_t g, uint8_t b);
   void writeBottomOled(const BottomOledState& st);
   void playSound(SoundEffect sfx);
   void playNatoWav(char ch, float signalStrength);

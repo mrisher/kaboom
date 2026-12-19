@@ -23,4 +23,21 @@ clang++ -std=c++17 -Wall -Wextra \
    cd firmware/cores3
    pio run -t uploadfs && pio run -t upload && pio device monitor
    ```
-4. Useful USB Serial monitor commands (`115200` baud): `SCAN`, `CAL`, `STATUS`, `DIFF 0|1|2`, `STAGE 0..5`.
+4. **Hardware Bring-Up & Calibration Mode (`DIAG`):** Hold a finger on the CoreS3 touchscreen during boot — or type **`DIAG`** in the `115200` baud serial monitor — to open the live on-screen hardware dashboard (pauses the bomb game while testing). Useful commands:
+   - `HELP` — print all commands
+   - `SCAN` — scan Port A I2C bus & auto-initialize newly plugged-in devices (`0x3C`, `0x45`, `0x46`, `0x5A`)
+   - `SETIO2` — safely reprogram a lone `EXT.IO2` on `0x45` → **`0x46`** (plug ONLY #2 into Port A!)
+   - `RING0` / `RING <0..23>` / `RINGSTEP` — blink LED #0 (12 o'clock) or sweep the 24-LED MY9221 ring
+   - `LED R|G|B|CHASE|OFF` — test the `5-LED → 10-LED` daisy chain (`G8`) & RGB/GRB color order
+   - `CLK <1234>` — test the TM1637 4-Digit Clock (`IO2/3`)
+   - `MORSE R|G|B|W|OFF` — test the 8 mm P9813 RGB LED (`IO6/7`) & Morse TX keycap RGB (`IO7`)
+   - `OLED` — draw alignment border & crosshair on the bottom `0.96"` OLED (`0x3C`)
+   - `BUZZ [id]` / `WAV [A..Z|!|~]` / `CAL` — test DRV2605L haptic + gyro leakage, LittleFS audio, and BMI270 bias
+   - `EXIT` — exit `DIAG` mode and resume normal game (`STATUS`, `DIFF 0|1|2`, `STAGE 0..5`)
+
+> **Note (Dec 2025):** Two new simulator stages are **not yet ported** to C++:
+> **Stage 4 — Tilt Labyrinth** ([`sim/core/puzzle_labyrinth.js`](../../sim/core/puzzle_labyrinth.js)) and
+> **Stage 6 — Brake Interlock Sliders** ([`sim/core/puzzle_sliders.js`](../../sim/core/puzzle_sliders.js)).
+> They need 2-axis IMU input (`tiltPitchDeg`/`tiltRollDeg`), the CoreS3 touch overlay
+> (`inp.coreTouch`), and two new renderer pages before the JS↔C++ parity claim covers
+> them. Until then `STAGE 0..5` on the serial console still selects the original 6 stages.

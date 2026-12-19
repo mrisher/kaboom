@@ -9,10 +9,35 @@
 
 namespace bomb {
 
+struct DiagSnapshot {
+  bool hasOled = false;
+  bool hasExtIo1 = false;
+  bool hasExtIo2 = false;
+  bool hasDrv = false;
+  bool hasFs = false;
+  bool hasSd = false;
+
+  bool lidClosed = false;
+  int32_t encCount = 0;
+  uint8_t encRawAB = 0;
+  bool btnDown[4] = { false, false, false, false }; // Simon R, Y, B, Morse TX
+  char lastKey = 0;
+  uint8_t lastKeyHex = 0;
+
+  float omegaDegS = 0.0f;
+  float peakOmegaDegS = 0.0f;
+  float tiltDeg = 0.0f;
+
+  char ledLabel[12] = "OFF";
+  char ringLabel[12] = "OFF";
+  char statusMsg[36] = "READY";
+};
+
 class CoreS3Display {
 public:
   void begin();
   void render(const CoreDisplayState& d);
+  void renderDiag(const DiagSnapshot& s);
 
 private:
   M5Canvas canvas{ &M5.Display };
