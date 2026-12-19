@@ -49,10 +49,10 @@ logo_font  = "Genos:style=Bold";
 
 /* [Module X,Y Positions from Center (mm)] */
 // --- STRICT 3-COLUMN SWISS GRID ---
-// Column 1 (left-aligned at X = -92.0 mm): VH96 Logo -> 4-Digit Clock -> CoreS3 -> Safe Dial
+// Column 1 (left-aligned at X = -91.05 mm): VH96 Logo -> 4-Digit Clock -> CoreS3 -> Safe Dial
 logo_pos      = [-92.0,  72.5]; // Upper-left: VH96 Genos Bold badge (halign="left" at X = -92.0)
-clock_pos     = [-66.0,  57.5]; // Below logo: 4-digit MM:SS display (104030003; +0.7 mm Y clears CoreS3 DinBase ear boss)
-cores3_pos    = [-66.0,  11.5]; // Mid-left: M5Stack CoreS3 (50.1x50.0 R=3.0 window; -1.5 mm Y clears top/bot DinBase ears)
+clock_pos     = [-75.725, 57.5]; // Below logo: 4-digit MM:SS display (104030003; left edge -91.05 flush w/ CoreS3 hole!)
+cores3_pos    = [-66.0,  11.5]; // Mid-left: M5Stack CoreS3 (50.1x50.0 R=3.0 window; left edge -91.05 mm)
 dial_pos      = [-66.0, -49.0]; // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 
 // Top instrument rail (5-LED shifted left to X=-8.0 -> 12 mm open bend gap before 10-LED stick!)
@@ -583,9 +583,12 @@ module faceplate_cutouts() {
     }
 
     // 6. 3x Horizontal Simon LED Buttons (111020044/45/46, Ø7.0 cap / Ø8.5 bezel, 15x12 mm wider switch base!)
+    // Verified from official Seeed Eagle .brd (Grove - Red LED Button.brd):
+    //   40x20 PCB spans [-20.635..+19.365] around switch U2(0,0) -> switch is offset 0.635 mm (25 mil) AWAY from Grove end!
+    //   With grove_dir = +1 (Grove at +X), switch sits at X = -0.635 mm, Y = 0.000 mm relative to 40x20 PCB center!
     // Underside 15.85x12.85 mm pocket recessed 2.0 mm deep (leaves 1.0 mm front bezel) so button pops +2.5 mm proud (+1.0 mm pressed)!
     for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
-        translate(b) {
+        translate([b[0] - 0.635, b[1], 0]) {
             cylinder(h = plate_t * 3, d = 8.9 + tol, center = true);
             translate([0, 0, -plate_t/2 + 0.95])
                 cube([15.6 + tol, 12.6 + tol, 2.1], center = true);
@@ -663,36 +666,47 @@ module top_faceplate() {
                         }
                     }
                 }
-                // Keep 4-Digit Clock PCB + back solder pins 100% clear down to Z = -8.5 mm
-                // (45° printable flare back to full Ø7.0 mm at Z = -9.7..-26.0 mm, well above M3 pilot Z = -14..-26)
+                // Keep 4-Digit Clock 40x20 PCB + back solder pins 100% clear down to Z = -8.5 mm
                 translate([clock_pos[0] - 2.1, clock_pos[1], -4.25])
-                    cube([42.4 + tol, 24.4 + tol, 8.7], center = true);
+                    cube([40.4 + tol, 20.4 + tol, 8.7], center = true);
                 hull() {
                     translate([clock_pos[0] - 2.1, clock_pos[1], -8.5])
-                        cube([42.4 + tol, 24.4 + tol, 0.2], center = true);
+                        cube([40.4 + tol, 20.4 + tol, 0.2], center = true);
                     translate([clock_pos[0] - 2.1, clock_pos[1] + 1.2, -9.7])
-                        cube([42.4 + tol, 24.4 + tol, 0.2], center = true);
+                        cube([40.4 + tol, 20.4 + tol, 0.2], center = true);
                 }
             }
 
-            // 4-Digit Clock retention cradle (104030003: verified 42x24 mm PCB, display 2.8 mm from Grove end / 7.0 mm other end -> PCB shifted -2.1 mm X)
-            // Open notches BOTH ends: right (+X) for Grove end, left (-X) for far-end ear!
+            // 4-Digit Clock mount (104030003: 40x20 Grove PCB, Grove on right/+X, 7.0 mm display -> 4.0 mm standoffs = flush front!)
+            // Display is 2.8 mm from Grove end / 7.2 mm other end -> PCB center shifted -2.1 mm X; NO cage!
             translate([clock_pos[0] - 2.1, clock_pos[1], 0])
-                rect_cradle(42.4 + tol, 24.4 + tol, wall = 1.6, h = 5.0, notch_side = "both_x", notch_w = 12);
+                grove_40x20_mount(spacer_h = 4.0, grove_dir = 1);
 
-            // 5-LED Strip underside retention cradle (Kitronik 35129: 34.3x10.25 mm PCB; 5 mm LEDs offset 1.5 mm from bottom edge -> cradle shifted +1.125 mm Y)
-            // + 2x Ø1.7 mm locating pins at ±8.575 mm (17.15 mm = 2.5 x 6.86 mm Imperial pitch, matching 15.1 mm inner edges!), 2 mm from top edge
+            // 5-LED Strip mount (Kitronik 35129: 34.3x10.25 mm PCB shifted +1.125 mm Y -> Y = 56.5..66.75; NO cage!)
+            // Keeps 2x Ø1.7 mm top locating pins + adds 2x 1.6 mm M2 clamp bosses along bottom edge (reuses extra 7x12.5 mm clamp tabs!)
             translate([led5_pos[0], led5_pos[1] + 1.125, 0]) {
-                rect_cradle(34.6 + tol, 10.35 + tol, wall = 1.8, h = 4.0, notch_side = "both_x", notch_w = 8);
                 for (sx = [-1, 1]) {
                     translate([sx * 8.575, 10.25/2 - 2.0, -3.2])
                         cylinder(h = 3.5, d = 1.7, $fn = 24);
+                    // Bottom-edge M2 clamp bosses (Y_rel = -8.625 -> world Y = 53.0, 3.5 mm past PCB edge; tongue clears locating pins!)
+                    translate([sx * 9.0, -(10.25/2 + 3.5), -1.6])
+                        cylinder(h = 1.9, d = 5.8, $fn = 24);
                 }
             }
 
-            // 10-LED Stick underside retention cradle (104020131: 80x10 mm PCB, rear Grove plug -> 80.4x10.4 mm cradle, 12 mm open bend gap left of it)
-            translate([ledstick_pos[0], ledstick_pos[1], 0])
-                rect_cradle(80.4 + tol, 10.4 + tol, wall = 1.8, h = 4.0, notch_side = "left", notch_w = 8);
+            // 10-LED Stick mount (104020131: 80x10 mm PCB, rear Grove plug at left/-X end; NO cage!)
+            // 2x staggered 1.6 mm M2 clamp bosses (top-left clear of Grove plug, bottom-right) + right-end alignment stop nib!
+            translate([ledstick_pos[0], ledstick_pos[1], 0]) {
+                // Top-left clamp boss (X_rel = -16 -> 24 mm from left edge, clear of rear Grove plug!)
+                translate([-16.0,  (10.0/2 + 3.5), -1.6])
+                    cylinder(h = 1.9, d = 5.8, $fn = 24);
+                // Bottom-right clamp boss (X_rel = +22 -> 18 mm from right edge)
+                translate([ 22.0, -(10.0/2 + 3.5), -1.6])
+                    cylinder(h = 1.9, d = 5.8, $fn = 24);
+                // Right-end alignment stop nib (butts cleanly against right PCB edge at +40.2 mm)
+                translate([40.0 + tol/2 + 1.1, 0, -1.0])
+                    cube([2.0, 5.0, 2.3], center = true);
+            }
 
             // Simon 3x LED Buttons: 15x12 mm switch base seats 2.0 mm into faceplate pocket -> PCB sits at -2.0 mm!
             // 2.0 mm hollow M2 screw posts (+ 1.6 mm blind = 3.6 mm thread -> M2x5 screws, zero sleeves!)
@@ -712,9 +726,22 @@ module top_faceplate() {
                 }
             }
 
-            // FH206 Patch Header friction-fit underside collar (verified 15.7 x 5.2 mm body; holds rigid during pulls)
-            translate([patch_pos[0], patch_pos[1], 0])
-                rect_cradle(15.8 + tol, 5.25 + tol, wall = 2.2, h = 6.5, notch_side = "none");
+            // FH206 Patch Header friction-fit underside collar + keypad-side (+X) M2 set-screw boss
+            // Thickens +X wall to 5.5 mm for a horizontal Ø1.9 mm M2 set screw (M2x6 or M2x8) pinching the 2x6 header body!
+            translate([patch_pos[0], patch_pos[1], 0]) {
+                difference() {
+                    union() {
+                        rect_cradle(15.8 + tol, 5.25 + tol, wall = 2.2, h = 6.5, notch_side = "none");
+                        // Extended keypad-side (+X) set-screw boss (X_rel = +8.0..+13.5 -> 5.5 mm total thread length!)
+                        translate([(15.8 + tol)/2 + 5.5/2, 0, -6.5/2])
+                            cube([5.5, 5.25 + tol + 4.4, 6.5], center = true);
+                    }
+                    // Horizontal M2 set-screw pilot hole from keypad side (+X) at Z = -3.0 mm (prints support-free!)
+                    translate([(15.8 + tol)/2 + 2.75, 0, -3.0])
+                        rotate([0, 90, 0])
+                            cylinder(h = 7.0, d = 1.9, center = true, $fn = 24);
+                }
+            }
 
             // Morse 8mm Chainable RGB LED V2.0 (104020048: 20x40 mm vertical PCB, flush at Z=0, NO cage!)
             // 4-point side mount (both ends have rear IN/OUT Grove sockets; IN at top):
@@ -776,6 +803,19 @@ module top_faceplate() {
             translate([morse_led_pos[0] + sx * 10.0, morse_led_pos[1] + 10.0, -0.2])
                 cylinder(h = 2.3, d = 1.9, $fn = 24);
         }
+        // 6) 4-Digit Clock 3x M2 screw posts (4.0 mm post + 1.6 mm blind = 5.6 mm thread -> M2x6 or M2x8 w/ washer; 0.8 mm clear of VH96 inlay!)
+        translate([clock_pos[0] - 2.1, clock_pos[1], 0])
+            grove_40x20_pilots(spacer_h = 4.0, grove_dir = 1, blind_in_plate = 1.6);
+        // 7) 5-LED Strip 2x bottom-edge M2 clamp bosses (1.6 mm boss + 1.6 mm blind = 3.2 mm thread -> M2x5 w/ 2.2 mm tabs or M2x6 w/ 3.2 mm tabs!)
+        for (sx = [-1, 1]) {
+            translate([led5_pos[0] + sx * 9.0, led5_pos[1] + 1.125 - (10.25/2 + 3.5), -1.8])
+                cylinder(h = 3.4, d = 1.9, $fn = 24);
+        }
+        // 8) 10-LED Stick 2x staggered M2 clamp bosses (1.6 mm boss + 1.6 mm blind = 3.2 mm thread -> M2x5 w/ 2.2 mm tabs or M2x6 w/ 3.2 mm tabs!)
+        translate([ledstick_pos[0] - 16.0, ledstick_pos[1] + (10.0/2 + 3.5), -1.8])
+            cylinder(h = 3.4, d = 1.9, $fn = 24);
+        translate([ledstick_pos[0] + 22.0, ledstick_pos[1] - (10.0/2 + 3.5), -1.8])
+            cylinder(h = 3.4, d = 1.9, $fn = 24);
 
         // Subtract flush multi-color PLA inlay pockets from top surface
         translate([0, 0, plate_t - inlay_depth])
