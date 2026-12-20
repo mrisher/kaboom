@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -78,8 +78,10 @@ keypad_pos    = [ 72.0, -31.5];
 // Bottom ("Back") Plate Corner OLED Position (104020249, 0.96" I2C OLED)
 bottom_oled_pos = [68, 56]; // Rear-right corner of bottom plate, clear of corner foot & M3 boss
 
-// Front-Center Reed Switch Position (101020038, 20x20 mm PCB inside front rim)
-reed_x = 0;
+// Front-Center Reed Switch Position (101020038, 20x20 mm PCB mounted flush to faceplate underside!)
+// X = +6.0 clears Morse LED (-5.3) by 1.3 mm & places horizontal CT10 capsule at Y = -76.7 on lid magnet lobe!
+reed_x = 0;                 // Lid reed magnet X (keep centered for already-printed lid!)
+reed_pos = [6.0, -71.0];    // Faceplate reed PCB center (Y = -81..-61, 1 mm clear of front wall & 2.2 mm below Morse TX)
 
 $fn = 64;
 
@@ -625,6 +627,11 @@ module faceplate_cutouts() {
         }
     }
 
+    // 9b. Front-Center Reed Switch (101020038, 20x20 mm PCB mounted flush at Z = 0, Grove J1 at +6.35 mm Y):
+    //   1.2 mm deep underside solder-pin relief pocket for the 4x through-hole Grove header pins (±3.0 mm X, leaves 1.8 mm front skin!)
+    translate([reed_pos[0], reed_pos[1] + 6.35, -plate_t/2 + 0.55])
+        cube([10.0, 2.8, 1.3], center = true);
+
     // 10. 4x Corner True 90° M3 Countersunk Mounting Holes (ISO 10642 / DIN 965 M3x12 flathead)
     // 45° cone prints 100% support-free face-down and seats black M3 flatheads dead flush!
     for (sx = [-1, 1], sy = [-1, 1]) {
@@ -769,6 +776,21 @@ module top_faceplate() {
             translate([haptic_pos[0], haptic_pos[1], 0])
                 grove_40x20_mount(spacer_h = 0.0, grove_dir = -1);
 
+            // Front-Center Reed Switch mount (101020038: 20x20 mm PCB flush at Z = 0, CT10 & Grove facing down!)
+            // 2x M2 screw ears on left/right ([±10, 0], pilots subtracted below) + 2x Ø4.6 mm top/bottom half-circle pegs clipped to 20x20 footprint
+            translate([reed_pos[0], reed_pos[1], 0]) {
+                intersection() {
+                    union() {
+                        for (sy = [-1, 1]) {
+                            translate([0, sy * 10.0, -2.2])
+                                cylinder(h = 2.5, d = 4.6, $fn = 24);
+                        }
+                    }
+                    translate([0, 0, -2.0])
+                        cube([20.0, 20.0, 6.0], center = true);
+                }
+            }
+
             // 12-Key Keypad underside retention cradle (60x80 mm PCB recessed 2.0 mm into faceplate -> PCB back at Z = +0.4 mm!)
             // Bottom 18 mm Grove connector notch & 4x corner clamp-tab channels are cleanly carved through cradle & plate in faceplate_cutouts()
             translate([keypad_pos[0], keypad_pos[1], 0])
@@ -816,6 +838,11 @@ module top_faceplate() {
             cylinder(h = 3.4, d = 1.9, $fn = 24);
         translate([ledstick_pos[0] + 22.0, ledstick_pos[1] - (10.0/2 + 3.5), -1.8])
             cylinder(h = 3.4, d = 1.9, $fn = 24);
+        // 9) Front-Center Reed Switch 2x left/right M2 screw ears at [±10, 0] (flush PCB at Z = 0 -> 2.1 mm blind thread, M2x3 or M2x4 w/ washer!)
+        for (sx = [-1, 1]) {
+            translate([reed_pos[0] + sx * 10.0, reed_pos[1], -0.2])
+                cylinder(h = 2.3, d = 1.9, $fn = 24);
+        }
 
         // Subtract flush multi-color PLA inlay pockets from top surface
         translate([0, 0, plate_t - inlay_depth])
@@ -938,34 +965,7 @@ module bottom_box() {
             grove_standoffs(20, 0, 5.2);
     }
 
-    // Front-Center Reed Switch Bracket (Grove Magnetic Switch 101020038, 20x20 mm PCB)
-    // Positions the CT10 glass reed capsule directly under front-center faceplate (~7 mm from lid magnet)
-    translate([reed_x, -(box_d/2 - wall_t), box_h - 8.5]) {
-        difference() {
-            union() {
-                // Horizontal mounting shelf (21 mm deep -> y = -82 .. -61, clear of Morse TX cradle)
-                translate([0, 10.5, 0])
-                    cube([24.5, 21.0, 3.0], center = true);
-                // 38° self-supporting gusset flush into front wall (zero supports needed!)
-                hull() {
-                    translate([0, 0.5, -1.5]) cube([24.5, 1.0, 0.5], center = true);
-                    translate([0, 20.5, -1.5]) cube([24.5, 1.0, 0.5], center = true);
-                    translate([0, 0.5, -28.0]) cube([24.5, 1.0, 0.5], center = true);
-                }
-                // Two alignment/retaining pins (20 mm Grove pitch)
-                translate([-10, 10.5, 1.5]) cylinder(h = 4.0, d = 2.0);
-                translate([ 10, 10.5, 1.5]) cylinder(h = 4.0, d = 2.0);
-                // Side guide walls for 20x20 PCB
-                for (sx = [-1, 1]) {
-                    translate([sx * 11.25, 10.5, 4.0])
-                        cube([2.0, 20.5, 5.0], center = true);
-                }
-            }
-            // Central cable relief notch at back of shelf
-            translate([0, 20.5, 3.0])
-                cube([12.0, 4.0, 7.0], center = true);
-        }
-    }
+    // (Reed switch 101020038 now mounts directly to the underside of top_faceplate() at reed_pos for 2x closer magnet coupling!)
 }
 
 // ============================================================================
@@ -1053,11 +1053,12 @@ module lid() {
 module rotary_knob(print_orientation = false) {
     // Upright local coordinates: Z=0 is bottom skirt (sits ~1.5 mm above faceplate), Z=15 is top face
     // Fits Grove Rotary Encoder (111020001) Ø6.0 mm D-shaft (4.5 mm flat-to-back) & clears M7 nut
+    // Smooth top face (no index line since 20-detent encoder does not align to 24-LED dial)
     knob_d  = 22.0;
     knob_h  = 15.0;
     bevel_h = 1.6;
-    shaft_d = 6.0 + tol;          // 6.25 mm snug press-fit on Ø6.0 mm metal shaft
-    flat_x  = 1.5 + tol * 0.6;    // D-flat plane (4.5 - 3.0 = 1.5 mm + 0.15 mm clearance)
+    shaft_d = 6.04;               // Tight press-fit on Ø6.0 mm metal shaft (was 6.25 mm)
+    flat_x  = 1.48;               // Tight 4.50 mm flat-to-back press-fit (was 4.78 mm)
 
     rotate([print_orientation ? 180 : 0, 0, 0])
     translate([0, 0, print_orientation ? -knob_h : 0])
@@ -1069,25 +1070,22 @@ module rotary_knob(print_orientation = false) {
                 cylinder(h = bevel_h, d1 = knob_d, d2 = knob_d - bevel_h * 2);
         }
 
-        // 24 crisp perimeter grip flutes (aligned to the 24 detents of the safe dial)
+        // 24 crisp perimeter grip flutes
         for (i = [0 : 23]) {
             rotate([0, 0, i * 15])
                 translate([knob_d/2 + 0.35, 0, -0.5])
                     cylinder(h = knob_h + 1.0, d = 1.8, $fn = 16);
         }
 
-        // Recessed top index pointer groove toward 12 o'clock (+Y)
-        translate([0, 5.8, knob_h - 0.75])
-            hull() {
-                translate([0, -2.2, 0]) cylinder(h = 1.0, d = 1.4, $fn = 16);
-                translate([0,  3.0, 0]) cylinder(h = 1.0, d = 1.4, $fn = 16);
-            }
-
         // Underside M7 panel-nut clearance skirt (Ø14.2 x 3.0 mm + 45° support-free ceiling taper)
         translate([0, 0, -0.1])
             cylinder(h = 3.1, d = 14.2);
         translate([0, 0, 2.95])
             cylinder(h = 2.05, d1 = 14.2, d2 = 10.2);
+
+        // Lead-in chamfer into D-shaft bore for clean press-fit start
+        translate([0, 0, 4.95])
+            cylinder(h = 0.7, d1 = 7.2, d2 = shaft_d);
 
         // Ø6 mm D-shaft press-fit bore (11.5 mm deep from underside)
         translate([0, 0, -0.1])
@@ -1260,6 +1258,45 @@ module dial_spacer() {
     }
 }
 
+// ============================================================================
+// --- M5STACK DINBASE BOTTOM FLAT-BASE SPACER (40x25x3 mm, Support-Free) ---
+// Countersunk-screw spacer that turns the DinBase's uneven underside (rail
+// feet, hanging ears, recessed nut pockets) into one flat breadboard face.
+// Mounts to the CoreS3 DinBase (K128) via the 2 embedded M3 copper nuts
+// (24 mm C-C per official drawing + user measurement):
+//   - Top face (z = 3.0): contacts the DinBase nut bosses
+//   - Bottom face (z = 0): the flat base — 2x countersinks bury M3 flat
+//     heads ISO 7046 flush (Ø6.6 x 90-deg, 1.7 mm), leaving a clean surface
+//     for adhesive-mounted or screwed-down breadboard
+//     -> Needs M3x20 (or 22) FLAT-HEAD screws, not the kit's cap heads
+//   - 2x Ø3.2 mm M3 clearance holes at 24.0 mm C-C along the 40 mm axis
+// ============================================================================
+module din_base_mount_plate(din_slot = false) {
+    plate_l = 40.0;
+    plate_w = 25.0;
+    plate_h = 3.0;
+    hole_cc = 24.0;   // DinBase bottom copper-nut spacing
+    hole_d  = 3.2;    // M3 clearance per official DinBase drawing
+    csk_d   = 6.6;    // ISO 7046 M3 flat head Ø5.6..6.0 + fit margin
+    csk_h   = csk_d/2 - hole_d/2;   // 45-deg half-angle -> 1.7 mm deep at 90-deg
+    difference() {
+        rounded_rect(plate_l, plate_w, plate_h, 2.5);
+        for (sx = [-1, 1]) {
+            // Through clearance (spans full height)
+            translate([sx * hole_cc/2, 0, -0.1])
+                cylinder(h = plate_h + 0.2, d = hole_d, $fn = 32);
+            // Countersink cone from the flat breadboard face (z = 0)
+            translate([sx * hole_cc/2, 0, -0.01])
+                cylinder(h = csk_h + 0.01, d1 = csk_d, d2 = hole_d, $fn = 48);
+        }
+        if (din_slot) {
+            // Clear the base's 35 mm DIN rail slot so the base stays rail-compatible
+            translate([0, 0, -0.1])
+                cube([27.4, 8.2, plate_h + 0.2], center = true);
+        }
+    }
+}
+
 module mini_fit_test() {
     // Ultra-tiny ~4g 2-piece FULL-THICKNESS (3.0 mm) dry-fit test (pre-flipped face-down at Z=0!)
     //   Piece 1 (Left, 24x24x3.0 mm):  Encoder 1.6 mm thinned hub + Ø7.65 shaft + 1 mm bottom tooth notch
@@ -1412,9 +1449,9 @@ module ghost_mockups(z_base) {
                 linear_extrude(0.4)
                     text("BOTTOM 0.96\" OLED", size = 3.2, halign = "center", valign = "center", font = inlay_font);
 
-    // Front Reed Switch ghost (inside front rim)
-    translate([reed_x, -(box_d/2 - wall_t - 10.5), box_h - 4.5])
-        color("#e67e22", 0.8) cube([20, 20, 4], center = true);
+    // Front Reed Switch ghost (mounted flush to faceplate underside at reed_pos)
+    translate([reed_pos[0], reed_pos[1], z_base - plate_t - 1.5])
+        color("#e67e22", 0.8) cube([20, 20, 3], center = true);
 }
 
 // ============================================================================
@@ -1483,6 +1520,8 @@ if (part == "assembly") {
     hardware_clips();
 } else if (part == "dial_spacer") {
     dial_spacer();
+} else if (part == "din_base_mount_plate") {
+    din_base_mount_plate();
 } else if (part == "mini_fit_test") {
     mini_fit_test();
 } else if (part == "2d_fit_check") {
