@@ -3,13 +3,11 @@
 Thumbs.db
 *~
 *.swp
+__pycache__/
+*.pyc
 
-# Generated 3D print exports (regenerate from bomb_box.scad)
-*.stl
-*.3mf
+# Slicer outputs / temporary CAD backups
 *.gcode
 *.obj
 *.amf
-
-# OpenSCAD backups
 *.scad.bak

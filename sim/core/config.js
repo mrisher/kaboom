@@ -28,9 +28,9 @@
       initialTimeMs: 7 * 60 * 1000,   // 07:00
       maxStrikes: 5,
       strikeTimeMult: 0.08,           // Gentle clock speedup per strike
-      imuSafeRateDegS: 70.0,          // Very forgiving flip speed
-      imuHeatGainScale: 1.2,
-      imuHeatDecayPerS: 36.0,
+      imuSafeRateDegS: 30.0,          // Forgiving flip speed
+      imuHeatGainScale: 4.0,
+      imuHeatDecayPerS: 20.0,
 
       // Stage 1: Patchbay (Live Multimeter Probing)
       patchAllowErrata1: false,       // No NET+ probe shift
@@ -68,6 +68,14 @@
       // Optional Stage 6: NATO Voice Dispatch
       voicePinEnabled: false,
       voiceUsbReversesPin: false,
+
+      // Stage 4 Labyrinth: IMU tilt-ball maze
+      labUseFlags: false,             // Ignore SER/PAR/USB/NET hole shifts (base hole only)
+      labStrikeParityTwist: false,    // No odd-strike +1 hole twist
+
+      // Stage 6: Sliders (ping-pong taps on CoreS3 touchscreen)
+      slidersUseFlags: false,         // Serial rule ignores flag shifts on EASY
+      sliderSpeed: 34,                // Ping-pong sweep speed (320-wide screen px/s)
     },
 
     // 1: NORMAL (Standard KTaNE)
@@ -77,9 +85,9 @@
       initialTimeMs: 5 * 60 * 1000,   // 05:00
       maxStrikes: 5,
       strikeTimeMult: 0.14,
-      imuSafeRateDegS: 45.0,
-      imuHeatGainScale: 1.8,
-      imuHeatDecayPerS: 28.0,
+      imuSafeRateDegS: 18.0,
+      imuHeatGainScale: 6.5,
+      imuHeatDecayPerS: 16.0,
 
       // Stage 1: Patchbay
       patchAllowErrata1: true,        // NET+ shifts Probe #1 right by 2 cols
@@ -117,6 +125,14 @@
       // Optional Stage 6: NATO Voice Dispatch
       voicePinEnabled: true,
       voiceUsbReversesPin: false,
+
+      // Stage 4 Labyrinth
+      labUseFlags: true,
+      labStrikeParityTwist: false,
+
+      // Stage 6: Sliders
+      slidersUseFlags: true,
+      sliderSpeed: 52,
     },
 
     // 2: HARD (Veterans)
@@ -126,9 +142,9 @@
       initialTimeMs: 4 * 60 * 1000,   // 04:00
       maxStrikes: 3,                  // 3rd strike detonates!
       strikeTimeMult: 0.25,
-      imuSafeRateDegS: 35.0,
-      imuHeatGainScale: 2.3,
-      imuHeatDecayPerS: 22.0,
+      imuSafeRateDegS: 12.0,
+      imuHeatGainScale: 9.0,
+      imuHeatDecayPerS: 13.0,
 
       // Stage 1: Patchbay
       patchAllowErrata1: true,
@@ -166,6 +182,14 @@
       // Optional Stage 6: NATO Voice Dispatch
       voicePinEnabled: true,
       voiceUsbReversesPin: true,      // USB+ reverses 4-digit PIN on HARD!
+
+      // Stage 4 Labyrinth
+      labUseFlags: true,
+      labStrikeParityTwist: true,     // Odd strike count shifts hole +1 (wrap 1..9)!
+
+      // Stage 6: Sliders
+      slidersUseFlags: true,
+      sliderSpeed: 74,
     },
   ];
 
@@ -216,9 +240,11 @@
     PATCH:     0,
     SIMON:     1,
     SAFE:      2,
-    MORSE:     3,
-    KEYPAD:    4,
-    VOICE_PIN: 5,
+    LABYRINTH: 3, // IMU tilt-ball maze (physical whole-box tilt!)
+    MORSE:     4,
+    SLIDERS:   5, // 3 ping-pong tracks tapped on the CoreS3 touch screen
+    KEYPAD:    6,
+    VOICE_PIN: 7,
   });
 
   const HapticEffect = Object.freeze({
@@ -248,6 +274,8 @@
     STRIKE:      12,
     DEFUSED:     13,
     EXPLODED:    14,
+    HOLE_DROP:   15,   // Ball thunks into a labyrinth hole
+    SLIDER_LOCK: 16,   // Ping-pong slider locks in its target zone
   });
 
   // Stage 1: Live Multimeter Bus Readings revealed once Probe #1 is plugged
@@ -305,6 +333,62 @@
     M:'Mike', N:'November', O:'Oscar', P:'Papa', Q:'Quebec', R:'Romeo',
     S:'Sierra', T:'Tango', U:'Uniform', V:'Victor', W:'Whiskey', X:'X-Ray',
     Y:'Yankee', Z:'Zulu',
+  };
+
+  // Stage 4: IMU Tilt Labyrinth — 9 numbered drop holes (1..9, Expert manual rule!).
+  // Screen = diegetic 320x240 CoreS3 display; playfield x 8..312, y 40..232.
+  // Boards A..D are selected by model series MK2..MK5; walls = [x, y, w, h] px.
+  const LABYRINTH = {
+    FIELD:  { x:  8, y: 40, w: 304, h: 192 },
+    BALL_R: 7,
+    HOLE_R: 11,
+    BALL_START: { x: 18, y: 118 },
+    ACCEL_PX_S2: 1000,        // At full 30° tilt
+    MAX_TILT_DEG: 30,
+    MAX_SPEED_PX_S: 250,
+    FRICTION_PER_S: 1.9,      // Linear velocity damping
+    BOUNCE_REST: 0.42,
+    CAPTURE_SPEED_PX_S: 260,  // Must be going this slow to fall IN
+    DROP_ANIM_MS: 520,
+
+    HOLES: [
+      { n: 1, x:  48, y:  70 },
+      { n: 2, x: 160, y:  58 },
+      { n: 3, x: 268, y:  72 },
+      { n: 4, x:  86, y: 138 },
+      { n: 5, x: 198, y: 132 },
+      { n: 6, x: 280, y: 140 },
+      { n: 7, x:  56, y: 206 },
+      { n: 8, x: 166, y: 200 },
+      { n: 9, x: 262, y: 202 },
+    ],
+
+    BOARDS: [
+      { code: 'A', series: 'MK2',
+        walls: [ [136, 40, 7, 74], [136, 162, 7, 70], [224, 122, 7, 110], [60, 100, 7, 60] ] },
+      { code: 'B', series: 'MK3',
+        walls: [ [128, 40, 7, 96], [128, 180, 7, 52], [220, 116, 66, 7] ] },
+      { code: 'C', series: 'MK4',
+        walls: [ [70, 96, 90, 7], [218, 40, 7, 96], [218, 160, 7, 72], [130, 168, 7, 64] ] },
+      { code: 'D', series: 'MK5',
+        walls: [ [104, 40, 7, 90], [104, 170, 7, 62], [190, 108, 110, 7], [236, 40, 7, 36] ] },
+    ],
+
+    // Expert manual rule — course base hole then serial/flag shifts (wrap 1..9):
+    //   Course letter (MK2=A .. MK5=D) -> base hole; SER+ +1, PAR+ +2, USB+ +3, NET+ +4.
+    COURSE_BASE_HOLE: [3, 7, 1, 5],
+    FLAG_SHIFTS: { SER: 1, PAR: 2, USB: 3, NET: 4 },
+  };
+
+  // Stage 6: Sliders — 3 vertical ping-pong tracks tapped on the CoreS3 screen.
+  // Numbers 1..5 top->bottom on each track; 3-digit code from bottom OLED (manual rule).
+  const SLIDERS = {
+    TRACK_W: 52,
+    TOP_Y: 44,
+    BOT_Y: 228,
+    ZONES: 5,                    // Labeled 1 (top) .. 5 (bottom)
+    TOUCH_MARGIN_PX: 14,         // Wider tappable band beside each track
+    SPEED_MULTS: [0.82, 1.0, 1.22],
   };
 
   // Stage 3: Safe Cracker Word Tables (Homophones for Normal/Hard; Distinct for Easy)
@@ -408,6 +492,8 @@
   BombSim.MORSE_GRID_WORDS = MORSE_GRID_WORDS;
   BombSim.MORSE_COLORS = MORSE_COLORS;
   BombSim.MORSE_ALPHA = MORSE_ALPHA;
+  BombSim.LABYRINTH = LABYRINTH;
+  BombSim.SLIDERS = SLIDERS;
   BombSim.STROOP_COLORS = STROOP_COLORS;
   BombSim.FeatureFlag = FeatureFlag;
   BombSim.JUMPER_COLORS = JUMPER_COLORS;

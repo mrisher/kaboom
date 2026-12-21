@@ -463,7 +463,177 @@
         }
 
       // ====================================================================
-      // STAGE 5: KEYPAD — Stroop Override Test (Color Word in Clashing Ink + 4 Colored Key Slots)
+      // STAGE 4: LABYRINTH — 9-Hole Tilt Maze (ball driven by whole-box IMU tilt)
+      // Target hole is NEVER shown on-screen (Expert manual rule only!)
+      // ====================================================================
+      } else if (d.stage === Stage.LABYRINTH) {
+        drawGrid('rgba(74, 222, 128, 0.10)');
+        const lab = BombSim.LABYRINTH;
+        const board = lab.BOARDS[Math.max(0, Math.min(3, d.labBoardId || 0))];
+
+        // Header (no target leak — course letter only)
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 13px Menlo, monospace';
+        ctx.fillText(`COURSE ${board.code} // GRAVITY CONDUIT`, 14, 26);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText('HOLD LEVEL & TILT GENTLY', 306, 26);
+
+        // Playfield + walls
+        ctx.fillStyle = '#06110c';
+        ctx.fillRect(lab.FIELD.x, lab.FIELD.y, lab.FIELD.w, lab.FIELD.h);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(lab.FIELD.x, lab.FIELD.y, lab.FIELD.w, lab.FIELD.h);
+
+        ctx.fillStyle = '#3f4a58';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1;
+        for (const [wx, wy, ww, wh] of board.walls) {
+          ctx.fillRect(wx, wy, ww, wh);
+          ctx.strokeRect(wx, wy, ww, wh);
+        }
+
+        // Holes: dark wells with number chips (recessed look)
+        lab.HOLES.forEach((h, i) => {
+          const sinking = d.labDropHoleIdx === i;
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, lab.HOLE_R, 0, Math.PI * 2);
+          ctx.fillStyle = sinking ? '#102a18' : '#0a0d12';
+          ctx.fill();
+          if (d.labSolved && sinking) {
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 3;
+          } else {
+            ctx.strokeStyle = '#526171';
+            ctx.lineWidth = 1.5;
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#9db4cd';
+          ctx.font = 'bold 9px Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(h.n), h.x, h.y - lab.HOLE_R - 3);
+        });
+
+        // Ball (silver ball bearing) — shrinks while sinking
+        if (!d.labSolved || d.labDropHoleIdx < 0) {
+          let bx = d.labBallX, by = d.labBallY, br = lab.BALL_R;
+          if (d.labDropHoleIdx >= 0) {
+            const hole = lab.HOLES[d.labDropHoleIdx];
+            const p = Math.min(1, d.labDropMs / lab.DROP_ANIM_MS);
+            bx = bx + (hole.x - bx) * p;
+            by = by + (hole.y - by) * p;
+            br = lab.BALL_R * (1 - p * 0.85);
+          }
+          const grad = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.35, br * 0.15, bx, by, br);
+          grad.addColorStop(0, '#f1f5f9');
+          grad.addColorStop(0.6, '#94a3b8');
+          grad.addColorStop(1, '#475569');
+          ctx.beginPath();
+          ctx.arc(bx, by, Math.max(1.2, br), 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+
+        // Wrong-hole strike flash
+        if (d.labResetFlashMs > 0 && Math.floor(d.elapsedMs / 120) % 2 === 0) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.fillRect(lab.FIELD.x, lab.FIELD.y, lab.FIELD.w, lab.FIELD.h);
+        }
+
+        // Start pocket marker
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(lab.BALL_START.x, lab.BALL_START.y, lab.BALL_R + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.9)';
+        ctx.font = 'bold 9px Menlo, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('START', lab.BALL_START.x + 2, lab.BALL_START.y + 16);
+
+      // ====================================================================
+      // STAGE 6: SLIDERS — 3 Ping-Pong Tracks (tap to brake in target zone)
+      // Target zones are NEVER outlined on-screen (3-digit code from Expert!)
+      // ====================================================================
+      } else if (d.stage === Stage.SLIDERS) {
+        drawGrid('rgba(56, 189, 248, 0.10)');
+        const sl = BombSim.SLIDERS;
+        const tracks = d.sliderTracks && d.sliderTracks.length === 3
+          ? d.sliderTracks
+          : [{ posNorm: 0.5 }, { posNorm: 0.5 }, { posNorm: 0.5 }];
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 13px Menlo, monospace';
+        ctx.fillText('BRAKE INTERLOCK', 14, 26);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('TAP TRACK AT TARGET ZONE', 306, 26);
+
+        const zoneH = (sl.BOT_Y - sl.TOP_Y) / sl.ZONES;
+        tracks.forEach((tr, i) => {
+          const rect = BombSim.sliderTrackRect(i);
+          const locked = !!tr.locked;
+          const bad = tr.flashMs > 0 && tr.flashType === 2;
+          const good = tr.flashMs > 0 && tr.flashType === 1;
+
+          // Track column
+          ctx.fillStyle = locked ? '#0a1f12' : (bad ? '#240808' : '#0a1220');
+          ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+          ctx.strokeStyle = locked ? '#4ade80' : (bad ? '#ef4444' : '#334155');
+          ctx.lineWidth = locked ? 3 : 2;
+          ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+
+          // Zone tick lines + number chips 1..5 (targets NOT highlighted!)
+          ctx.font = 'bold 11px Menlo, monospace';
+          for (let z = 1; z <= sl.ZONES; z++) {
+            const zy = sl.TOP_Y + z * zoneH;
+            if (z < sl.ZONES) {
+              ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(rect.x + 4, zy);
+              ctx.lineTo(rect.x + rect.w - 4, zy);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(z), rect.x + rect.w / 2, zy - zoneH + 15);
+          }
+
+          // Ping-pong marker
+          const my = BombSim.sliderMarkerY(i, tr.posNorm || 0.5);
+          const mCol = locked ? '#4ade80' : (bad ? '#ef4444' : '#38bdf8');
+          ctx.fillStyle = mCol;
+          ctx.shadowColor = mCol;
+          ctx.shadowBlur = 8;
+          ctx.fillRect(rect.x + 6, my - 5, rect.w - 12, 10);
+          ctx.shadowBlur = 0;
+
+          // Track letter above
+          ctx.fillStyle = locked ? '#4ade80' : '#cbd5e1';
+          ctx.font = 'bold 15px Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(String.fromCharCode(65 + i), rect.x + rect.w / 2, rect.y - 8);
+
+          // Good flash ring after lock
+          if (good) {
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6);
+          }
+        });
+
+        // Lock progress dots
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 12px Menlo, monospace';
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(tracks.filter(t => t.locked).length + ' / 3 LOCKED', 160, 236);
+
+      // ====================================================================
+      // STAGE 7: KEYPAD — Stroop Override Test (Color Word in Clashing Ink + 4 Colored Key Slots)
       // ====================================================================
       } else if (d.stage === Stage.KEYPAD) {
         drawGrid('rgba(148, 163, 184, 0.10)');

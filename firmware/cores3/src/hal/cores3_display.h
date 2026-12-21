@@ -11,11 +11,16 @@ namespace bomb {
 
 struct DiagSnapshot {
   bool hasOled = false;
+  bool hasC6Io = false;
   bool hasExtIo1 = false;
   bool hasExtIo2 = false;
   bool hasDrv = false;
   bool hasFs = false;
   bool hasSd = false;
+
+  int32_t batLevel = -1;
+  int16_t batVoltageMv = 0;
+  int8_t  batCharging = -1; // 1=charging, 0=discharging, -1/2=unknown
 
   bool lidClosed = false;
   int32_t encCount = 0;
@@ -31,6 +36,14 @@ struct DiagSnapshot {
   char ledLabel[12] = "OFF";
   char ringLabel[12] = "OFF";
   char statusMsg[36] = "READY";
+
+  uint8_t diagPage = 0; // 0 = Live Status, 1 = Component Toggle Grid
+  bool togClock   = false;
+  bool togRing    = false;
+  bool togLed15   = false;
+  bool togMorse   = false;
+  bool togBtnLeds = false;
+  bool togOled    = false;
 };
 
 class CoreS3Display {

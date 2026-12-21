@@ -166,6 +166,8 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  cursor: crosshair;      /* Stage 6: capacitive touch overlay */
+  touch-action: none;
 }
 
 /* 5. Simon Illuminated Pushbuttons */
@@ -554,3 +556,13 @@ body {
   gap: 4px;
 }
 .log-line { padding: 2px 4px; background: #0d1117; border-radius: 3px; }
+
+/* --- Stage 4 Labyrinth manual maze diagrams --- */
+.maze-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.maze-card { border: 1px solid #30363d; border-radius: 5px; padding: 4px; background: #0d1117; }
+.maze-title { font-size: 10px; font-weight: 700; color: #79c0ff; text-align: center; margin-bottom: 2px; }
+.maze-svg { width: 100%; height: auto; color: #8b949e; }
+.maze-svg rect { fill: #30363d; stroke: none; }
+.maze-svg circle { stroke: #8b949e; fill: #161b22; }
+.maze-svg text.maze-num { fill: #e6edf3; stroke: none; font: bold 11px Menlo, monospace; text-anchor: middle; }
+.maze-svg circle.maze-start { stroke: #4ade80; fill: none; stroke-width: 3; }

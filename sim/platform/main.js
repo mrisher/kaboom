@@ -142,6 +142,9 @@
     tiltSlider.value = '0';
     inp.tiltDeg = 0;
     inp.angularRateDegS = 0;
+    inp.tiltPitchDeg = 0;
+    inp.tiltRollDeg = 0;
+    tiltKeys.clear();
   }
 
   function toggleLid() {
@@ -197,6 +200,66 @@
 
   btnJerk.addEventListener('click', () => { jerkInjectMs = 650; });
 
+  // --- 2-Axis Box Tilt Keys (Stage 4 Labyrinth: simulates physically tilting the bomb) ---
+  // WASD always; arrow keys also map to tilt while the Labyrinth stage is active
+  // (the rotary encoder is idle there). Rate is capped at 34°/s — slower than the
+  // HARD nitroglycerine guard threshold (35°/s) so gentle play never strikes.
+  const TILT_RATE_DEG_S = 34;
+  const RETURN_RATE_MULT = 1.5;
+  const tiltKeys = new Set(); // 'pitch+','pitch-','roll+','roll-'
+  let pitchTilt = 0, rollTilt = 0;
+
+  const ARROW_TILT = { ArrowUp: 'pitch-', ArrowDown: 'pitch+', ArrowLeft: 'roll-', ArrowRight: 'roll+' };
+  function tiltKeyDown(code) {
+    if (code === 'KeyW') tiltKeys.add('pitch-');
+    else if (code === 'KeyS') tiltKeys.add('pitch+');
+    else if (code === 'KeyA') tiltKeys.add('roll-');
+    else if (code === 'KeyD') tiltKeys.add('roll+');
+    else if (engine.stage === BombSim.StageId.LABYRINTH && ARROW_TILT[code]) tiltKeys.add(ARROW_TILT[code]);
+  }
+  function tiltKeyUp(code) {
+    if (code === 'KeyW') tiltKeys.delete('pitch-');
+    else if (code === 'KeyS') tiltKeys.delete('pitch+');
+    else if (code === 'KeyA') tiltKeys.delete('roll-');
+    else if (code === 'KeyD') tiltKeys.delete('roll+');
+    else if (ARROW_TILT[code]) tiltKeys.delete(ARROW_TILT[code]);
+  }
+
+  // Called once per fixed 20 ms tick: ramps pitch/roll while a key is held,
+  // springs back to level on release, and feeds the nitro guard honestly.
+  function applyTiltRamp(dtMs) {
+    if (engine.phase !== BombSim.GamePhase.RUNNING) return;
+    const dt = dtMs / 1000;
+    const step = TILT_RATE_DEG_S * dt;
+    // Per-axis net direction from currently held keys — a held key must WIN
+    // over the decay path, so compute the direction FIRST, then either ramp
+    // or decay on that axis (never both in the same tick).
+    const pitchDir = (tiltKeys.has('pitch-') ? -1 : 0) + (tiltKeys.has('pitch+') ? 1 : 0);
+    const rollDir  = (tiltKeys.has('roll-') ? -1 : 0) + (tiltKeys.has('roll+') ? 1 : 0);
+
+    pitchTilt = pitchDir !== 0
+      ? Math.max(-30, Math.min(30, pitchTilt + pitchDir * step))
+      : pitchTilt - Math.sign(pitchTilt) * Math.min(Math.abs(pitchTilt), step * RETURN_RATE_MULT);
+    rollTilt = rollDir !== 0
+      ? Math.max(-30, Math.min(30, rollTilt + rollDir * step))
+      : rollTilt - Math.sign(rollTilt) * Math.min(Math.abs(rollTilt), step * RETURN_RATE_MULT);
+
+    inp.tiltPitchDeg = pitchTilt;
+    inp.tiltRollDeg = rollTilt;
+    if (pitchDir !== 0 || rollDir !== 0) {
+      inp.angularRateDegS = Math.max(inp.angularRateDegS, 10);
+    }
+  }
+
+  // Tap a slider track from the keyboard (digits double as keypad keys elsewhere)
+  function tapSliderTrack(trackIdx) {
+    const rect = BombSim.sliderTrackRect(trackIdx);
+    inp.coreTouch.x = Math.round(rect.x + rect.w / 2);
+    inp.coreTouch.y = Math.round(rect.y + rect.h / 2);
+    inp.coreTouch.tapped = true;
+  }
+
+
   // Keyboard shortcuts
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -207,10 +270,21 @@
       hal.dom.morseBtn.classList.add('pressed');
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      inp.encoderDelta += 1;
+      if (!(engine.phase === BombSim.GamePhase.RUNNING &&
+            engine.stage === BombSim.StageId.LABYRINTH)) {
+        inp.encoderDelta += 1;
+      }
+      tiltKeyDown(e.code);
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      inp.encoderDelta -= 1;
+      if (!(engine.phase === BombSim.GamePhase.RUNNING &&
+            engine.stage === BombSim.StageId.LABYRINTH)) {
+        inp.encoderDelta -= 1;
+      }
+      tiltKeyDown(e.code);
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      tiltKeyDown(e.code);
     } else if (e.key.toLowerCase() === 'r') {
       inp.simonBtnPressed[0] = true;
     } else if (e.key.toLowerCase() === 'y') {
@@ -218,11 +292,18 @@
     } else if (e.key.toLowerCase() === 'b') {
       inp.simonBtnPressed[2] = true;
     } else if (e.key >= '0' && e.key <= '9') {
+      if (engine.phase === BombSim.GamePhase.RUNNING &&
+          engine.stage === BombSim.StageId.SLIDERS &&
+          e.key >= '1' && e.key <= '3') {
+        tapSliderTrack(parseInt(e.key, 10) - 1);
+      }
       inp.keypadKeyPressed = e.key;
     } else if (e.key === 'Backspace' || e.key === '*') {
       inp.keypadKeyPressed = '*';
     } else if (e.key === 'Enter' || e.key === '#') {
       inp.keypadKeyPressed = '#';
+    } else if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+      tiltKeyDown(e.code);
     }
   });
   window.addEventListener('keyup', e => {
@@ -230,6 +311,8 @@
       e.preventDefault();
       inp.morseBtnDown = false;
       hal.dom.morseBtn.classList.remove('pressed');
+    } else {
+      tiltKeyUp(e.code);
     }
   });
 
@@ -246,7 +329,8 @@
     const show = out.bottomOled.visible || chkAlwaysOled.checked;
     oledScreen.classList.toggle('dimmed', !show);
     if (!show) {
-      oledScreen.innerHTML = `<div class="oled-hidden">Flip/tilt box slowly (&ge; 50°, &lt; 45°/s)<br/>to inspect bottom-corner OLED</div>`;
+      const safe = engine.config.difficulty.imuSafeRateDegS;
+      oledScreen.innerHTML = `<div class="oled-hidden">Flip/tilt box slowly (&ge; 50°, &lt; ${safe}°/s)<br/>to inspect bottom-corner OLED</div>`;
       return;
     }
     const featHtml = out.bottomOled.features.map(
@@ -276,9 +360,12 @@
       if (inp.angularRateDegS < 1.0) inp.angularRateDegS = 0;
     }
 
-    while (accumMs >= BombSim.TICK_MS) {
-      engine.tick(inp, out, BombSim.TICK_MS);
-      BombSim.clearEdgeInputs(inp);
+    try {
+      while (accumMs >= BombSim.TICK_MS) {
+        applyTiltRamp(BombSim.TICK_MS);
+        engine.tick(inp, out, BombSim.TICK_MS);
+        BombSim.clearEdgeInputs(inp);
+        window.__simTicks = (window.__simTicks || 0) + 1;
 
       if (out.eventLog.length > 0) out.eventLog.forEach(appendLog);
       if (out.hapticCue) {
@@ -291,6 +378,16 @@
       hal.render(out, engine);
       accumMs -= BombSim.TICK_MS;
       uiTickCounter++;
+      }
+    } catch (err) {
+      // Surface loop crashes instead of silently freezing the simulation
+      console.error('SIM LOOP CRASH:', err && err.stack || err);
+      try {
+        const pre = document.createElement('pre');
+        pre.style.color = '#ff3b3b';
+        pre.textContent = 'SIM LOOP CRASH: ' + ((err && err.stack) || String(err));
+        cheatContainer.prepend(pre);
+      } catch (_) {}
     }
 
     if (uiTickCounter % 5 === 0) {

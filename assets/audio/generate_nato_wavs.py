@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Generate 26 vintage shortwave Numbers-Station NATO phonetic WAV files
-(A.wav .. Z.wav) plus squelch.wav and chime.wav in assets/audio/nato/.
+Generate 36 vintage shortwave Numbers-Station NATO phonetic & digit WAV files
+(A.wav .. Z.wav, 0.wav .. 9.wav) plus squelch.wav and chime.wav in assets/audio/nato/.
 
 DSP Chain for authentic old-time AM / Numbers Station radio character:
-  1. Tight trim + 2-stage narrow AM bandpass (480 Hz - 2350 Hz)
-  2. Lo-fi 8 kHz zero-order-hold decimation (vintage comms crunch)
+  1. Tight trim + 2-stage narrow AM bandpass (420 Hz - 2650 Hz)
+  2. Blended lo-fi 8 kHz zero-order-hold decimation (vintage comms crunch)
   3. Warm vacuum-tube / carbon-mic soft-clipping overdrive (tanh)
   4. Slow ionospheric QSB amplitude flutter (~3.8 Hz) + band-limited AM
      static floor + intermittent atmospheric crackle pops
 
-Output format: 16 kHz, 16-bit signed mono PCM WAV (~15-26 KB per word)
-Ready for CoreS3 microSD (/nato/) AND HTML simulator playback!
+Output format: 16 kHz, 16-bit signed mono PCM WAV (~13-27 KB per word)
+Ready for CoreS3 onboard LittleFS / microSD (/nato/) AND HTML simulator playback!
 
 Run:
   python3 assets/audio/generate_nato_wavs.py
@@ -36,6 +36,9 @@ NATO_WORDS = [
     ("Q", "Quebec"),   ("R", "Romeo"),    ("S", "Sierra"),   ("T", "Tango"),
     ("U", "Uniform"),  ("V", "Victor"),   ("W", "Whiskey"),  ("X", "X-Ray"),
     ("Y", "Yankee"),   ("Z", "Zulu"),
+    ("0", "Zero"),     ("1", "One"),      ("2", "Two"),      ("3", "Three"),
+    ("4", "Four"),     ("5", "Five"),     ("6", "Six"),      ("7", "Seven"),
+    ("8", "Eight"),    ("9", "Nine"),
 ]
 
 
@@ -84,29 +87,29 @@ def apply_vintage_shortwave_fx(samples, seed_num, sr=16000):
     tpeak = max((abs(v) for v in trimmed), default=1.0)
     sig = [v / tpeak for v in trimmed]
 
-    # 2. Steep 2-pole narrow AM bandpass (480 Hz - 2350 Hz) -> classic hollow tinny radio voice
-    sig = one_pole_hpf(sig, 480.0, sr)
-    sig = one_pole_hpf(sig, 480.0, sr)
-    sig = one_pole_lpf(sig, 2350.0, sr)
-    sig = one_pole_lpf(sig, 2350.0, sr)
+    # 2. Steep 2-pole narrow AM bandpass (420 Hz - 2650 Hz; 25% clearer than original)
+    sig = one_pole_hpf(sig, 420.0, sr)
+    sig = one_pole_hpf(sig, 420.0, sr)
+    sig = one_pole_lpf(sig, 2650.0, sr)
+    sig = one_pole_lpf(sig, 2650.0, sr)
 
-    # 3. Re-normalize and apply warm tube/carbon-mic overdrive + asymmetric harmonic grit
+    # 3. Re-normalize and apply warm tube/carbon-mic overdrive (-25% distortion)
     bpeak = max((abs(v) for v in sig), default=1.0)
     driven = []
     for i, v in enumerate(sig):
-        x = (v / bpeak) * 3.4
+        x = (v / bpeak) * 2.55
         # Slight asymmetric saturation adds even-order tube warmth + AM crunch
-        y = math.tanh(x + 0.18 * x * x)
-        # Subtle ionospheric QSB flutter (~3.8 Hz + 11 Hz)
+        y = math.tanh(x + 0.135 * x * x)
+        # Subtle ionospheric QSB flutter (~3.8 Hz, -25% depth)
         t = i / float(sr)
-        qsb = 0.86 + 0.14 * math.sin(2.0 * math.pi * 3.8 * t + seed_num)
+        qsb = 0.895 + 0.105 * math.sin(2.0 * math.pi * 3.8 * t + seed_num)
         driven.append(y * qsb)
 
-    # 4. 8 kHz lo-fi decimation (hold every 2nd sample) + post-LPF to smooth harsh aliasing
-    crunched = [driven[i - (i % 2)] for i in range(len(driven))]
-    crunched = one_pole_lpf(crunched, 2600.0, sr)
+    # 4. Blended 8 kHz lo-fi decimation (75% ZOH / 25% clean) + post-LPF
+    crunched = [0.75 * driven[i - (i % 2)] + 0.25 * driven[i] for i in range(len(driven))]
+    crunched = one_pole_lpf(crunched, 2900.0, sr)
 
-    # 5. Band-limited AM static hiss + intermittent atmospheric crackle pops
+    # 5. Band-limited AM static hiss + intermittent atmospheric crackle pops (-25%)
     rng = random.Random(1000 + seed_num * 37)
     raw_noise = [rng.uniform(-1.0, 1.0) for _ in range(len(crunched))]
     radio_noise = one_pole_hpf(one_pole_lpf(raw_noise, 2400.0, sr), 550.0, sr)
@@ -124,15 +127,15 @@ def apply_vintage_shortwave_fx(samples, seed_num, sr=16000):
         elif i >= n - fade:
             env = (n - 1 - i) / float(fade)
 
-        voice = (crunched[i] / cpeak) * 0.76
-        hiss = (radio_noise[i] / npeak) * 0.11
+        voice = (crunched[i] / cpeak) * 0.82
+        hiss = (radio_noise[i] / npeak) * 0.062
 
-        # Occasional sharp atmospheric crackle spike
+        # Occasional sharp atmospheric crackle spike (-25% amplitude & rate)
         crackle = 0.0
         if crackle_left > 0:
-            crackle = rng.uniform(-0.28, 0.28)
+            crackle = rng.uniform(-0.21, 0.21)
             crackle_left -= 1
-        elif rng.random() < 0.0018:
+        elif rng.random() < 0.00135:
             crackle_left = rng.randint(2, 6)
 
         mixed = (voice + hiss + crackle) * env
@@ -152,9 +155,9 @@ def generate_squelch(path, sr=16000):
     for i in range(n):
         t = i / float(sr)
         env = math.sin(math.pi * (i / float(n))) ** 0.7
-        # Sweeping shortwave squelch chirp + filtered noise burst
+        # Sweeping shortwave squelch chirp + filtered noise burst (-25% noise)
         chirp = math.sin(2.0 * math.pi * (1750.0 - 520.0 * (i / float(n))) * t) * 0.28
-        noise = (bp[i] / bpeak) * 0.45
+        noise = (bp[i] / bpeak) * 0.34
         val = int(max(-32767, min(32767, (chirp + noise) * env * 28000.0)))
         samples.append(val)
     with wave.open(path, "wb") as wf:
@@ -174,8 +177,8 @@ def generate_chime(path, sr=16000):
         for i in range(n):
             t = i / float(sr)
             env = math.exp(-t * 6.5) * min(1.0, i / 120.0)
-            sig = math.tanh(2.2 * (math.sin(2.0 * math.pi * freq * t) + 0.18 * math.sin(6.0 * math.pi * freq * t)))
-            hiss = rng.uniform(-0.04, 0.04)
+            sig = math.tanh(1.65 * (math.sin(2.0 * math.pi * freq * t) + 0.14 * math.sin(6.0 * math.pi * freq * t)))
+            hiss = rng.uniform(-0.022, 0.022)
             val = int(max(-32767, min(32767, (sig * 0.45 * env + hiss) * 32767.0)))
             samples.append(val)
     with wave.open(path, "wb") as wf:
@@ -219,7 +222,7 @@ def main():
     generate_squelch(sq_path)
     generate_chime(ch_path)
     total_bytes += os.path.getsize(sq_path) + os.path.getsize(ch_path)
-    print(f"Generated 26 vintage shortwave NATO WAVs + squelch.wav + chime.wav ({total_bytes/1024:.1f} KB total)")
+    print(f"Generated {len(NATO_WORDS)} vintage shortwave NATO/digit WAVs + squelch.wav + chime.wav ({total_bytes/1024:.1f} KB total)")
 
 
 if __name__ == "__main__":

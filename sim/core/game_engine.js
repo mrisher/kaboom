@@ -38,7 +38,9 @@
       patch: null,
       simon: null,
       safe: null,
+      lab: null,
       morse: null,
+      sliders: null,
       keypad: null,
       voicePin: null,
       voiceOverride: null, // null = use difficulty default; true/false = UI toggle
@@ -75,7 +77,9 @@
         this.patch    = BombSim.createPatchState(this.config);
         this.simon    = BombSim.createSimonState(this.config);
         this.safe     = BombSim.createSafeState(this.config);
+        this.lab      = BombSim.createLabyrinthState(this.config);
         this.morse    = BombSim.createMorseState(this.config);
+        this.sliders  = BombSim.createSliderState(this.config);
         this.keypad   = BombSim.createKeypadState(this.config);
         this.voicePin = BombSim.createVoicePinState(this.config);
       },
@@ -87,11 +91,13 @@
         this.patch.solved  = this.stage > Stage.PATCH;
         this.simon.solved  = this.stage > Stage.SIMON;
         this.safe.solved   = this.stage > Stage.SAFE;
+        this.lab.solved    = this.stage > Stage.LABYRINTH;
         this.morse.solved  = this.stage > Stage.MORSE;
         this.morse.rawBuffer = '';
         this.morse.wasDown = false;
         this.morse.pressMs = 0;
         this.morse.releaseMs = 0;
+        this.sliders.solved = this.stage > Stage.SLIDERS;
         this.keypad.solved = this.stage > Stage.KEYPAD;
         this.keypad.roundIdx = 0;
         this.voicePin = BombSim.createVoicePinState(this.config);
@@ -234,16 +240,18 @@
 
         // 2. Active Sequential Stage Update
         const inTrans = this.transitionMs > 0;
-        const rPatch  = BombSim.updatePatchPuzzle(this.patch, inp, out, !inTrans && this.stage === Stage.PATCH);
-        const rSimon  = BombSim.updateSimonPuzzle(this.simon, inp, out, this.strikes, diff, dtMs, !inTrans && this.stage === Stage.SIMON);
-        const rSafe   = BombSim.updateSafePuzzle(this.safe, inp, out, dtMs, !inTrans && this.stage === Stage.SAFE);
-        const rMorse  = BombSim.updateMorsePuzzle(this.morse, inp, out, dtMs, !inTrans && this.stage === Stage.MORSE);
-        const rKeypad = BombSim.updateKeypadPuzzle(this.keypad, inp, out, !inTrans && this.stage === Stage.KEYPAD);
-        const rVoice  = BombSim.updateVoicePinPuzzle(this.voicePin, inp, out, dtMs, !inTrans && this.stage === Stage.VOICE_PIN);
+        const rPatch     = BombSim.updatePatchPuzzle(this.patch, inp, out, !inTrans && this.stage === Stage.PATCH);
+        const rSimon     = BombSim.updateSimonPuzzle(this.simon, inp, out, this.strikes, diff, dtMs, !inTrans && this.stage === Stage.SIMON);
+        const rSafe      = BombSim.updateSafePuzzle(this.safe, inp, out, dtMs, !inTrans && this.stage === Stage.SAFE);
+        const rLab       = BombSim.updateLabyrinthPuzzle(this.lab, inp, out, this.config, this.strikes, dtMs, !inTrans && this.stage === Stage.LABYRINTH);
+        const rMorse     = BombSim.updateMorsePuzzle(this.morse, inp, out, dtMs, !inTrans && this.stage === Stage.MORSE);
+        const rSliders   = BombSim.updateSliderPuzzle(this.sliders, inp, out, this.config, dtMs, !inTrans && this.stage === Stage.SLIDERS);
+        const rKeypad    = BombSim.updateKeypadPuzzle(this.keypad, inp, out, !inTrans && this.stage === Stage.KEYPAD);
+        const rVoice     = BombSim.updateVoicePinPuzzle(this.voicePin, inp, out, dtMs, !inTrans && this.stage === Stage.VOICE_PIN);
 
-        if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay || rVoice.softRelay) softRelay = true;
-        if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike || rVoice.strike) anyStrike = true;
-        if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow || rVoice.solvedNow) stageSolved = true;
+        if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rLab.softRelay || rSliders.softRelay || rKeypad.softRelay || rVoice.softRelay) softRelay = true;
+        if (rPatch.strike || rSimon.strike || rSafe.strike || rLab.strike || rMorse.strike || rSliders.strike || rKeypad.strike || rVoice.strike) anyStrike = true;
+        if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rLab.solvedNow || rMorse.solvedNow || rSliders.solvedNow || rKeypad.solvedNow || rVoice.solvedNow) stageSolved = true;
 
         // 3. Dispatch Strike / Stage Transition
         if (anyStrike) {

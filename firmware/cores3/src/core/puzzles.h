@@ -213,6 +213,7 @@ struct GameEngine {
   DifficultyId difficultyId = DifficultyId::NORMAL;
   bool voiceOverrideSet = false;
   bool voiceOverrideVal = true;
+  bool skipPatchStage = false;
   BombConfig config = {};
 
   uint32_t remainingMs = 300000;

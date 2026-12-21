@@ -24,7 +24,7 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   }
 
   phase = GamePhase::ARMED_CLOSED;
-  stage = StageId::PATCH;
+  stage = skipPatchStage ? StageId::SIMON : StageId::PATCH;
   remainingMs = config.difficulty.initialTimeMs;
   strikes = 0;
   transitionMs = 0;
@@ -35,6 +35,7 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
 
   imu      = ImuGuardState{};
   patch    = createPatchState(config);
+  if (skipPatchStage) patch.solved = true;
   simon    = createSimonState(config);
   safe     = createSafeState(config);
   morse    = createMorseState(config);

@@ -39,16 +39,18 @@
       osc.stop(now + durS + 0.02);
     }
 
-    function playSound(cue) {
+    function playSound(cue, strikes = 0, maxStrikes = 5) {
       const Sfx = BombSim.SoundEffect;
       switch (cue) {
         case Sfx.ARM_OPEN:
           tone(220, 0.07, 'square', 0.07, 0.00);
           tone(440, 0.10, 'triangle', 0.08, 0.08);
           break;
-        case Sfx.TICK:
-          tone(1250, 0.022, 'square', 0.02);
+        case Sfx.TICK: {
+          const frac = Math.min(1, strikes / Math.max(1, maxStrikes - 1));
+          tone(1100 + frac * 500, 0.012 + frac * 0.016, 'square', 0.009 + frac * 0.055);
           break;
+        }
         case Sfx.DETENT:
           tone(1850, 0.016, 'triangle', 0.05);
           break;
@@ -92,6 +94,16 @@
         case Sfx.EXPLODED:
           tone(90, 0.75, 'sawtooth', 0.16, 0.00);
           tone(58, 0.90, 'square', 0.14, 0.08);
+          break;
+        case Sfx.HOLE_DROP:
+          // Steel ball "thunking" down a well: quick pitch fall + woodblock knock
+          tone(240, 0.10, 'triangle', 0.10, 0.00);
+          tone(120, 0.13, 'sine', 0.11, 0.045);
+          break;
+        case Sfx.SLIDER_LOCK:
+          // Electromagnetic brake clunk + confirmation chirp
+          tone(300, 0.045, 'square', 0.10, 0.00);
+          tone(1180, 0.075, 'sine', 0.075, 0.055);
           break;
         default:
           break;

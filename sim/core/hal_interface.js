@@ -17,6 +17,9 @@
       // IMU (CoreS3 BMI270)
       tiltDeg: 0.0,
       angularRateDegS: 0.0,
+      // 2-axis whole-box tilt (Stage 4 Labyrinth ball physics; hardware -> BMI270 pitch/roll)
+      tiltPitchDeg: 0.0,   // + = board tilts away from player (ball rolls down-screen)
+      tiltRollDeg: 0.0,    // + = ball rolls right
 
       // 3x Simon LED Buttons
       simonBtnDown: [false, false, false],
@@ -36,6 +39,10 @@
 
       // 12-Key Capacitive Touch Keypad
       keypadKeyPressed: null,
+
+      // CoreS3 320x240 Capacitive Touch Screen (FT6336)
+      // x/y in screen pixels 0..319 / 0..239; tapped is a down-edge latch for one tick.
+      coreTouch: { pressed: false, x: 0, y: 0, tapped: false },
     };
   }
 
@@ -119,6 +126,16 @@
         voiceLocked: false,
         voiceSpeaking: false,
         voiceEntered: '',
+
+        // Stage 4 (Labyrinth: ball physics + drop animation)
+        labBallX: 18,
+        labBallY: 118,
+        labDropHoleIdx: -1,     // -1 = free rolling; 0..8 = sinking into hole
+        labDropMs: 0,           // 0..DROP_ANIM_MS progress while sinking
+        labResetFlashMs: 0,     // Red flash after a wrong-hole strike
+
+        // Stage 6 (Sliders: live track state rendered by cores3_canvas)
+        sliderTracks: [],       // [{ posNorm: 0..1, dirUp, locked, targetZone (1..5), flashMs }]
       },
 
       hapticCue: 0,
@@ -141,6 +158,7 @@
     inp.patchRemoved = null;
     inp.morseQuickTap = false;
     inp.keypadKeyPressed = null;
+    inp.coreTouch.tapped = false;
   }
 
   function clearTickCues(out) {

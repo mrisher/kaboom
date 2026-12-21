@@ -11,12 +11,16 @@ static bomb::BombInputs inp;
 static bomb::BombOutputs out;
 static uint32_t lastTickMs = 0;
 static bool diagMode = false;
+static bool prevGameTouch = false;
+static uint8_t gameTapCount = 0;
+static uint32_t lastGameTapMs = 0;
 
 static void printHelp() {
   Serial.println("\n=== VH96 HARDWARE BRING-UP & CALIBRATION COMMANDS (115200 baud) ===");
   Serial.println("  DIAG              Enter live hardware bring-up dashboard (also hold screen at boot)");
   Serial.println("  EXIT              Exit DIAG mode and resume normal bomb game");
   Serial.println("  SCAN              Scan Port A I2C bus & auto-init newly plugged devices");
+  Serial.println("  C6DIAG            Run full end-to-end test of ESP32-C6 daughterboard (0x30)");
   Serial.println("  SETIO2            Reprogram lone EXT.IO2 on 0x45 -> 0x46 (plug ONLY #2!)");
   Serial.println("  RING0             Blink LED #0 on 24-LED Ring (mark 12 o'clock w/ Sharpie!)");
   Serial.println("  RING <0..23>      Light single LED index on 24-LED Ring (or RING OFF)");
@@ -26,9 +30,11 @@ static void printHelp() {
   Serial.println("  MORSE R|G|B|W|OFF Test 8mm P9813 RGB LED & Morse TX keycap RGB LED");
   Serial.println("  OLED              Draw border + crosshair alignment pattern on bottom 0.96\" OLED");
   Serial.println("  BUZZ [wf]         Fire DRV2605L haptic (default 16=strike, 1=click; watch GYRO)");
-  Serial.println("  WAV [A..Z|!|~]    Play NATO WAV from LittleFS flash (default 'A')");
-  Serial.println("  CAL               Re-zero BMI270 gyro bias & reset peak gyro readout");
-  Serial.println("  STATUS / DIFF 0..2 / STAGE 0..5   Normal game debug commands");
+  Serial.println("  WAV [A..Z|0..9|!|~] Play NATO/digit WAV from LittleFS flash (default 'A')");
+  Serial.println("  CAL               Re-zero BMI270 gyro + upright tilt & reset peak gyro");
+  Serial.println("  KEYRESET          Power-cycle Port A 5V rail to re-zero 12-key capacitive keypad");
+  Serial.println("  BAT / STATUS      Print battery level/voltage/charging + game status");
+  Serial.println("  DIFF 0..2 / STAGE 0..5   Normal game debug commands");
   Serial.println("===================================================================\n");
 }
 
@@ -64,6 +70,8 @@ static void handleSerialDebug() {
   } else if (line == "CAL") {
     hal.calibrateGyroBias();
     hal.diagResetPeak();
+  } else if (line == "KEYRESET" || line == "BUSRESET") {
+    hal.powerCyclePortA();
   } else if (line == "RING0") {
     ensureDiag();
     hal.diagSetRingMode(1, 0);
@@ -119,6 +127,21 @@ static void handleSerialDebug() {
   } else if (line == "OLED" || line == "OLEDTEST") {
     ensureDiag();
     hal.diagTestOled();
+  } else if (line == "C6DIAG" || line == "C6TEST" || line == "C6") {
+    ensureDiag();
+    hal.diagTestC6Bridge();
+  } else if (line == "CLKTESTB") {
+    ensureDiag();
+    hal.diagTestClockPortB();
+  } else if (line == "ENCTESTB") {
+    ensureDiag();
+    hal.diagTestEncoderPortB();
+  } else if (line == "ENC" || line == "EXTIO") {
+    ensureDiag();
+    hal.diagDumpExtIo();
+  } else if (line == "BUZZMAX") {
+    ensureDiag();
+    hal.diagBuzzMax();
   } else if (line == "BUZZTEST") {
     ensureDiag();
     hal.diagBuzzTest();
@@ -144,32 +167,68 @@ static void handleSerialDebug() {
     int s = line.substring(6).toInt();
     engine.jumpToStage(static_cast<bomb::StageId>(constrain(s, 0, 5)));
     Serial.printf("[DBG] Jumped to stage %d\n", s);
-  } else if (line == "STATUS") {
-    Serial.printf("[DBG] Mode=%s Phase=%u Stage=%u Strikes=%u/%u Model=%s Seed=0x%08X\n",
+  } else if (line == "STATUS" || line == "BAT") {
+    const int32_t batLvl = M5.Power.getBatteryLevel();
+    const int16_t batMv  = M5.Power.getBatteryVoltage();
+    const auto    chg    = M5.Power.isCharging();
+    const char*   chgStr = (chg == m5::Power_Class::is_charging) ? "CHARGING"
+                         : (chg == m5::Power_Class::is_discharging ? "DISCHARGING" : "UNKNOWN");
+    Serial.printf("[DBG] Mode=%s Phase=%u Stage=%u Strikes=%u/%u Model=%s Seed=0x%08X | Bat=%ld%% %dmV (%.2fV) %s\n",
       diagMode ? "DIAG" : "GAME",
       static_cast<unsigned>(engine.phase),
       static_cast<unsigned>(engine.stage),
       engine.strikes,
       engine.config.difficulty.maxStrikes,
       engine.config.modelLot,
-      static_cast<unsigned>(engine.config.seed));
+      static_cast<unsigned>(engine.config.seed),
+      static_cast<long>(batLvl),
+      static_cast<int>(batMv),
+      static_cast<float>(batMv) / 1000.0f,
+      chgStr);
   } else {
     Serial.printf("[DBG] Unknown cmd '%s' — type HELP\n", line.c_str());
   }
+  // Reset tick baseline so blocking debug/diag commands never cause a time jump
+  lastTickMs = millis();
 }
 
 void setup() {
   hal.begin();
+  // Skip Stage 1 (PATCH) automatically while FH206 jumper matrix hardware is not wired
+  engine.skipPatchStage = !hal.hasPatchMatrix();
   // Seed from ESP32 hardware TRNG (`esp_random()`) on boot!
   engine.reset(esp_random(), bomb::DifficultyId::NORMAL);
   lastTickMs = millis();
 
-  // Hold finger on CoreS3 touchscreen during boot to jump straight into DIAG mode!
-  M5.update();
-  if (M5.Touch.getDetail().isPressed()) {
-    diagMode = true;
-    hal.diagEnter();
+  // 1.8s post-boot DIAG tap window (runs AFTER cold battery FT6336U touch baseline
+  // calibration & BMI270 gyro zeroing finish, so tapping works identically on battery or USB!)
+  M5.Display.fillScreen(0x0041);
+  M5.Display.setTextDatum(MC_DATUM);
+  M5.Display.setTextColor(0xFD02);
+  M5.Display.setTextSize(2.5);
+  M5.Display.drawString("VH96 READY", 160, 78);
+  M5.Display.setTextColor(0x3DFF);
+  M5.Display.setTextSize(1.8);
+  M5.Display.drawString("TAP SCREEN FOR DIAG", 160, 126);
+  M5.Display.drawRect(40, 164, 240, 14, 0x3DFF);
+
+  const uint32_t bootWinStart = millis();
+  constexpr uint32_t BOOT_DIAG_WINDOW_MS = 1800;
+  while ((millis() - bootWinStart) < BOOT_DIAG_WINDOW_MS) {
+    M5.update();
+    if (M5.Touch.getDetail().isPressed()) {
+      diagMode = true;
+      M5.Speaker.tone(1200, 50);
+      hal.diagEnter();
+      break;
+    }
+    const uint32_t elapsed = millis() - bootWinStart;
+    const int barW = static_cast<int>(236u - (236u * elapsed) / BOOT_DIAG_WINDOW_MS);
+    M5.Display.fillRect(42, 166, 236, 10, 0x0041);
+    if (barW > 0) M5.Display.fillRect(42, 166, barW, 10, 0x4EF0);
+    delay(20);
   }
+  lastTickMs = millis();
 
   Serial.printf("[BOOT] VH96 Ready | Mode=%s | Model=%s | Diff=%s | Seed=0x%08X\n",
     diagMode ? "DIAG" : "GAME",
@@ -181,17 +240,61 @@ void setup() {
 
 void loop() {
   handleSerialDebug();
+  hal.pollEncoderFast(); // 1 kHz quadrature poll so fast dial turns never skip clicks!
 
   const uint32_t now = millis();
-  if (now - lastTickMs >= bomb::TICK_MS) {
-    lastTickMs += bomb::TICK_MS;
+  uint32_t pending = now - lastTickMs;
+  if (pending >= bomb::TICK_MS) {
+    // Clamp runaway catch-up after any long blocking op (e.g. cold flash/I2C stall)
+    if (pending > 250u) {
+      lastTickMs = now - bomb::TICK_MS;
+      pending = bomb::TICK_MS;
+    }
+
     if (diagMode) {
-      hal.diagTick(bomb::TICK_MS);
+      lastTickMs += pending;
+      if (hal.diagTick(pending)) {
+        diagMode = false;
+        engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
+        lastTickMs = millis();
+        Serial.println("[DIAG] Exited DIAG via touchscreen EXIT button -> normal bomb game resumed.");
+      }
     } else {
-      hal.sampleInputs(inp, bomb::TICK_MS);
-      engine.tick(inp, out, bomb::TICK_MS);
-      inp.clearEdges();
-      hal.applyOutputs(out);
+      // Fixed 20 ms deterministic simulation accumulator locked to real wall-clock millis()
+      const uint32_t steps = pending / bomb::TICK_MS;
+      const uint32_t stepMs = steps * bomb::TICK_MS;
+      lastTickMs += stepMs;
+
+      hal.sampleInputs(inp, stepMs);
+
+      // Secret 5-tap gesture anytime during normal game -> jump straight into DIAG!
+      const bool touched = M5.Touch.getDetail().isPressed();
+      if (touched && !prevGameTouch) {
+        if (now - lastGameTapMs <= 700) {
+          ++gameTapCount;
+        } else {
+          gameTapCount = 1;
+        }
+        lastGameTapMs = now;
+        if (gameTapCount >= 5) {
+          gameTapCount = 0;
+          diagMode = true;
+          M5.Speaker.tone(1200, 60);
+          hal.diagEnter();
+          lastTickMs = millis();
+          Serial.println("[DIAG] Entered via 5-tap screen gesture!");
+        }
+      }
+      prevGameTouch = touched;
+
+      if (!diagMode) {
+        for (uint32_t s = 0; s < steps; ++s) {
+          engine.tick(inp, out, bomb::TICK_MS);
+          inp.clearEdges();
+          hal.applyImmediateCues(out);
+        }
+        hal.applyOutputs(out, stepMs);
+      }
     }
   }
 }

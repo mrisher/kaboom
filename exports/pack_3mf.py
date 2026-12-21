@@ -76,11 +76,12 @@ def mesh_xml(obj_id, name, pindex, verts, tris):
     )
 
 
-def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (Face-Down)", obj_name="VH96_DualColor_Test"):
+def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (Face-Down)", obj_name="VH96_DualColor_Test", same_filament=False):
     bv, bt = parse_stl(base_stl)
     iv, it = parse_stl(inlay_stl)
     base_name = os.path.splitext(os.path.basename(base_stl))[0]
     inlay_name = os.path.splitext(os.path.basename(inlay_stl))[0]
+    inlay_pindex = 0 if same_filament else 1
 
     content_types = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -105,7 +106,7 @@ def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (F
         '      <base name="Inlay_Red_Aux_PLA" displaycolor="#DC2626"/>\n'
         '    </basematerials>\n'
         + mesh_xml(2, base_name, 0, bv, bt) + "\n"
-        + mesh_xml(3, inlay_name, 1, iv, it) + "\n"
+        + mesh_xml(3, inlay_name, inlay_pindex, iv, it) + "\n"
         f'    <object id="4" name="{obj_name}" type="model">\n'
         '      <components>\n'
         '        <component objectid="2"/>\n'
@@ -130,15 +131,17 @@ def build_3mf(base_stl, inlay_stl, out_3mf, title="VH96 Dual-Color Bambu Test (F
 if __name__ == "__main__":
     pairs = [
         ("vh96_faceplate_base_facedown.stl", "vh96_faceplate_inlay_facedown.stl", "vh96_faceplate_dualcolor_facedown.3mf",
-         "VH96 Dual-Color Faceplate (Pre-Flipped Face-Down)", "VH96_Faceplate_DualColor"),
+         "VH96 Dual-Color Faceplate (Pre-Flipped Face-Down)", "VH96_Faceplate_DualColor", False),
         ("vh96_test_base.stl", "vh96_test_inlay.stl", "vh96_bambu_dualcolor_test.3mf",
-         "VH96 Dual-Color Bambu Test Coupon (Face-Down)", "VH96_DualColor_Test"),
+         "VH96 Dual-Color Bambu Test Coupon (Face-Down)", "VH96_DualColor_Test", False),
         ("vh96_font_test_base.stl", "vh96_font_test_inlay.stl", "vh96_small_font_tests.3mf",
-         "VH96 6-Row Small Font Calibration Swatch (Face-Down)", "VH96_SmallFont_Tests"),
+         "VH96 6-Row Small Font Calibration Swatch (Face-Down)", "VH96_SmallFont_Tests", False),
         ("vh96_mini_font_base.stl", "vh96_mini_font_inlay.stl", "vh96_plabasic_font_test.3mf",
-         "VH96 3-Row PLA Basic Font Test (Face-Down)", "VH96_PLABasic_FontTest"),
+         "VH96 3-Row PLA Basic Font Test (Face-Down)", "VH96_PLABasic_FontTest", False),
+        ("vh96_lid_deboss_test_base.stl", "vh96_lid_deboss_test_pattern.stl", "vh96_lid_deboss_test.3mf",
+         "VH96 Micro Lid Tone-on-Tone Test (1-Spool, Face-Down)", "VH96_Lid_ToneOnTone_Test", True),
     ]
-    for b, i, o, title, name in pairs:
+    for b, i, o, title, name, same_fil in pairs:
         bp, ip = os.path.join(DIR, b), os.path.join(DIR, i)
         if os.path.exists(bp) and os.path.exists(ip):
-            build_3mf(bp, ip, os.path.join(DIR, o), title=title, obj_name=name)
+            build_3mf(bp, ip, os.path.join(DIR, o), title=title, obj_name=name, same_filament=same_fil)

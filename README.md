@@ -4,13 +4,15 @@ A physical, tactile **Keep Talking and Nobody Explodes**–style bomb defusal pr
 
 This repository contains the parametric OpenSCAD enclosure ([`bomb_box.scad`](bomb_box.scad)) with a flush **VH96** Genos Bold multi-color logo, a ready-to-print Bambu dual-color test coupon ([`exports/vh96_bambu_dualcolor_test.3mf`](exports/vh96_bambu_dualcolor_test.3mf)), printable VH96 Expert field manuals per difficulty ([`EASY`](docs/VH96_MANUAL_EASY.pdf) / [`NORMAL`](docs/VH96_MANUAL_NORMAL.pdf) / [`HARD`](docs/VH96_MANUAL_HARD.pdf)), the M5Stack CoreS3 PlatformIO C++17 firmware ([`firmware/cores3/`](firmware/cores3/README.md)), an interactive browser hardware simulator ([`sim/index.html`](sim/index.html)), a hardware arrival & IMU calibration checklist ([`HARDWARE_CHECKLIST.md`](HARDWARE_CHECKLIST.md)), wiring architecture, BOM verification notes, and full CAD measurements.
 
+agy --conversation=5e50a34e-b909-4ff5-a6b8-d790836c563e
+
 ![Open Assembly Preview](docs/images/assembly_open.png)
 
 > **Quick Links:**
 > - **Printable VH96 Expert Manuals (zero if/else clutter):** [`VH96_MANUAL_EASY.pdf`](docs/VH96_MANUAL_EASY.pdf) · [`VH96_MANUAL_NORMAL.pdf`](docs/VH96_MANUAL_NORMAL.pdf) · [`VH96_MANUAL_HARD.pdf`](docs/VH96_MANUAL_HARD.pdf) *(rebuilt via `python3 docs/build_manuals.py`)* — in-world ordnance terminology and non-linear subsystem sections.
 > - **Bambu Dual-Color Test Prints (pre-flipped face-down):** [`vh96_bambu_dualcolor_test.3mf`](exports/vh96_bambu_dualcolor_test.3mf) (`54 × 24 × 2.0 mm` logo swatch) · [`vh96_mini_font_test.3mf`](exports/vh96_mini_font_test.3mf) (`72 × 36 × 1.6 mm` quick 3-row Arachne test) · [`vh96_small_font_tests.3mf`](exports/vh96_small_font_tests.3mf) (`78 × 66 × 2.0 mm` full 6-row swatch).
 > - **M5Stack CoreS3 Firmware (PlatformIO C++17):** [`firmware/cores3/`](firmware/cores3/README.md) — bit-for-bit parity with the JS simulator (`src/core/` tested natively with `clang++` — 14,716 assertions passing) + M5GFX DMA display renderer & Grove/EXT.IO2/BMI270/ESP-NOW HAL.
-> - **Interactive HTML Simulator:** Open [`sim/index.html`](sim/index.html) directly in any browser (no server or build step needed) to playtest all 5 sequential stages + Nitroglycerine motion guard overlaid pixel-accurately onto `docs/images/faceplate_top.png` — see [`sim/README.md`](sim/README.md) and run `node sim/test_engine.js`.
+> - **Interactive HTML Simulator:** Open [`sim/index.html`](sim/index.html) directly in any browser (no server or build step needed) to playtest all 7 sequential stages (incl. the IMU tilt Labyrinth & touchscreen Sliders) + optional NATO Voice PIN stage + Nitroglycerine motion guard overlaid pixel-accurately onto `docs/images/faceplate_top.png` — see [`sim/README.md`](sim/README.md) and run `node sim/test_engine.js`.
 
 ---
 
@@ -29,7 +31,11 @@ Players split into two rooms: the **Defuser** physically handles the bomb prop w
    - Three horizontally arrayed illuminated buttons flash a sequence; the Defuser inputs the rule-translated response.
 5. **Safe Cracker (`Rotary Encoder 32244` + `Ø45 mm 24-LED Ring 32234` + `DRV2605L Haptic`):**
    - Dial clockwise/counter-clockwise to target positions (`0–23`, indexed with 24 radial ticks and `0, 3, 6, 9, 12, 15, 18, 21` markings) with tactile detent clicks coupled directly into the faceplate.
-6. **Morse Code & Final PIN (`8 mm RGB LED 35532` + `Mech Keycap 111020049` + `12-Key Capacitive Keypad 36630`):**
+6. **IMU Tilt Labyrinth (diegetic CoreS3 screen, uses the onboard `BMI270` IMU):**
+   - The CoreS3 shows a virtual 9-hole labyrinth; the Defuser must *physically tilt the whole bomb* to roll the ball slowly (< 45°/s — the nitro guard is watching!) into the target hole only the Expert can derive from the bottom-plate serial + flags (course table A–D + per-flag shifts).
+7. **Brake Interlock / 3 Ping-Pong Sliders (diegetic CoreS3 capacitive touch screen):**
+   - Three sliders sweep the 2" touch display between numbered zones 1–5; the Expert computes a 3-digit code from the bottom-plate serial (`LOT` digits + `MK` series + flag shifts) and the Defuser taps each track with its marker inside the target zone. Wrong zone = strike.
+8. **Morse Code & Final PIN (`8 mm RGB LED 35532` + `Mech Keycap 111020049` + `12-Key Capacitive Keypad 36630`):**
    - Decode the flashing Morse beacon, tap back the reply on the mechanical TX switch, and enter the final 4-digit disarm code on the 12-key touch pad.
    - *(Bonus hardware capability: the CoreS3 includes **dual front-facing MEMS microphones** via an `ES7210` audio codec—unobstructed by the `52 × 52 mm` front window—enabling optional noise/voice-activated puzzles.)*
 
@@ -142,14 +148,14 @@ All dimensions are in **millimeters (mm)**. Coordinates `[X, Y]` are measured fr
 | Feature | Value (mm) | Notes |
 | :--- | :---: | :--- |
 | Outer Footprint (`box_w × box_d`) | `236.0 × 172.0` | Corner radius `corner_r = 8.0` |
-| Bottom Box Height (`box_h`) | `50.0` | Closed total height (box + faceplate + lid) = `82.0` |
+| Bottom Box Height (`box_h`) | `50.0` | Closed total height (box + faceplate + lid) = `79.0` |
 | Outer Wall Thickness (`wall_t`) | `4.0` | Stepped at top `4.5 mm` to a `2.0 mm` rabbet rim |
 | Bottom Floor Thickness (`floor_t`) | `3.0` | Recesses bottom OLED glass `3.0 mm` above table |
 | Top Faceplate Size (`plate_w × plate_d × plate_t`) | `231.4 × 167.4 × 3.0` | Corner radius `5.7`; sits cleanly inside stepped rim |
 | Internal Usable Cavity (`X × Y × Z`) | `228.0 × 164.0 × 47.0` | `X ∈ [-114, +114]`, `Y ∈ [-82, +82]` |
 | Corner M3 Screw Bosses (`±boss_x, ±boss_y`) | `[±109.5, ±77.5]` | Boss `Ø8.4`, pilot `Ø2.8`; faceplate c'sink `Ø3.3 / Ø6.2` |
 | Bottom Corner Foot Recesses | `[±104.0, ±72.0]` | `Ø12.4 × 1.0` deep (for stick-on rubber feet or printed `Ø11.8 × 3.5` pucks) |
-| Lid Shell & Clearance | `lid_wall_t = 3.0`, `lid_inner_h = 26.0` | Clears rotary knob, Mech Keycap, and patch jumpers; skirt overlap `lid_step_h = 4.5`, slip clearance `lid_tol = 0.30` |
+| Lid Shell & Clearance | `lid_wall_t = 3.0`, `lid_inner_h = 23.0` | Clears rotary knob, Mech Keycap, and solid-core jumpers; skirt clears both `4.5 mm` rim & `3.0 mm` faceplate; centered `0.4 mm` debossed `VH96` top logo (`186 × 52 mm`) |
 | Rear Hinges (`hinged_m3`) | `X = ±65.0`, `Y = 91.0`, `Z = 45.5` | Pivot on exterior seam line (`box_h - lid_step_h`); 2× `8.0 mm` box knuckles + 1× `12.0 mm` lid knuckle, `Ø9.0` barrel, `Ø3.3` bore (M3×35 bolt + nyloc) |
 | Reed Switch Mount & Lid Magnet | `X = 0`, `Y_shelf = -82..-61`, `Z_shelf = 41.5` | `20 × 20 mm` PCB shelf (`20 mm` pitch pins); lid magnet pocket `Ø8.2 × 3.2` at `Z_world = 53.5` (`+0.5 mm` above faceplate, `~7 mm` above reed capsule) |
 | Front Catch Magnet Lugs | `X = ±32.0`, `Y ≈ -77.5` | `Ø6.2 × 3.2` pockets in both box and lid (`32 mm` away from center reed switch) |

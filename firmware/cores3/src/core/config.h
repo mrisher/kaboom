@@ -28,9 +28,9 @@ struct DifficultyConfig {
   float       strikeTimeMult    = 0.14f;
 
   // Nitroglycerine Agitation Guard
-  float       imuSafeRateDegS   = 45.0f;
-  float       imuHeatGainScale  = 1.8f;
-  float       imuHeatDecayPerS  = 28.0f;
+  float       imuSafeRateDegS   = 18.0f;
+  float       imuHeatGainScale  = 6.5f;
+  float       imuHeatDecayPerS  = 16.0f;
 
   // Per-subsystem difficulty settings
   PatchLevel  patchLevel        = PatchLevel::FULL_ERRATA;
@@ -80,9 +80,9 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.initialTimeMs      = 7u * 60u * 1000u;
       c.maxStrikes         = 5;
       c.strikeTimeMult     = 0.08f;
-      c.imuSafeRateDegS    = 70.0f;
-      c.imuHeatGainScale   = 1.2f;
-      c.imuHeatDecayPerS   = 36.0f;
+      c.imuSafeRateDegS    = 30.0f;
+      c.imuHeatGainScale   = 4.0f;
+      c.imuHeatDecayPerS   = 20.0f;
       c.patchLevel         = PatchLevel::BASIC;
       c.simonRounds        = 3;
       c.simonGlyphPool     = 6;
@@ -107,9 +107,9 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.initialTimeMs      = 5u * 60u * 1000u;
       c.maxStrikes         = 5;
       c.strikeTimeMult     = 0.14f;
-      c.imuSafeRateDegS    = 45.0f;
-      c.imuHeatGainScale   = 1.8f;
-      c.imuHeatDecayPerS   = 28.0f;
+      c.imuSafeRateDegS    = 18.0f;
+      c.imuHeatGainScale   = 6.5f;
+      c.imuHeatDecayPerS   = 16.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 4;
       c.simonGlyphPool     = 6;
@@ -134,9 +134,9 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.initialTimeMs      = 4u * 60u * 1000u;
       c.maxStrikes         = 3;
       c.strikeTimeMult     = 0.25f;
-      c.imuSafeRateDegS    = 35.0f;
-      c.imuHeatGainScale   = 2.3f;
-      c.imuHeatDecayPerS   = 22.0f;
+      c.imuSafeRateDegS    = 12.0f;
+      c.imuHeatGainScale   = 9.0f;
+      c.imuHeatDecayPerS   = 13.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 5;
       c.simonGlyphPool     = 16;

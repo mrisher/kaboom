@@ -200,6 +200,16 @@
       expectedPin,
     };
 
+    // 9. Stage 4 — Labyrinth (course board from MK series; target hole via manual rule)
+    const boardId = seriesNum - 2; // 0..3 -> boards A..D
+    const flagsOn = { SER: serOn, PAR: parOn, USB: usbOn, NET: netOn };
+    const labBaseHole = BombSim.computeLabBaseHole(boardId, diff.labUseFlags ? flagsOn : {});
+
+    // 10. Stage 6 — Sliders (3-digit code via manual rule; targets 1..5)
+    const sliderDigits = BombSim.computeSliderDigits(
+      seriesNum, lotNum, flagsOn, diff.slidersUseFlags
+    );
+
     return {
       seed: seed >>> 0,
       difficulty: diff,
@@ -220,6 +230,11 @@
       morse: morseConfig,
       stroopRounds,
       voicePin,
+      labyrinth: {
+        boardId,
+        baseHole: labBaseHole,
+      },
+      sliderDigits,
     };
   }
 

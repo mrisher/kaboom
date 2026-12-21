@@ -314,9 +314,9 @@ static void testHardStrikeCapAndImu() {
   inp.lidClosed = false;
   stepEngine(eng, inp, out, 20);
 
-  // Verify slow 180-deg flip (20 deg/s < 35 deg/s HARD limit) causes 0 agitation
+  // Verify slow 180-deg flip (10 deg/s < 12 deg/s HARD limit) causes 0 agitation
   inp.tiltDeg = 180.0f;
-  inp.angularRateDegS = 20.0f;
+  inp.angularRateDegS = 10.0f;
   for (int i = 0; i < 50; ++i) stepEngine(eng, inp, out, 20);
   check(eng.strikes == 0, "slow 180-deg flip causes 0 strikes");
 

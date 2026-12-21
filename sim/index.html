@@ -32,7 +32,7 @@
     <section class="stage-wrap">
       <div id="bomb-stage"></div>
       <div class="stage-footer">
-        <span>Keys: <b>R/Y/B</b> Simon · <b>&larr;/&rarr;</b> or Scroll Dial · <b>Space</b> Morse TX · <b>0–9 / * / #</b> Keypad</span>
+        <span>Keys: <b>R/Y/B</b> Simon · <b>&larr;/&rarr;</b> or Scroll Dial · <b>Space</b> Morse TX · <b>0–9 / * / #</b> Keypad · <b>WASD</b> Tilt Box (Labyrinth) · <b>1/2/3</b> Tap Slider</span>
         <span id="haptic-badge" class="haptic-badge">DRV2605L: IDLE</span>
       </div>
     </section>
@@ -80,9 +80,11 @@
             <button type="button" class="mini-btn btn-skip" data-stage="0">1:Patch</button>
             <button type="button" class="mini-btn btn-skip" data-stage="1">2:Simon</button>
             <button type="button" class="mini-btn btn-skip" data-stage="2">3:Safe</button>
-            <button type="button" class="mini-btn btn-skip" data-stage="3">4:Morse</button>
-            <button type="button" class="mini-btn btn-skip" data-stage="4">5:Stroop</button>
-            <button type="button" class="mini-btn btn-skip" data-stage="5">6:Voice</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="3">4:Labyrinth</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="4">5:Morse</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="5">6:Sliders</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="6">7:Stroop</button>
+            <button type="button" class="mini-btn btn-skip" data-stage="7">8:Voice</button>
           </div>
           <div id="cheat-content"></div>
         </div>
@@ -100,7 +102,9 @@
   <script defer src="core/puzzle_patch.js"></script>
   <script defer src="core/puzzle_simon.js"></script>
   <script defer src="core/puzzle_safe.js"></script>
+  <script defer src="core/puzzle_labyrinth.js"></script>
   <script defer src="core/puzzle_morse.js"></script>
+  <script defer src="core/puzzle_sliders.js"></script>
   <script defer src="core/puzzle_keypad.js"></script>
   <script defer src="core/puzzle_voice.js"></script>
   <script defer src="core/game_engine.js"></script>

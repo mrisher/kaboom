@@ -81,6 +81,31 @@
     stageEl.appendChild(dom.cores3Wrap);
     const coreRenderer = BombSim.createCoreS3Renderer(dom.cores3Canvas);
 
+    // CoreS3 2.0" capacitive touch overlay (Stage 6: Sliders tap-to-brake)
+    // Maps browser pointer events -> 0..319 / 0..239 diegetic screen pixels.
+    const setTouchFromEvent = (e, isDown) => {
+      const r = dom.cores3Canvas.getBoundingClientRect();
+      inp.coreTouch.x = Math.max(0, Math.min(319, Math.round((e.clientX - r.left) / r.width * 320)));
+      inp.coreTouch.y = Math.max(0, Math.min(239, Math.round((e.clientY - r.top) / r.height * 240)));
+      if (isDown) {
+        inp.coreTouch.pressed = true;
+        inp.coreTouch.tapped = true;
+      } else {
+        inp.coreTouch.pressed = false;
+      }
+    };
+    dom.cores3Canvas.style.touchAction = 'none';
+    dom.cores3Canvas.addEventListener('pointerdown', e => {
+      setTouchFromEvent(e, true);
+      try { dom.cores3Canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault();
+    });
+    dom.cores3Canvas.addEventListener('pointermove', e => {
+      if (inp.coreTouch.pressed) setTouchFromEvent(e, false);
+    });
+    window.addEventListener('pointerup', () => { inp.coreTouch.pressed = false; });
+    window.addEventListener('pointercancel', () => { inp.coreTouch.pressed = false; });
+
     // 5. Simon 3x Horizontal Illuminated LED Buttons
     dom.simonBtns = [];
     L.simonBtns.forEach(b => {
@@ -375,7 +400,9 @@
       dom.morseBtn.style.boxShadow = bLit ? `inset 0 0 14px rgb(${br2},${bg2},${bb2}), 0 0 12px rgb(${br2},${bg2},${bb2})` : '';
 
       // Sound, Shortwave Tuner Audio, Voice WAV & Haptic cues
-      if (out.soundCue) audioSynth.playSound(out.soundCue);
+      if (out.soundCue) {
+        audioSynth.playSound(out.soundCue, engine.strikes, engine.config.difficulty.maxStrikes);
+      }
       audioSynth.updateRadioTuner(out.radioActive, out.radioSignal, out.radioDist, out.radioDialMoved);
       if (out.voiceSpeakChar) audioSynth.playNato(out.voiceSpeakChar, out.radioSignal);
       if (out.hapticCue) {

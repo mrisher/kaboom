@@ -30,6 +30,24 @@
       `<tr><td><code>${wordToMorse(m.word)}</code></td><td><b>${m.word}</b></td><td><code>${m.reply}</code></td><td><code>${m.pattern.replace(/\./g, '·').replace(/-/g, '−')}</code></td></tr>`
     ).join('');
 
+    const lab = BombSim.LABYRINTH;
+    const labFlags = ['SER', 'PAR', 'USB', 'NET']
+      .map(k => `<b>${k}+</b> +${lab.FLAG_SHIFTS[k]}`)
+      .join(' · ');
+    const baseRows = lab.BOARDS.map((b, i) =>
+      `<tr><td><b>${b.code}</b> (${b.series})</td><td><b>Hole ${lab.COURSE_BASE_HOLE[i]}</b></td></tr>`
+    ).join('');
+    const courseMazes = lab.BOARDS.map(b => {
+      const walls = b.walls.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('');
+      const holes = lab.HOLES.map(h =>
+        `<circle cx="${h.x}" cy="${h.y}" r="${lab.HOLE_R}"/>` +
+        `<text x="${h.x}" y="${h.y - lab.HOLE_R - 4}" class="maze-num">${h.n}</text>`
+      ).join('');
+      const start = `<circle cx="${lab.BALL_START.x}" cy="${lab.BALL_START.y}" r="${lab.BALL_R + 3}" class="maze-start"/>`;
+      return `<div class="maze-card"><div class="maze-title">Course ${b.code}</div>` +
+        `<svg class="maze-svg" viewBox="4 34 312 202" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="4">${walls}${holes}${start}</svg></div>`;
+    }).join('');
+
     return `
       <div class="manual-section">
         <h4>Profile: <code>${diff.name}</code> (${Math.round(diff.initialTimeMs/60000)}m · ${diff.maxStrikes} strikes · &lt;${diff.imuSafeRateDegS}°/s nitro)</h4>
@@ -72,7 +90,19 @@
       </div>
 
       <div class="manual-section">
-        <h4>Stage 4 — RGB Morse &amp; 3×3 Grid</h4>
+        <h4>Stage 4 — Tilt Labyrinth (Gravity Conduit)</h4>
+        <p>The CoreS3 shows a 9-hole labyrinth on Course letter <b>A–D</b> (<code>MK2</code>=A · <code>MK3</code>=B · <code>MK4</code>=C · <code>MK5</code>=D). The Defuser tilts the bomb to roll the ball into the <b>target hole</b> and lets it settle (<b>must drop in slowly!</b>). Wrong hole = strike.</p>
+        <p><b>Target rule:</b> base hole from the course table below, then add each <b>on-flag</b> shift <span style="white-space:nowrap">(${labFlags})</span>. Wrap past hole 9 back to 1.${diff.labUseFlags ? '' : ' <i>(EASY: flags are ignored — base hole only.)</i>'}</p>
+        <table class="mini-table">
+          <thead><tr><th>Course</th><th>Base Hole</th></tr></thead>
+          <tbody>${baseRows}</tbody>
+        </table>
+        <div class="maze-grid">${courseMazes}</div>
+        ${diff.labStrikeParityTwist ? `<div class="errata-box"><b>HARD Errata:</b> While the strike counter is <b>ODD</b>, the target hole shifts <b>+1</b> (wrapping 9 &rarr; 1)!</div>` : ''}
+      </div>
+
+      <div class="manual-section">
+        <h4>Stage 5 — RGB Morse &amp; 3×3 Grid</h4>
         <p>Long dark pause (~3s) separates each repetition of the 3 Morse letters. ${diff.morseUseColorOffset
           ? `Find the Morsed word in the CoreS3 3×3 grid, then shift 1 cell by <b>LED color</b> (no wrapping): <b>AMBER=UP</b>, <b>GREEN=DOWN</b>, <b>CYAN=LEFT</b>, <b>RED=RIGHT</b>. Tap that cell's Morse reply!`
           : (diff.morseShowRawDotsOnScreen
@@ -86,7 +116,21 @@
       </div>
 
       <div class="manual-section">
-        <h4>Stage 5 — Stroop Override (${diff.stroopRounds} rounds on 12-Key Pad)</h4>
+        <h4>Stage 6 — Brake Interlock (3 Ping-Pong Sliders)</h4>
+        <p>CoreS3 shows 3 tracks labeled <b>A / B / C</b> (left→right), each sweeping between numbered zones <b>1–5</b> (top→bottom). Compute one target digit per slider, then <b>tap the track</b> (CoreS3 touchscreen) exactly while its marker is inside that zone. All 3 locked = disarmed interlock. Wrong zone = strike.</p>
+        <table class="mini-table">
+          <thead><tr><th>Slider</th><th>Base Digit</th><th>On-Flag Shifts</th></tr></thead>
+          <tbody>
+            <tr><td><b>A</b></td><td>last digit of <code>LOT</code></td><td><b>SER+</b> +1 · <b>NET+</b> +2</td></tr>
+            <tr><td><b>B</b></td><td>first digit of <code>LOT</code></td><td><b>PAR+</b> +1 · <b>USB+</b> +2</td></tr>
+            <tr><td><b>C</b></td><td><code>MK</code> number</td><td><b>SER+</b> +2 · <b>PAR+</b> +1 · <b>USB+</b> +1 · <b>NET+</b> +1</td></tr>
+          </tbody>
+        </table>
+        <p><i>After adding shifts, wrap the digit into <b>1–5</b> (count 1, 2, 3, 4, 5, cycling back to 1 — e.g. <code>7&thinsp;→&thinsp;2</code>). Treat <code>LOT 0</code> as the 5-cycle position of 0 (i.e. <code>0&thinsp;→&thinsp;5</code>).</i></p>
+      </div>
+
+      <div class="manual-section">
+        <h4>Stage 7 — Stroop Override (${diff.stroopRounds} rounds on 12-Key Pad)</h4>
         <p>CoreS3 shows a <b>WORD</b> displayed in a <b>COLOR</b> above 4 color-framed key boxes (<b>Slots 1–4</b> left→right). First matching rule wins:</p>
         <ol>
           <li>If <b>WORD == COLOR</b> (same!) &rarr; press <b>Slot 4</b>.</li>
@@ -117,7 +161,7 @@
   function renderCheatSheetHtml(engine) {
     const cfg = engine.config;
     const diff = cfg.difficulty;
-    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: MORSE', '5: STROOP', '6: VOICE PIN'];
+    const stageNames = ['1: PATCH', '2: SIMON', '3: SAFE', '4: LABYR', '5: MORSE', '6: SLIDERS', '7: STROOP', '8: VOICE PIN'];
     const colNames = ['RED', 'YEL', 'BLU'];
     const p = cfg.patch;
     const glyph = BombSim.SIMON_GLYPHS[cfg.simonGlyphId];
@@ -156,11 +200,14 @@
           Press: <code>${simonPress}</code> ${engine.simon.solved ? '✅' : `(R${engine.simon.stage}/${diff.simonMaxStage})`}
         </div>
         <div><b>3. Safe:</b> ${safeDesc} ${engine.safe.solved ? '✅' : `(pos=${engine.safe.pos})`}</div>
-        <div><b>4. Morse:</b> Beacon <code>${cfg.morse.beaconWord}</code> (${cfg.morse.beaconColor.name}, shift=${cfg.morse.shiftDist})<br/>
+        <div><b>4. Labyrinth:</b> Course <code>${BombSim.LABYRINTH.BOARDS[cfg.labyrinth.boardId].code}</code> · Target hole <code>${BombSim.currentLabTargetHole(cfg, engine.strikes)}${diff.labStrikeParityTwist && engine.strikes % 2 === 1 ? ` (twist+1, base ${cfg.labyrinth.baseHole})` : ''}</code> ${engine.lab.solved ? '✅' : `(ball ${Math.round(engine.lab.x)},${Math.round(engine.lab.y)})`}
+        </div>
+        <div><b>5. Morse:</b> Beacon <code>${cfg.morse.beaconWord}</code> (${cfg.morse.beaconColor.name}, shift=${cfg.morse.shiftDist})<br/>
           Target cell: <b>${cfg.morse.targetWord}</b> → Tap <code>${cfg.morse.targetReply}</code> (<code>${cfg.morse.targetPattern}</code>) ${engine.morse.solved ? '✅' : ''}
         </div>
-        <div><b>5. Stroop (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, "${stCur.wordText}" in ${inkName}):</b> ${!stExp ? '✅' : `Press <code>${stExp.key}</code> (Slot ${stExp.slotIdx + 1} — ${stExp.reason})`}</div>
-        <div><b>6. Numbers Station (${cfg.voicePin.enabled ? 'ON' : 'OFF'}${cfg.voicePin.reversed ? ', USB+ REV' : ''}):</b>
+        <div><b>6. Sliders (A/B/C):</b> <code>${cfg.sliderDigits.join('–')}</code> ${engine.sliders.solved ? '✅ 🎉' : `(locked ${engine.sliders.locked.filter(Boolean).length}/3)`}</div>
+        <div><b>7. Stroop (R${engine.keypad.roundIdx + 1}/${engine.keypad.rounds.length}, "${stCur.wordText}" in ${inkName}):</b> ${!stExp ? '✅' : `Press <code>${stExp.key}</code> (Slot ${stExp.slotIdx + 1} — ${stExp.reason})`}</div>
+        <div><b>8. Numbers Station (${cfg.voicePin.enabled ? 'ON' : 'OFF'}${cfg.voicePin.reversed ? ', USB+ REV' : ''}):</b>
           Tune to <code>#${cfg.voicePin.targetChan} (${(4.10 + cfg.voicePin.targetChan * 0.20).toFixed(2)} MHz)</code><br/>
           Phrase: <code>${cfg.voicePin.words.map(ch => BombSim.NATO_WORD_NAMES[ch]).join(' – ')}</code> &rarr; Code: <code>${cfg.voicePin.expectedPin}</code> ${engine.voicePin.solved ? '✅' : ''}
         </div>

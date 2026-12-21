@@ -153,7 +153,11 @@ void CoreS3Display::render(const CoreDisplayState& d) {
         y = 128.0f + std::sin(x * 0.05f + t * 0.008f) * 32.0f + std::sin(x * 0.14f - t * 0.015f) * 20.0f;
       }
       int iy = static_cast<int>(y);
-      if (x > 14) canvas.drawWideLine(prevX, prevY, x, iy, 2.5f, waveCol);
+    if (x > 14) {
+      canvas.drawLine(prevX, prevY - 1, x, iy - 1, waveCol);
+      canvas.drawLine(prevX, prevY,     x, iy,     waveCol);
+      canvas.drawLine(prevX, prevY + 1, x, iy + 1, waveCol);
+    }
       prevX = x; prevY = iy;
     }
 
@@ -342,23 +346,103 @@ void CoreS3Display::renderDiag(const DiagSnapshot& s) {
   canvas.fillSprite(COL_BG);
   drawGrid(COL_GRID_B);
 
-  // Header bar
-  canvas.fillRect(0, 0, 320, 26, 0x0985);
+  // Header bar (Title + Page + Battery + FS)
+  canvas.fillRect(0, 0, 320, 24, 0x0985);
   canvas.setTextDatum(ML_DATUM);
-  canvas.setTextSize(1.5);
+  canvas.setTextSize(1.4);
   canvas.setTextColor(COL_AMBER);
-  canvas.drawString("VH96 BRING-UP DIAG", 8, 13);
+  canvas.drawString(s.diagPage == 0 ? "DIAG 1/2 STATUS" : "DIAG 2/2 TESTS", 8, 12);
+
+  char hdrBuf[40];
+  const char* chgStr = (s.batCharging == 1) ? "CHG" : ((s.batCharging == 0) ? "BAT" : "PWR");
+  std::snprintf(hdrBuf, sizeof(hdrBuf), "%s %ld%% %.2fV %s",
+    chgStr, static_cast<long>(s.batLevel), static_cast<float>(s.batVoltageMv) / 1000.0f,
+    s.hasFs ? "FS" : (s.hasSd ? "SD" : "NOFS"));
   canvas.setTextDatum(MR_DATUM);
   canvas.setTextSize(1);
-  canvas.setTextColor(s.hasFs || s.hasSd ? COL_GREEN : COL_RED);
-  canvas.drawString(s.hasFs ? "FS:LITTLEFS" : (s.hasSd ? "FS:SD" : "FS:NONE"), 312, 13);
+  const uint16_t batCol = (s.batCharging == 1) ? COL_CYAN
+                        : (s.batLevel >= 30 ? COL_GREEN : (s.batLevel >= 15 ? COL_AMBER : COL_RED));
+  canvas.setTextColor(batCol);
+  canvas.drawString(hdrBuf, 312, 12);
 
-  // Row 1: I2C Bus Pills (Port A)
+  // =========================================================================
+  // PAGE 2: DEDICATED 3x3 COMPONENT TOGGLE GRID (ZERO OVERLOADING!)
+  // =========================================================================
+  if (s.diagPage == 1) {
+    struct GridBtn { const char* lbl; const char* sub; bool isToggle; bool on; };
+    const GridBtn grid[9] = {
+      { "CLK 12:34", s.togClock   ? "ON" : "OFF", true,  s.togClock },
+      { "RING 24",   s.togRing    ? "SWEEP" : "OFF", true, s.togRing },
+      { "LED 15",    s.togLed15   ? "CHASE" : "OFF", true, s.togLed15 },
+      { "MORSE LED", s.togMorse   ? "ON" : "OFF", true,  s.togMorse },
+      { "BTN LEDS",  s.togBtnLeds ? "ON" : "OFF", true,  s.togBtnLeds },
+      { "OLED",      s.togOled    ? "ON" : "OFF", true,  s.togOled },
+      { "HAPTIC",    "TAP",                       false, false },
+      { "NATO WAV",  "TAP",                       false, false },
+      { "C6 I2C",    "TEST",                      false, false }
+    };
+
+    canvas.setTextDatum(MC_DATUM);
+    for (int idx = 0; idx < 9; ++idx) {
+      const int r = idx / 3;
+      const int c = idx % 3;
+      const int bx = 7 + c * 104;
+      const int by = 29 + r * 49;
+      const int bw = 98;
+      const int bh = 44;
+
+      const uint16_t fill = grid[idx].isToggle
+        ? (grid[idx].on ? 0x03A0 : COL_DARKBOX)
+        : 0x0985;
+      const uint16_t bdr = grid[idx].isToggle
+        ? (grid[idx].on ? COL_GREEN : COL_SLATE)
+        : COL_CYAN;
+
+      canvas.fillRect(bx, by, bw, bh, fill);
+      canvas.drawRect(bx, by, bw, bh, bdr);
+      if (grid[idx].on) canvas.drawRect(bx + 1, by + 1, bw - 2, bh - 2, COL_GREEN);
+
+      canvas.setTextSize(1.25);
+      canvas.setTextColor(COL_WHITE);
+      canvas.drawString(grid[idx].lbl, bx + bw / 2, by + 15);
+      canvas.setTextSize(1.0);
+      canvas.setTextColor(grid[idx].on ? COL_GREEN : (grid[idx].isToggle ? COL_SLATE : COL_AMBER));
+      canvas.drawString(grid[idx].sub, bx + bw / 2, by + 32);
+    }
+
+    // Status line above bottom nav
+    canvas.setTextDatum(MC_DATUM);
+    canvas.setTextSize(1);
+    canvas.setTextColor(COL_WHITE);
+    canvas.drawString(s.statusMsg, 160, 183);
+
+    // Bottom 3 navigation buttons: < STATUS | ALL OFF | EXIT
+    struct NavBtn { const char* lbl; uint16_t fill; uint16_t bdr; };
+    const NavBtn nav[3] = {
+      { "< STATUS", 0x0985, COL_CYAN },
+      { "ALL OFF",  0x3800, COL_AMBER },
+      { "EXIT",     0x18C3, COL_WHITE }
+    };
+    canvas.setTextSize(1.4);
+    for (int i = 0; i < 3; ++i) {
+      const int bx = 7 + i * 104;
+      canvas.fillRect(bx, 194, 98, 40, nav[i].fill);
+      canvas.drawRect(bx, 194, 98, 40, nav[i].bdr);
+      canvas.setTextColor(COL_WHITE);
+      canvas.drawString(nav[i].lbl, bx + 49, 214);
+    }
+    canvas.pushSprite(0, 0);
+    return;
+  }
+
+  // =========================================================================
+  // PAGE 1: LIVE SENSORS & I2C BUS STATUS
+  // =========================================================================
   struct Pill { const char* lbl; bool ok; };
   const Pill i2cPills[4] = {
     { "OLED 3C", s.hasOled },
-    { "IO1 45",  s.hasExtIo1 },
-    { "IO2 46",  s.hasExtIo2 },
+    { "C6 30",   s.hasC6Io },
+    { "BTN 45",  s.hasExtIo2 },
     { "HAP 5A",  s.hasDrv }
   };
   canvas.setTextDatum(MC_DATUM);
@@ -367,26 +451,26 @@ void CoreS3Display::renderDiag(const DiagSnapshot& s) {
     const int bx = 8 + i * 78;
     const uint16_t fill = i2cPills[i].ok ? 0x0320 : 0x3800;
     const uint16_t bdr  = i2cPills[i].ok ? COL_GREEN : COL_RED;
-    canvas.fillRect(bx, 32, 72, 22, fill);
-    canvas.drawRect(bx, 32, 72, 22, bdr);
+    canvas.fillRect(bx, 28, 72, 22, fill);
+    canvas.drawRect(bx, 28, 72, 22, bdr);
     canvas.setTextColor(i2cPills[i].ok ? COL_WHITE : 0xFBEF);
-    canvas.drawString(i2cPills[i].lbl, bx + 36, 43);
+    canvas.drawString(i2cPills[i].lbl, bx + 36, 39);
   }
 
-  // Row 2: Reed Switch (Port B G9) + 12-Key Keypad (Port C UART)
+  // Row 2: Reed Switch (C6 G18) + 12-Key Keypad (C6 G20)
   char buf[48];
-  canvas.fillRect(8, 60, 148, 30, s.lidClosed ? 0x0320 : COL_DARKBOX);
-  canvas.drawRect(8, 60, 148, 30, s.lidClosed ? COL_GREEN : COL_SLATE);
+  canvas.fillRect(8, 54, 148, 28, s.lidClosed ? 0x0320 : COL_DARKBOX);
+  canvas.drawRect(8, 54, 148, 28, s.lidClosed ? COL_GREEN : COL_SLATE);
   canvas.setTextDatum(ML_DATUM);
   canvas.setTextColor(COL_SLATE);
-  canvas.drawString("REED G9", 14, 70);
+  canvas.drawString("REED (C6 G18)", 14, 63);
   canvas.setTextColor(s.lidClosed ? COL_GREEN : COL_AMBER);
-  canvas.drawString(s.lidClosed ? "CLOSED (MAG)" : "OPEN", 14, 82);
+  canvas.drawString(s.lidClosed ? "CLOSED (MAG)" : "OPEN", 14, 74);
 
-  canvas.fillRect(164, 60, 148, 30, COL_DARKBOX);
-  canvas.drawRect(164, 60, 148, 30, s.lastKey ? COL_CYAN : COL_SLATE);
+  canvas.fillRect(164, 54, 148, 28, COL_DARKBOX);
+  canvas.drawRect(164, 54, 148, 28, s.lastKey ? COL_CYAN : COL_SLATE);
   canvas.setTextColor(COL_SLATE);
-  canvas.drawString("KEYPAD UART", 170, 70);
+  canvas.drawString("KEYPAD (C6 G20)", 170, 63);
   if (s.lastKey) {
     std::snprintf(buf, sizeof(buf), "KEY '%c' (0x%02X)", s.lastKey, s.lastKeyHex);
     canvas.setTextColor(COL_CYAN);
@@ -394,69 +478,83 @@ void CoreS3Display::renderDiag(const DiagSnapshot& s) {
     std::snprintf(buf, sizeof(buf), "NONE (0x%02X)", s.lastKeyHex);
     canvas.setTextColor(COL_SLATE);
   }
-  canvas.drawString(buf, 170, 82);
+  canvas.drawString(buf, 170, 74);
 
   // Row 3: Encoder + 24-Ring / 15-LED status
-  canvas.fillRect(8, 96, 148, 30, COL_DARKBOX);
-  canvas.drawRect(8, 96, 148, 30, s.hasExtIo1 ? COL_CYAN : COL_SLATE);
+  canvas.fillRect(8, 86, 148, 28, COL_DARKBOX);
+  canvas.drawRect(8, 86, 148, 28, s.hasC6Io ? COL_CYAN : COL_SLATE);
   canvas.setTextColor(COL_SLATE);
-  canvas.drawString("ENC (IO1 0-1)", 14, 106);
+  canvas.drawString("ENC (C6 PCNT)", 14, 95);
   std::snprintf(buf, sizeof(buf), "CNT:%ld AB:%u%u",
     static_cast<long>(s.encCount),
     static_cast<unsigned>((s.encRawAB >> 1) & 1),
     static_cast<unsigned>(s.encRawAB & 1));
   canvas.setTextColor(COL_WHITE);
-  canvas.drawString(buf, 14, 118);
+  canvas.drawString(buf, 14, 106);
 
-  canvas.fillRect(164, 96, 148, 30, COL_DARKBOX);
-  canvas.drawRect(164, 96, 148, 30, COL_SLATE);
+  canvas.fillRect(164, 86, 148, 28, COL_DARKBOX);
+  canvas.drawRect(164, 86, 148, 28, COL_SLATE);
   canvas.setTextColor(COL_SLATE);
   std::snprintf(buf, sizeof(buf), "LED15:%s", s.ledLabel);
-  canvas.drawString(buf, 170, 106);
+  canvas.drawString(buf, 170, 95);
   std::snprintf(buf, sizeof(buf), "RING:%s", s.ringLabel);
   canvas.setTextColor(COL_YELLOW);
-  canvas.drawString(buf, 170, 118);
+  canvas.drawString(buf, 170, 106);
 
-  // Row 4: Simon R / Y / B + Morse TX Buttons (EXT.IO2 #2)
+  // Row 4: Simon R / Y / B + Morse TX Buttons (EXT.IO2 0x45)
   const char* btnLbls[4] = { "SIM R", "SIM Y", "SIM B", "TX KEY" };
   const uint16_t btnCols[4] = { COL_RED, COL_YELLOW, COL_CYAN, COL_WHITE };
   canvas.setTextDatum(MC_DATUM);
   for (int i = 0; i < 4; ++i) {
     const int bx = 8 + i * 78;
     const bool dn = s.btnDown[i];
-    canvas.fillRect(bx, 132, 72, 24, dn ? btnCols[i] : COL_DARKBOX);
-    canvas.drawRect(bx, 132, 72, 24, dn ? COL_WHITE : btnCols[i]);
+    canvas.fillRect(bx, 118, 72, 22, dn ? btnCols[i] : COL_DARKBOX);
+    canvas.drawRect(bx, 118, 72, 22, dn ? COL_WHITE : btnCols[i]);
     canvas.setTextColor(dn ? 0x0000 : btnCols[i]);
-    canvas.drawString(btnLbls[i], bx + 36, 144);
+    canvas.drawString(btnLbls[i], bx + 36, 129);
   }
 
   // Row 5: BMI270 Gyro & Tilt (Nitroglycerine Calibration)
-  const uint16_t imuCol = (s.omegaDegS > 75.0f) ? COL_RED
-                        : (s.omegaDegS > 45.0f) ? COL_AMBER : COL_GREEN;
-  canvas.fillRect(8, 162, 304, 42, COL_DARKBOX);
-  canvas.drawRect(8, 162, 304, 42, imuCol);
+  const uint16_t imuCol = (s.omegaDegS > 36.0f) ? COL_RED
+                        : (s.omegaDegS > 18.0f) ? COL_AMBER : COL_GREEN;
+  canvas.fillRect(8, 144, 304, 36, COL_DARKBOX);
+  canvas.drawRect(8, 144, 304, 36, imuCol);
   canvas.setTextDatum(ML_DATUM);
   canvas.setTextColor(imuCol);
   canvas.setTextSize(1.5);
   std::snprintf(buf, sizeof(buf), "GYRO:%5.1f d/s", s.omegaDegS);
-  canvas.drawString(buf, 14, 177);
+  canvas.drawString(buf, 14, 156);
   canvas.setTextDatum(MR_DATUM);
   canvas.setTextColor(COL_CYAN);
   std::snprintf(buf, sizeof(buf), "TILT:%5.1f", s.tiltDeg);
-  canvas.drawString(buf, 306, 177);
+  canvas.drawString(buf, 306, 156);
   canvas.setTextDatum(ML_DATUM);
   canvas.setTextSize(1);
   canvas.setTextColor(COL_SLATE);
-  std::snprintf(buf, sizeof(buf), "PEAK:%5.1f d/s  (TAP SCREEN = SCAN + ZERO PEAK)", s.peakOmegaDegS);
-  canvas.drawString(buf, 14, 195);
-
-  // Footer: Last action / serial hint
-  canvas.fillRect(0, 212, 320, 28, 0x0841);
-  canvas.setTextDatum(MC_DATUM);
+  std::snprintf(buf, sizeof(buf), "PEAK:%5.1f d/s", s.peakOmegaDegS);
+  canvas.drawString(buf, 14, 172);
+  canvas.setTextDatum(MR_DATUM);
   canvas.setTextColor(COL_WHITE);
-  canvas.drawString(s.statusMsg, 160, 221);
-  canvas.setTextColor(COL_SLATE);
-  canvas.drawString("USB 115200: HELP SCAN SETIO2 RING0 LED CLK OLED BUZZ WAV", 160, 233);
+  canvas.drawString(s.statusMsg, 306, 172);
+
+  // Row 6: 4 Clean Bottom Buttons: SCAN | CAL | TESTS > | EXIT
+  struct TouchBtn { const char* lbl; uint16_t fill; uint16_t bdr; };
+  const TouchBtn tBtns[4] = {
+    { "SCAN",    0x0985, COL_CYAN },
+    { "CAL",     0x0985, COL_GREEN },
+    { "TESTS >", 0x2104, COL_AMBER },
+    { "EXIT",    0x18C3, COL_WHITE }
+  };
+  canvas.setTextDatum(MC_DATUM);
+  canvas.setTextSize(1.35);
+  for (int i = 0; i < 4; ++i) {
+    const int bx = 7 + i * 78;
+    canvas.fillRect(bx, 188, 72, 46, tBtns[i].fill);
+    canvas.drawRect(bx, 188, 72, 46, tBtns[i].bdr);
+    canvas.drawRect(bx + 1, 189, 70, 44, tBtns[i].bdr);
+    canvas.setTextColor(COL_WHITE);
+    canvas.drawString(tBtns[i].lbl, bx + 36, 211);
+  }
 
   canvas.pushSprite(0, 0);
 }
