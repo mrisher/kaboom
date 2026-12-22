@@ -251,6 +251,12 @@ static void handleSerialDebug() {
     else if (arg.length() > 0 && isDigit(arg[0]))                       s = constrain(arg.toInt(), 0, 8);
     if (s >= 0) {
       static constexpr const char* SNAMES[9] = { "PATCH", "SIMON", "SAFE", "LAB", "MORSE", "SLIDERS", "STROOP", "VOICE", "HIERO" };
+      if (diagMode) {
+        diagMode = false;
+        hal.flushKeypadQueue();
+        lastTickMs = millis();
+        Serial.println("[DIAG] Exited DIAG via STAGE command.");
+      }
       engine.jumpToStage(static_cast<bomb::StageId>(s));
       hal.forceDisplayRedraw();
       Serial.printf("[DBG] Jumped to stage %d (%s)\n", s, SNAMES[s]);
@@ -405,8 +411,12 @@ void loop() {
 
       hal.sampleInputs(inp, stepMs);
 
-      // Secret 3-digit keypad admin codes (911=restart, 111=EASY, 222=NORMAL, 333=HARD)
-      if (checkKeypadAdminCode(inp.keypadKeyPressed, now)) {
+      // Secret 3-digit keypad admin codes (000=DIAG, 911=restart, 111/222/333=diff+restart).
+      // Disabled during EXPLODED because the 220 ms full-brightness LED strobe + haptic boom
+      // couples into the capacitive keypad's right column (3/6/9/#) and can phantom-trigger 333.
+      if (engine.phase == bomb::GamePhase::EXPLODED) {
+        adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
+      } else if (checkKeypadAdminCode(inp.keypadKeyPressed, now)) {
         inp.clearEdges();
         return;
       }

@@ -560,7 +560,7 @@ void CoreS3HAL::sampleInputs(BombInputs& inp, uint32_t dtMs) {
       diagState.encRawAB = ab;
       inp.encoderDelta += d;
       inp.lidClosed = c6Reed;
-      if (c6Key != 0) {
+      if (c6Key != 0 && hapticBlankMs == 0) {
         char k = decodeKeypadByte(c6Key);
         if (k != 0) inp.keypadKeyPressed = k;
       }
@@ -589,7 +589,7 @@ void CoreS3HAL::sampleInputs(BombInputs& inp, uint32_t dtMs) {
   // 5. 12-Key Capacitive Touch Keypad (Port C UART)
   while (Serial2.available() > 0) {
     char k = decodeKeypadByte(static_cast<uint8_t>(Serial2.read()));
-    if (k != 0) inp.keypadKeyPressed = k;
+    if (k != 0 && hapticBlankMs == 0) inp.keypadKeyPressed = k;
   }
 
   // 6. FH206 2x6 Patchboard Matrix:
