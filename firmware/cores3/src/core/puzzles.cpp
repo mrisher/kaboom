@@ -312,6 +312,7 @@ uint8_t translateSimonColor(uint8_t flashColor, uint8_t glyphId, uint8_t strikes
 SimonState createSimonState(const BombConfig& cfg) {
   SimonState st = {};
   st.glyphId = cfg.simonGlyphId;
+  st.stage = (cfg.difficulty.id == 2) ? 3 : ((cfg.difficulty.id == 1) ? 2 : 1); // EASY 1-2-3, NORMAL 2-3-4, HARD 3-4-5-6
   st.maxStage = cfg.simonSeqLen;
   st.allowInversion = cfg.difficulty.simonInvertPhase;
   for (uint8_t i = 0; i < cfg.simonSeqLen; ++i) st.sequence[i] = cfg.simonSequence[i];
@@ -490,7 +491,9 @@ MorseState createMorseState(const BombConfig& cfg) {
   st.cfg = cfg.morse;
   st.diff = cfg.difficulty;
 
-  const char* word = cfg.morse.beaconWord;
+  // EASY blinks a single unique letter; NORMAL/HARD blink the full 3-letter word
+  char singleBuf[2] = { cfg.morse.grid[cfg.morse.beaconIdx].easyLetter, '\0' };
+  const char* word = (cfg.difficulty.id == 0) ? singleBuf : cfg.morse.beaconWord;
   const size_t wlen = std::strlen(word);
   uint8_t n = 0;
   for (size_t i = 0; i < wlen; ++i) {
@@ -509,8 +512,8 @@ MorseState createMorseState(const BombConfig& cfg) {
 
 PuzzleResult updateMorsePuzzle(MorseState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active) {
   for (int i = 0; i < 9; ++i) out.coreDisplay.morseGrid[i] = st.cfg.grid[i];
-  out.coreDisplay.morseShowRawDots = st.diff.morseShowRawDots();
-  out.coreDisplay.morseShowReplyCode = (st.diff.id <= 1);
+  out.coreDisplay.morseShowRawDots = true;      // Always show reply dots/dashes under each word on screen
+  out.coreDisplay.morseShowReplyCode = false;
 
   if (!active) {
     out.morseLedRgb = st.solved ? Rgb{ 25, 180, 70 } : Rgb{ 0, 0, 0 };

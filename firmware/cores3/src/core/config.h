@@ -138,7 +138,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.imuHeatGainScale   = 9.0f;
       c.imuHeatDecayPerS   = 13.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
-      c.simonRounds        = 5;
+      c.simonRounds        = 6;
       c.simonGlyphPool     = 16;
       c.simonInvertPhase   = true;
       c.simonFlashOnMs     = 320;
@@ -319,20 +319,21 @@ constexpr SafeWordDef SAFE_WORDS_HOMOPHONE[16] = {
 struct MorseWordDef {
   const char* word;
   const char* reply;
-  const char* pattern;    // Display spaced dots/dashes
+  const char* pattern;    // Display spaced dots/dashes (transmitted code shown under word on screen)
   const char* rawDots;    // Concatenated match string
+  char        easyLetter; // Unique single-letter beacon for EASY mode
 };
 
 constexpr MorseWordDef MORSE_GRID_WORDS[9] = {
-  { "BOX", "AT", ".- -",     ".--"     },
-  { "SKY", "IN", ".. -.",    "..-."    },
-  { "ARM", "ME", "-- .",     "--."     },
-  { "KEY", "NO", "-. ---",   "-.---"   },
-  { "PIN", "UP", "..- .--.", "..-.--." },
-  { "RED", "ON", "--- -.",   "----."   },
-  { "HOT", "IT", ".. -",     "..-"     },
-  { "RUN", "GO", "--. ---",  "--.---"  },
-  { "SET", "HI", ".... ..",  "......"  },
+  { "BOX", "AT", ".- -",     ".--",     'B' },
+  { "SKY", "IN", ".. -.",    "..-.",    'S' },
+  { "ARM", "ME", "-- .",     "--.",     'A' },
+  { "KEY", "NO", "-. ---",   "-.---",   'K' },
+  { "PIN", "UP", "..- .--.", "..-.--.", 'P' },
+  { "RED", "ON", "--- -.",   "----.",   'R' },
+  { "HOT", "IT", ".. -",     "..-",     'H' },
+  { "RUN", "GO", "--. ---",  "--.---",  'U' },
+  { "SET", "HI", ".... ..",  "......",  'T' },
 };
 
 struct MorseColorDef {

@@ -192,7 +192,7 @@ void CoreS3Display::render(const CoreDisplayState& d) {
       int cx = 160 + (static_cast<int>(k) * 2 - (static_cast<int>(d.safeTotalSteps) - 1)) * 14;
       canvas.fillCircle(cx, 48, 5, pc);
     }
-    if (d.safeHoldProgress > 0.0f) {
+    if (d.difficulty == 0 && d.safeHoldProgress > 0.0f) {
       canvas.fillRect(36, 194, static_cast<int>(248.0f * d.safeHoldProgress), 10, COL_GREEN);
     }
 

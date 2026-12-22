@@ -242,38 +242,83 @@ void setup() {
   hal.begin();
   // Skip Stage 1 (PATCH) automatically while FH206 jumper matrix hardware is not wired
   engine.skipPatchStage = !hal.hasPatchMatrix();
-  // Seed from ESP32 hardware TRNG (`esp_random()`) on boot!
-  engine.reset(esp_random(), bomb::DifficultyId::NORMAL);
-  lastTickMs = millis();
+  // Default boot difficulty is EASY (can override on boot screen, keypad 111/222/333, or serial DIFF)
+  bomb::DifficultyId selectedDiff = bomb::DifficultyId::EASY;
 
-  // 1.8s post-boot DIAG tap window (runs AFTER cold battery FT6336U touch baseline
-  // calibration & BMI270 gyro zeroing finish, so tapping works identically on battery or USB!)
-  M5.Display.fillScreen(0x0041);
-  M5.Display.setTextDatum(MC_DATUM);
-  M5.Display.setTextColor(0xFD02);
-  M5.Display.setTextSize(2.5);
-  M5.Display.drawString("VH96 READY", 160, 78);
-  M5.Display.setTextColor(0x3DFF);
-  M5.Display.setTextSize(1.8);
-  M5.Display.drawString("TAP SCREEN FOR DIAG", 160, 126);
-  M5.Display.drawRect(40, 164, 240, 14, 0x3DFF);
+  // Post-boot Difficulty & DIAG selector (3.0s countdown, defaults to EASY if untouched)
+  auto drawBootScreen = [&](bomb::DifficultyId sel) {
+    M5.Display.fillScreen(0x0041);
+    M5.Display.setTextDatum(MC_DATUM);
+    M5.Display.setTextColor(0xFD02);
+    M5.Display.setTextSize(2.4);
+    M5.Display.drawString("VH96 READY", 160, 30);
 
-  const uint32_t bootWinStart = millis();
-  constexpr uint32_t BOOT_DIAG_WINDOW_MS = 1800;
-  while ((millis() - bootWinStart) < BOOT_DIAG_WINDOW_MS) {
-    M5.update();
-    if (M5.Touch.getDetail().isPressed()) {
-      diagMode = true;
-      M5.Speaker.tone(1200, 50);
-      hal.diagEnter();
-      break;
+    // Top-center DIAG button
+    M5.Display.fillRoundRect(90, 56, 140, 34, 5, 0x0861);
+    M5.Display.drawRoundRect(90, 56, 140, 34, 5, 0x3DFF);
+    M5.Display.setTextColor(0x3DFF);
+    M5.Display.setTextSize(1.8);
+    M5.Display.drawString("DIAG", 160, 73);
+
+    // 3x Difficulty buttons (EASY / NORMAL / HARD)
+    static constexpr const char* LABELS[3] = { "EASY", "NORMAL", "HARD" };
+    static constexpr uint16_t COLORS[3]    = { 0x25E8, 0xFD02, 0xF228 };
+    for (int i = 0; i < 3; ++i) {
+      const int bx = 14 + i * 100;
+      const bool active = (static_cast<int>(sel) == i);
+      M5.Display.fillRoundRect(bx, 110, 92, 62, 6, active ? COLORS[i] : 0x0861);
+      M5.Display.drawRoundRect(bx, 110, 92, 62, 6, COLORS[i]);
+      M5.Display.setTextColor(active ? 0x0000 : COLORS[i]);
+      M5.Display.setTextSize(1.8);
+      M5.Display.drawString(LABELS[i], bx + 46, 141);
     }
+
+    M5.Display.drawRect(24, 196, 272, 14, 0x3DFF);
+  };
+
+  drawBootScreen(selectedDiff);
+
+  uint32_t bootWinStart = millis();
+  uint32_t bootWinMs = 3000;
+  bool prevBootTouch = false;
+  while ((millis() - bootWinStart) < bootWinMs) {
+    M5.update();
+    const auto td = M5.Touch.getDetail();
+    const bool touched = td.isPressed();
+    if (touched && !prevBootTouch) {
+      const int tx = td.x;
+      const int ty = td.y;
+      if (ty >= 48 && ty <= 98 && tx >= 80 && tx <= 240) {
+        diagMode = true;
+        M5.Speaker.tone(1200, 50);
+        hal.diagEnter();
+        break;
+      } else if (ty >= 104 && ty <= 180) {
+        int idx = -1;
+        if (tx >= 8 && tx <= 110)        idx = 0;
+        else if (tx >= 111 && tx <= 210) idx = 1;
+        else if (tx >= 211 && tx <= 312) idx = 2;
+        if (idx >= 0) {
+          selectedDiff = static_cast<bomb::DifficultyId>(idx);
+          static constexpr uint16_t TONES[3] = { 660, 880, 1100 };
+          M5.Speaker.tone(TONES[idx], 60);
+          drawBootScreen(selectedDiff);
+          bootWinStart = millis();
+          bootWinMs = 1200; // Brief confirmation pause, then launch
+        }
+      }
+    }
+    prevBootTouch = touched;
+
     const uint32_t elapsed = millis() - bootWinStart;
-    const int barW = static_cast<int>(236u - (236u * elapsed) / BOOT_DIAG_WINDOW_MS);
-    M5.Display.fillRect(42, 166, 236, 10, 0x0041);
-    if (barW > 0) M5.Display.fillRect(42, 166, barW, 10, 0x4EF0);
+    const int barW = (elapsed >= bootWinMs) ? 0 : static_cast<int>(268u - (268u * elapsed) / bootWinMs);
+    M5.Display.fillRect(26, 198, 268, 10, 0x0041);
+    if (barW > 0) M5.Display.fillRect(26, 198, barW, 10, 0x4EF0);
     delay(20);
   }
+
+  // Seed from ESP32 hardware TRNG (`esp_random()`) with the selected boot difficulty!
+  engine.reset(esp_random(), selectedDiff);
   lastTickMs = millis();
 
   Serial.printf("[BOOT] VH96 Ready | Mode=%s | Model=%s | Diff=%s | Seed=0x%08X\n",

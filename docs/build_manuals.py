@@ -345,15 +345,15 @@ GLYPHS = [
 ]
 
 MORSE_ROWS = [
-    ("−··· &nbsp; −−− &nbsp; −··−", "BOX", "AT", "·− &nbsp; −"),
-    ("··· &nbsp; −·− &nbsp; −·−−", "SKY", "IN", "·· &nbsp; −·"),
-    ("·− &nbsp; ·−· &nbsp; −−",     "ARM", "ME", "−− &nbsp; ·"),
-    ("−·− &nbsp; · &nbsp; −·−−",   "KEY", "NO", "−· &nbsp; −−−"),
-    ("·−−· &nbsp; ·· &nbsp; −·",   "PIN", "UP", "··− &nbsp; ·−−·"),
-    ("·−· &nbsp; · &nbsp; −··",    "RED", "ON", "−−− &nbsp; −·"),
-    ("···· &nbsp; −−− &nbsp; −",   "HOT", "IT", "·· &nbsp; −"),
-    ("·−· &nbsp; ··− &nbsp; −·",   "RUN", "GO", "−−· &nbsp; −−−"),
-    ("··· &nbsp; · &nbsp; −",      "SET", "HI", "···· &nbsp; ··"),
+    ("−··· &nbsp; −−− &nbsp; −··−", "BOX", "B", "−···"),
+    ("··· &nbsp; −·− &nbsp; −·−−", "SKY", "S", "···"),
+    ("·− &nbsp; ·−· &nbsp; −−",     "ARM", "A", "·−"),
+    ("−·− &nbsp; · &nbsp; −·−−",   "KEY", "K", "−·−"),
+    ("·−−· &nbsp; ·· &nbsp; −·",   "PIN", "P", "·−−·"),
+    ("·−· &nbsp; · &nbsp; −··",    "RED", "R", "·−·"),
+    ("···· &nbsp; −−− &nbsp; −",   "HOT", "H", "····"),
+    ("·−· &nbsp; ··− &nbsp; −·",   "RUN", "U", "··−"),
+    ("··· &nbsp; · &nbsp; −",      "SET", "T", "−"),
 ]
 
 NATO_PHRASES = [
@@ -698,39 +698,49 @@ def render_dial_section(ed):
 def render_morse_section(ed):
     if ed["morse_mode"] == "EASY":
         instr = (
-            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a 3-letter Morse word over and over "
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a <b>single Morse letter</b> over and over "
             f"(a long dark pause separates each repeat). A <b>short blink = DOT <code>·</code></b>, a <b>long blink (about {ed['morse_dash_ms']} ms) = DASH <code>−</code></b>. "
-            f"Write down the dots and dashes, decode the word with the alphabet chart below, find that word in the 3&times;3 grid, "
-            f"and tap the dot/dash pattern shown <i>inside that cell</i> on the big square <b>Transponder Key</b>. "
-            f"A quick tap sends a dot, holding the key sends a dash, and a short pause between taps starts a new letter."
+            f"Look up the letter in the table below and tell your partner the matching <b>Word</b>. "
+            f"They find that word in the 3&times;3 grid and tap the dot/dash code printed <i>under that word on the screen</i> on the big square <b>Transponder Key</b> "
+            f"(quick tap = dot, hold = dash, pause briefly when finished)."
         )
         extra_box = ""
+        rows = "\n".join(
+            f"<tr><td><code>{easy_pat}</code></td><td><b>{easy_ltr}</b></td><td><b>{word}</b></td></tr>"
+            for _pat, word, easy_ltr, easy_pat in MORSE_ROWS
+        )
+        table_head = "<tr><th>Beacon Letter</th><th>Letter</th><th>Tell Your Partner</th></tr>"
     elif ed["morse_mode"] == "NORMAL":
         instr = (
-            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a 3-letter Morse word over and over "
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a <b>3-letter Morse word</b> over and over "
             f"(a long dark pause separates each repeat). A <b>short blink = DOT <code>·</code></b>, a <b>long blink (about {ed['morse_dash_ms']} ms) = DASH <code>−</code></b>. "
-            f"Write down the dots and dashes, decode the word with the alphabet chart below, look it up in the table to find its <b>Response Pattern</b>, "
-            f"and tap that pattern on the big square <b>Transponder Key</b>. "
-            f"A quick tap sends a dot, holding the key sends a dash, and a short pause between taps starts a new letter."
+            f"Decode the word with the chart below and tell your partner the matching <b>Word</b>. "
+            f"They find it in the 3&times;3 grid and tap the dot/dash code printed <i>under that word on the screen</i> on the big square <b>Transponder Key</b> "
+            f"(quick tap = dot, hold &ge; {ed['morse_dash_ms']} ms = dash, pause briefly when finished)."
         )
         extra_box = ""
+        rows = "\n".join(
+            f"<tr><td><code>{pat}</code></td><td><b>{word}</b></td></tr>"
+            for pat, word, _easy_ltr, _easy_pat in MORSE_ROWS
+        )
+        table_head = "<tr><th>What the Beacon Blinks</th><th>Tell Your Partner</th></tr>"
     else:
         instr = (
-            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a 3-letter Morse word in color, over and over "
-            f"(a long dark pause separates each repeat). Tap your answers on the big square <b>Transponder Key</b> "
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a <b>3-letter Morse word in color</b>, over and over "
+            f"(a long dark pause separates each repeat). Tap your answer on the big square <b>Transponder Key</b> "
             f"(quick tap = DOT <code>·</code> &middot; hold &ge; {ed['morse_dash_ms']} ms = DASH <code>−</code>)."
         )
         extra_box = """
   <div class="callout-red">
     <b class="tag">Beacon Color Offset:</b> Decode the 3-letter beacon word, find it in the 3&times;3 grid, then <b>move one cell in the direction of the beacon's color</b> (you cannot wrap around the edges):
-    <b>AMBER = UP</b> &middot; <b>GREEN = DOWN</b> &middot; <b>CYAN = LEFT</b> &middot; <b>RED = RIGHT</b>. Tap the Response Pattern of the cell you land on!
+    <b>AMBER = UP</b> &middot; <b>GREEN = DOWN</b> &middot; <b>CYAN = LEFT</b> &middot; <b>RED = RIGHT</b>. Tap the dot/dash code printed <i>under the cell you land on</i>!
   </div>
         """
-
-    rows = "\n".join(
-        f"<tr><td><code>{pat}</code></td><td><b>{word}</b></td><td><code>{rep}</code></td><td><code>{tap}</code></td></tr>"
-        for pat, word, rep, tap in MORSE_ROWS
-    )
+        rows = "\n".join(
+            f"<tr><td><code>{pat}</code></td><td><b>{word}</b></td></tr>"
+            for pat, word, _easy_ltr, _easy_pat in MORSE_ROWS
+        )
+        table_head = "<tr><th>What the Beacon Blinks</th><th>Decoded Word</th></tr>"
 
     return f"""
   <h2>The Blinking-Light Code Puzzle &mdash; Radio Signal Transceiver (Morse)</h2>
@@ -738,12 +748,7 @@ def render_morse_section(ed):
   {extra_box}
   <table>
     <thead>
-      <tr>
-        <th>What the Beacon Blinks</th>
-        <th>Word</th>
-        <th>Reply Code</th>
-        <th>Response Pattern (tap on the square key)</th>
-      </tr>
+      {table_head}
     </thead>
     <tbody>
       {rows}

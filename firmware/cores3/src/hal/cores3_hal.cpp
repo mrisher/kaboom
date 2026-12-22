@@ -49,7 +49,7 @@ void CoreS3HAL::begin() {
   pinMode(PIN_PORTA_SCL, INPUT);
   delay(500);                      // Fully discharge Port A 5V/3V3 rail -> fresh keypad zero-state!
   M5.Power.setExtOutput(true);     // Energize 5V rail on Port A / B / C!
-  M5.Speaker.setVolume(160);
+  M5.Speaker.setVolume(235);
 
   Serial.begin(115200);
   // Set Port A pins explicitly BEFORE begin() so libraries calling bare Wire.begin() keep GPIO 2/1!
@@ -774,7 +774,7 @@ void CoreS3HAL::playNatoWav(char ch, float signalStrength) {
   const size_t sz = f.size();
   if (wavBuf && sz > 44 && sz <= MAX_WAV_BYTES) {
     f.read(wavBuf, sz);
-    const uint8_t vol = (ch == '!') ? 180 : static_cast<uint8_t>(40 + signalStrength * 190.0f);
+    const uint8_t vol = (ch == '!') ? 190 : static_cast<uint8_t>(95 + signalStrength * 160.0f);
     M5.Speaker.setChannelVolume(0, vol);
     M5.Speaker.playWav(wavBuf, sz, 1, 0, true);
   }
@@ -1428,7 +1428,7 @@ void CoreS3HAL::diagBuzzMax() {
   drvWrite(0x02, 0x00);
 
   // Restore Tier 2 Hot Closed-Loop + normal speaker volume
-  M5.Speaker.setVolume(160);
+  M5.Speaker.setVolume(235);
   drvWrite(0x16, 0x78); drvWrite(0x17, 0xC0);
   drvWrite(0x1A, 0xB6); drvWrite(0x1B, 0x92); drvWrite(0x1C, 0xC5); drvWrite(0x1D, 0x80);
   drvWrite(0x03, 0x06); drvWrite(0x01, 0x00);

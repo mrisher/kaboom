@@ -63,7 +63,7 @@ struct BombConfig {
   PatchConfig patch;
 
   uint8_t simonGlyphId;
-  uint8_t simonSequence[5];
+  uint8_t simonSequence[6];
   uint8_t simonSeqLen;
 
   SafeWordDef safeSteps[3];
@@ -119,7 +119,7 @@ PuzzleResult updatePatchPuzzle(PatchState& st, const BombInputs& inp, BombOutput
 struct SimonState {
   bool solved = false;
   uint8_t glyphId = 0;
-  uint8_t sequence[5] = {};
+  uint8_t sequence[6] = {};
   uint8_t maxStage = 4;
   bool allowInversion = true;
   uint8_t stage = 1;
