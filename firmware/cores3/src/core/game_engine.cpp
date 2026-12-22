@@ -70,6 +70,7 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   std::strncpy(out.bottomOled.modelLot, config.modelLot, sizeof(out.bottomOled.modelLot) - 1);
   out.bottomOled.featureMask = config.featureMask;
   out.bottomOled.barcodeBits = config.barcodeBits;
+  out.bottomOled.difficulty = diff.id;
 
   out.coreDisplay.elapsedMs = elapsedMs;
   out.coreDisplay.phase = phase;

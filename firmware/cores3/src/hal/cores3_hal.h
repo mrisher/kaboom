@@ -129,6 +129,7 @@ private:
   uint8_t encSeenMask = 0; // Bitmask of AB states seen (0..3) for DIAG wiring verify
   char lastOledModel[12] = {};
   uint8_t lastOledMask = 0xFF;
+  uint8_t lastOledDiff = 0xFF;
   bool lastOledVis = false;
 
   char lastClockText[5] = {};

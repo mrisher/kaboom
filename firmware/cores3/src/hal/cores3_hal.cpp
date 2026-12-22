@@ -664,18 +664,24 @@ void CoreS3HAL::applyOutputs(const BombOutputs& out, uint32_t dtMs) {
 
 void CoreS3HAL::writeBottomOled(const BottomOledState& st) {
   if (st.visible == lastOledVis && st.featureMask == lastOledMask &&
+      st.difficulty == lastOledDiff &&
       std::strcmp(st.modelLot, lastOledModel) == 0) {
     return;
   }
   lastOledVis = st.visible;
   lastOledMask = st.featureMask;
+  lastOledDiff = st.difficulty;
   std::strncpy(lastOledModel, st.modelLot, sizeof(lastOledModel) - 1);
 
   oled.clearBuffer();
   if (st.visible) {
-    // Yellow top band (y = 0..15): Model & Lot
+    // Yellow top band (y = 0..15): Model & Lot + subtle 1/2/3-dot difficulty tier on top-right
     oled.setFont(u8g2_font_7x14B_tr);
     oled.drawStr(2, 13, st.modelLot);
+    const uint8_t dots = (st.difficulty <= 2) ? static_cast<uint8_t>(st.difficulty + 1) : 2;
+    for (uint8_t k = 0; k < dots; ++k) {
+      oled.drawDisc(122 - k * 7, 8, 2);
+    }
     // Blue lower band (y = 16..63): Enabled/Disabled features
     oled.setFont(u8g2_font_6x12_tr);
     char line1[24], line2[24];

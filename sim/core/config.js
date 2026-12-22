@@ -28,7 +28,7 @@
       initialTimeMs: 7 * 60 * 1000,   // 07:00
       maxStrikes: 5,
       strikeTimeMult: 0.08,           // Gentle clock speedup per strike
-      imuSafeRateDegS: 30.0,          // Forgiving flip speed
+      imuSafeRateDegS: 25.0,          // Forgiving flip speed
       imuHeatGainScale: 4.0,
       imuHeatDecayPerS: 20.0,
 
@@ -85,7 +85,7 @@
       initialTimeMs: 5 * 60 * 1000,   // 05:00
       maxStrikes: 5,
       strikeTimeMult: 0.14,
-      imuSafeRateDegS: 18.0,
+      imuSafeRateDegS: 20.0,
       imuHeatGainScale: 6.5,
       imuHeatDecayPerS: 16.0,
 
@@ -142,7 +142,7 @@
       initialTimeMs: 4 * 60 * 1000,   // 04:00
       maxStrikes: 3,                  // 3rd strike detonates!
       strikeTimeMult: 0.25,
-      imuSafeRateDegS: 12.0,
+      imuSafeRateDegS: 18.0,
       imuHeatGainScale: 9.0,
       imuHeatDecayPerS: 13.0,
 

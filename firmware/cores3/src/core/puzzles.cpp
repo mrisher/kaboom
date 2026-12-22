@@ -232,7 +232,7 @@ bool updateImuGuard(ImuGuardState& st, const BombInputs& inp, BombOutputs& out, 
       else if (k < 7) out.stripRgb[px] = { 250, 190, 20 };
       else            out.stripRgb[px] = { 255,  40, 40 };
     } else {
-      out.stripRgb[px] = (k == 0 && litCount == 0) ? Rgb{ 12, 42, 18 } : Rgb{ 10, 10, 14 };
+      out.stripRgb[px] = (k == 0 && litCount == 0) ? Rgb{ 3, 12, 4 } : Rgb{ 2, 2, 3 };
     }
   }
 
