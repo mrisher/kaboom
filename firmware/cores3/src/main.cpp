@@ -15,6 +15,52 @@ static bool prevGameTouch = false;
 static uint8_t gameTapCount = 0;
 static uint32_t lastGameTapMs = 0;
 
+// Secret 3-digit keypad admin codes (work anytime in normal mode, zero Voice PIN collisions!)
+//   911 -> Restart (fresh seed, keep difficulty)
+//   111 -> Switch to EASY & restart
+//   222 -> Switch to NORMAL & restart
+//   333 -> Switch to HARD & restart
+static char adminKeyBuf[3] = { 0, 0, 0 };
+static uint32_t lastAdminKeyMs = 0;
+constexpr uint32_t ADMIN_KEY_TIMEOUT_MS = 2000;
+
+static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
+  if (key == 0) return false;
+  if (lastAdminKeyMs != 0 && (nowMs - lastAdminKeyMs) > ADMIN_KEY_TIMEOUT_MS) {
+    adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
+  }
+  lastAdminKeyMs = nowMs;
+  adminKeyBuf[0] = adminKeyBuf[1];
+  adminKeyBuf[1] = adminKeyBuf[2];
+  adminKeyBuf[2] = key;
+
+  const bool is911 = (adminKeyBuf[0] == '9' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
+  const bool is111 = (adminKeyBuf[0] == '1' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
+  const bool is222 = (adminKeyBuf[0] == '2' && adminKeyBuf[1] == '2' && adminKeyBuf[2] == '2');
+  const bool is333 = (adminKeyBuf[0] == '3' && adminKeyBuf[1] == '3' && adminKeyBuf[2] == '3');
+  if (!is911 && !is111 && !is222 && !is333) return false;
+
+  adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
+  bomb::DifficultyId newDiff = static_cast<bomb::DifficultyId>(engine.config.difficulty.id);
+  const char* msg = "RESTARTING";
+  uint16_t toneHz = 880;
+  if (is111)      { newDiff = bomb::DifficultyId::EASY;   msg = "DIFF: EASY";   toneHz = 660; }
+  else if (is222) { newDiff = bomb::DifficultyId::NORMAL; msg = "DIFF: NORMAL"; toneHz = 880; }
+  else if (is333) { newDiff = bomb::DifficultyId::HARD;   msg = "DIFF: HARD";   toneHz = 1100; }
+
+  engine.reset(esp_random(), newDiff);
+  M5.Speaker.tone(toneHz, 90);
+  M5.Display.fillScreen(0x0041);
+  M5.Display.setTextDatum(MC_DATUM);
+  M5.Display.setTextColor(0xFD02);
+  M5.Display.setTextSize(2.6);
+  M5.Display.drawString(msg, 160, 120);
+  delay(350);
+  lastTickMs = millis();
+  Serial.printf("[ADMIN] Keypad code -> %s (Seed=0x%08X)\n", msg, static_cast<unsigned>(engine.config.seed));
+  return true;
+}
+
 static void printHelp() {
   Serial.println("\n=== VH96 HARDWARE BRING-UP & CALIBRATION COMMANDS (115200 baud) ===");
   Serial.println("  DIAG              Enter live hardware bring-up dashboard (also hold screen at boot)");
@@ -266,6 +312,12 @@ void loop() {
       lastTickMs += stepMs;
 
       hal.sampleInputs(inp, stepMs);
+
+      // Secret 3-digit keypad admin codes (911=restart, 111=EASY, 222=NORMAL, 333=HARD)
+      if (checkKeypadAdminCode(inp.keypadKeyPressed, now)) {
+        inp.clearEdges();
+        return;
+      }
 
       // Secret 5-tap gesture anytime during normal game -> jump straight into DIAG!
       const bool touched = M5.Touch.getDetail().isPressed();

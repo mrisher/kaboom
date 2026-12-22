@@ -47,7 +47,7 @@ void CoreS3HAL::begin() {
   M5.Power.setExtOutput(false);
   pinMode(PIN_PORTA_SDA, INPUT);
   pinMode(PIN_PORTA_SCL, INPUT);
-  delay(250);                      // Fully discharge Port A 5V/3V3 rail -> fresh keypad zero-state!
+  delay(500);                      // Fully discharge Port A 5V/3V3 rail -> fresh keypad zero-state!
   M5.Power.setExtOutput(true);     // Energize 5V rail on Port A / B / C!
   M5.Speaker.setVolume(160);
 
@@ -898,7 +898,9 @@ void CoreS3HAL::writeClockTM1637(const char text[5], bool colon) {
     Wire.beginTransmission(I2C_ADDR_C6_IO);
     Wire.write(pkt, 6);
     uint8_t err = Wire.endTransmission(true);
-    Serial.printf("[C6-I2C] Clock '%.4s' sent to 0x30 (err=%u)\n", text, err);
+    if (err != 0) {
+      Serial.printf("[C6-I2C] Clock '%.4s' sent to 0x30 (err=%u)\n", text, err);
+    }
     return;
   }
 
@@ -956,7 +958,7 @@ void CoreS3HAL::writeClockTM1637(const char text[5], bool colon) {
   }
   stopCond();
   startCond(); writeByte(0x8F); stopCond(); // Display ON, full brightness (7/7) (1 byte)
-  Serial.printf("[CLK] TM1637 wrote '%.4s' ACKs=%d/7\n", text, acksOk);
+  (void)acksOk;
 }
 
 // --- MY9221 24-LED Circular Ring (Grove 104030013) on EXT.IO2 #1 IO4(DCKI) / IO5(DI) ---
@@ -964,14 +966,21 @@ void CoreS3HAL::writeClockTM1637(const char text[5], bool colon) {
 void CoreS3HAL::writeRingMY9221(const float ringLed[24]) {
   if (!hasC6Io && !hasExtIo1) return;
 
-  // Quantize to 8-bit levels & dirty-check hash
+  // Physical 24-LED ring rotation offset (steps CW from faceplate 12:00).
+  // Logical 0 lit up at faceplate "6" (3 o'clock), so shift -6 (mod 24) -> 12 o'clock.
+  constexpr int RING_ZERO_OFFSET = -6;
+
+  // Quantize to 8-bit levels, apply physical zero-point rotation, & dirty-check hash
   uint8_t lvl[24];
   uint32_t hash = 2166136261u;
   for (int i = 0; i < 24; ++i) {
+    const int phys = ((i + RING_ZERO_OFFSET) % 24 + 24) % 24;
     float v = ringLed[i];
     if (v < 0.0f) v = 0.0f;
     if (v > 1.0f) v = 1.0f;
-    lvl[i] = static_cast<uint8_t>(v * 255.0f + 0.5f);
+    lvl[phys] = static_cast<uint8_t>(v * 255.0f + 0.5f);
+  }
+  for (int i = 0; i < 24; ++i) {
     hash = (hash ^ lvl[i]) * 16777619u;
   }
   if (hash == lastRingHash) return;
