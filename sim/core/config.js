@@ -161,7 +161,7 @@
       // Stage 3: Safe Cracker
       safeTumblers: 3,
       safeAllowDeltas: true,
-      safeUseHomophones: true,
+      safeUseHomophones: true,        // Homophones (NET+ flips CW <-> CCW!)
       safeNetReversesDir: true,       // NET+ flips CW <-> CCW!
       safeHoldMs: 850,
 

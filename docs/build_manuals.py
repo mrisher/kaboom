@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """
 Generate three self-contained, zero-clutter editions of the VH96 Ordnance
-Neutralization Manual (EASY, NORMAL, HARD) in docs/, using purely in-world
-terminology, non-linear subsystem sections, and shared SVG emblem artwork
-from firmware/cores3/assets/svg/.
+Neutralization Manual (EASY, NORMAL, HARD) in docs/, written in plain,
+full-sentence language for young players (12-15). In-world names are kept but
+jargon is avoided: wires are introduced as "wire 1 / wire 2" and every
+connection is described with the word "connect" (never "bridge", "shunt", or
+"jumper"), pin pairs read "TX-0 to RX-A", and a page-1 glossary re-explains
+the terms that remain. Non-linear subsystem sections, shared SVG emblem
+artwork from firmware/cores3/assets/svg/.
 
 Run:
   python3 docs/build_manuals.py
@@ -182,9 +186,37 @@ CSS = """
   td.left, th.left { text-align: left; }
 
   table.compact td, table.compact th {
-    padding: 2.2px 4px;
+    padding: 1.4px 4px;
     font-size: 7.9pt;
   }
+
+  .keymap {
+    border-collapse: collapse;
+    display: inline-table;
+    vertical-align: middle;
+    width: auto;
+    font-family: "Menlo", monospace;
+    font-size: 7pt;
+  }
+  .keymap th {
+    background: #e5e7eb;
+    font-size: 6.6pt;
+    padding: 1px 5px;
+  }
+  .keymap td {
+    padding: 1px 5px;
+  }
+  .keymap th, .keymap td {
+    border: 1px solid #999;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .keymap-compact th, .keymap-compact td {
+    padding: 0.3px 3px;
+    font-size: 6.2pt;
+  }
+  .keymap-compact th { font-size: 5.9pt; }
+  .keymap th, .keymap td { white-space: nowrap; }
 
   .spec-table td { padding: 4px 7px; font-size: 8.8pt; }
   .wave-svg { display: inline-block; vertical-align: middle; }
@@ -250,6 +282,15 @@ CSS = """
     display: flex;
     justify-content: space-between;
   }
+
+  .glossary {
+    margin: 4px 0 0;
+    padding-top: 4px;
+    border-top: 1px solid #ccc;
+    font-size: 7.5pt;
+    line-height: 1.4;
+    color: #222;
+  }
 """
 
 WAVE_SPIKE = '<svg class="wave-svg" width="64" height="22" viewBox="0 0 64 22" fill="none" stroke="#b45309" stroke-width="2"><polyline points="2,11 10,2 18,20 26,2 34,20 42,2 50,20 58,2 62,11"/></svg>'
@@ -269,24 +310,38 @@ def load_glyph_svg(filename: str, size: int = 38) -> str:
     return s
 
 
-# All 16 glyphs (0..5 EASY/NORMAL, 0..15 HARD) — exact mirror of config.h & config.js
+def keymap_table(mapping, compact=False):
+    """'LED / Press' key-translation table for one emblem, LED & Press as rows."""
+    cls = " keymap-compact" if compact else " keymap"
+    cells = "".join(f"<td>{led}</td>" for led in ("RED", "YELLOW", "BLUE"))
+    cells2 = "".join(f"<td><b>{press}</b></td>" for press in mapping)
+    return (
+        f'<table class="{cls}">'
+        f"<thead><tr><th>LED</th>{cells}</tr></thead>"
+        f"<tbody><tr><th>Press</th>{cells2}</tr></tbody></table>"
+    )
+
+
+# All 16 glyphs (0..5 EASY/NORMAL, 0..15 HARD) — exact mirror of config.h & config.js.
+# Each entry: (svg file, name, norm map, invert map) where a map gives the key
+# to press for a flashed (RED, YELLOW, BLUE) light.
 GLYPHS = [
-    ("glyph_0_reticle.svg",   "RETICLE",   "Circle + crosshair + center dot",   "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>"),
-    ("glyph_1_prism.svg",     "PRISM",     "Triangle + vertical split + dot",   "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>"),
-    ("glyph_2_trident.svg",   "TRIDENT",   "3-prong fork over bottom bar",      "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>"),
-    ("glyph_3_hourglass.svg", "HOURGLASS", "Mirrored triangles + side ticks",   "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>"),
-    ("glyph_4_coil.svg",      "COIL",      "Diamond enclosing zigzag wave",     "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>"),
-    ("glyph_5_orbit.svg",     "ORBIT",     "Slashed circle + two corner dots",  "R&rarr;<b>R</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>"),
-    ("glyph_6_anvil.svg",     "ANVIL",     "Trapezoid on pedestal + top dot",   "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>"),
-    ("glyph_7_radar.svg",     "RADAR",     "Twin semi-arcs + sweep needle",     "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>"),
-    ("glyph_8_shield.svg",    "SHIELD",    "Pointed crest with crossbars",      "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>B</b>"),
-    ("glyph_9_crown.svg",     "CROWN",     "Three-peak crown over base bar",    "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>"),
-    ("glyph_10_anchor.svg",   "ANCHOR",    "Ringed shaft + crossbar + arc",     "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>"),
-    ("glyph_11_eye.svg",      "EYE",       "Almond outline + iris + pupil",     "R&rarr;<b>R</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>"),
-    ("glyph_12_keyhole.svg",  "KEYHOLE",   "Framed circle + tapered slot",      "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>", "R&rarr;<b>B</b> &middot; Y&rarr;<b>Y</b> &middot; B&rarr;<b>R</b>"),
-    ("glyph_13_bolt.svg",     "BOLT",      "Lightning zigzag + two side dots",  "R&rarr;<b>B</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>"),
-    ("glyph_14_compass.svg",  "COMPASS",   "Four-point star + center dot",      "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>", "R&rarr;<b>Y</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>R</b>"),
-    ("glyph_15_tuning.svg",   "TUNING",    "Tuning fork + twin wave arcs",      "R&rarr;<b>Y</b> &middot; Y&rarr;<b>R</b> &middot; B&rarr;<b>B</b>", "R&rarr;<b>R</b> &middot; Y&rarr;<b>B</b> &middot; B&rarr;<b>Y</b>"),
+    ("glyph_0_reticle.svg",   "RETICLE",   ("BLUE",   "RED",   "YELLOW"), ("YELLOW", "BLUE",   "RED")),
+    ("glyph_1_prism.svg",     "PRISM",     ("YELLOW", "BLUE",  "RED"),    ("BLUE",   "YELLOW", "RED")),
+    ("glyph_2_trident.svg",   "TRIDENT",   ("BLUE",   "YELLOW","RED"),    ("RED",    "BLUE",   "YELLOW")),
+    ("glyph_3_hourglass.svg", "HOURGLASS", ("RED",    "BLUE",  "YELLOW"), ("YELLOW", "RED",    "BLUE")),
+    ("glyph_4_coil.svg",      "COIL",      ("YELLOW", "RED",   "BLUE"),   ("BLUE",   "RED",    "YELLOW")),
+    ("glyph_5_orbit.svg",     "ORBIT",     ("RED",    "YELLOW","BLUE"),   ("BLUE",   "RED",    "YELLOW")),
+    ("glyph_6_anvil.svg",     "ANVIL",     ("YELLOW", "BLUE",  "RED"),    ("RED",    "BLUE",   "YELLOW")),
+    ("glyph_7_radar.svg",     "RADAR",     ("RED",    "BLUE",  "YELLOW"), ("BLUE",   "YELLOW", "RED")),
+    ("glyph_8_shield.svg",    "SHIELD",    ("BLUE",   "RED",   "YELLOW"), ("RED",    "YELLOW", "BLUE")),
+    ("glyph_9_crown.svg",     "CROWN",     ("YELLOW", "RED",   "BLUE"),   ("BLUE",   "RED",    "YELLOW")),
+    ("glyph_10_anchor.svg",   "ANCHOR",    ("BLUE",   "YELLOW","RED"),    ("YELLOW", "BLUE",   "RED")),
+    ("glyph_11_eye.svg",      "EYE",       ("RED",    "YELLOW","BLUE"),   ("YELLOW", "RED",    "BLUE")),
+    ("glyph_12_keyhole.svg",  "KEYHOLE",   ("YELLOW", "BLUE",  "RED"),    ("BLUE",   "YELLOW", "RED")),
+    ("glyph_13_bolt.svg",     "BOLT",      ("BLUE",   "RED",   "YELLOW"), ("YELLOW", "RED",    "BLUE")),
+    ("glyph_14_compass.svg",  "COMPASS",   ("RED",    "BLUE",  "YELLOW"), ("YELLOW", "BLUE",   "RED")),
+    ("glyph_15_tuning.svg",   "TUNING",    ("YELLOW", "RED",   "BLUE"),   ("RED",    "BLUE",   "YELLOW")),
 ]
 
 MORSE_ROWS = [
@@ -350,13 +405,13 @@ EDITIONS = [
         "clock": "07:00",
         "max_faults": "5",
         "fault_note": "5th fault detonates the device.",
-        "nitro_speed": "&lt; 70°/s",
+        "nitro_speed": "&lt; 30°/s",
         "patch_errata": False,
         "simon_rounds": 3,
         "simon_pool": 6,
         "simon_invert": False,
         "dial_stops": 2,
-        "dial_hold": "0.7s",
+        "dial_hold": "1s",
         "dial_homophones": False,
         "dial_net_rev": False,
         "morse_dash_ms": 280,
@@ -378,7 +433,7 @@ EDITIONS = [
         "clock": "05:00",
         "max_faults": "5",
         "fault_note": "5th fault detonates the device.",
-        "nitro_speed": "&lt; 45°/s",
+        "nitro_speed": "&lt; 18°/s",
         "patch_errata": True,
         "simon_rounds": 4,
         "simon_pool": 6,
@@ -406,7 +461,7 @@ EDITIONS = [
         "clock": "04:00",
         "max_faults": "3",
         "fault_note": "3rd fault detonates the device!",
-        "nitro_speed": "&lt; 35°/s",
+        "nitro_speed": "&lt; 12°/s",
         "patch_errata": True,
         "simon_rounds": 5,
         "simon_pool": 16,
@@ -432,64 +487,64 @@ def render_patch_section(ed):
         errata1 = ""
         action_col_th = ""
         rows = f"""
-      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><code>TX-5 – RX-F</code></td><td><code>TX-0 – RX-A</code></td></tr>
-      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><code>TX-0 – TX-4</code></td><td><code>TX-1 – TX-5</code></td></tr>
-      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><code>RX-B – RX-E</code></td><td><code>RX-A – RX-F</code></td></tr>
-      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><code>TX-4 – RX-A</code></td><td><code>TX-3 – RX-F</code></td></tr>
+      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><code>TX-5 to RX-F</code></td><td><code>TX-0 to RX-A</code></td></tr>
+      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><code>TX-0 to TX-4</code></td><td><code>TX-1 to TX-5</code></td></tr>
+      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><code>RX-B to RX-E</code></td><td><code>RX-A to RX-F</code></td></tr>
+      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><code>TX-4 to RX-A</code></td><td><code>TX-3 to RX-F</code></td></tr>
         """
         step2_intro = (
-            "Once the Probe Lead is seated, the Diagnostic Monitor oscilloscope updates immediately. "
-            "<b>Leave the Probe Lead plugged in</b>, then install the matching <b>Shunt Lead</b> below "
-            "(if the Probe Lead already occupies either pin, use the Fallback Shunt column):"
+            "Plugging in the Probe Lead makes the screen start showing the moving waveform right away. "
+            "<b>Leave the Probe Lead where it is</b>, then connect the <b>second wire</b> to the pair of pins in the table. "
+            "If a pin is already taken by wire 1, use the <b>Fallback</b> column:"
         )
         errata2 = ""
     else:
         errata1 = """
   <div class="errata">
-    <b class="tag">Field Bulletin (NET+):</b> If <b><code>NET+</code></b> is active on the Underside Data Plate, shift the Probe Lead <b>two columns to the right</b>.<br/>
-    <i>Example:</i> <code>MK2</code> &rarr; <code>TX-2–RX-C</code> &middot; <code>MK3</code> &rarr; <code>TX-3–RX-D</code> &middot; <code>MK4</code> &rarr; <code>TX-4–RX-E</code> &middot; <code>MK5</code> &rarr; <code>TX-5–RX-F</code>.
+    <b class="tag">Field Bulletin (NET+):</b> If the tag <b><code>NET+</code></b> is on the Underside Data Plate, use the column <b>two places to the right</b> of your model for the Probe Lead.<br/>
+    <i>Example:</i> <code>MK2</code> &rarr; <code>TX-2 to RX-C</code> &middot; <code>MK3</code> &rarr; <code>TX-3 to RX-D</code> &middot; <code>MK4</code> &rarr; <code>TX-4 to RX-E</code> &middot; <code>MK5</code> &rarr; <code>TX-5 to RX-F</code>.
   </div>
         """
-        action_col_th = "<th>Probe Lead Action</th>"
+        action_col_th = "<th>Probe Lead: keep in or pull out?</th>"
         rows = f"""
-      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><b>LEAVE</b> seated</td><td><code>TX-5 – RX-F</code></td><td><code>TX-0 – RX-A</code></td></tr>
-      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><b>PULL FIRST</b></td><td><code>TX-0 – TX-4</code></td><td><code>TX-1 – TX-5</code></td></tr>
-      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><b>LEAVE</b> seated</td><td><code>RX-B – RX-E</code></td><td><code>RX-A – RX-F</code></td></tr>
-      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><b>PULL FIRST</b></td><td><code>TX-4 – RX-A</code></td><td><code>TX-3 – RX-F</code></td></tr>
+      <tr><td class="left"><b><code>48V SPIKE</code></b></td><td>{WAVE_SPIKE}</td><td><b>KEEP IT IN</b></td><td><code>TX-5 to RX-F</code></td><td><code>TX-0 to RX-A</code></td></tr>
+      <tr><td class="left"><b><code>FLATLINE</code></b></td><td>{WAVE_FLAT}</td><td><b>PULL IT OUT FIRST</b></td><td><code>TX-0 to TX-4</code></td><td><code>TX-1 to TX-5</code></td></tr>
+      <tr><td class="left"><b><code>SQUARE SYNC</code></b></td><td>{WAVE_SQ}</td><td><b>KEEP IT IN</b></td><td><code>RX-B to RX-E</code></td><td><code>RX-A to RX-F</code></td></tr>
+      <tr><td class="left"><b><code>PHASE DRIFT</code></b></td><td>{WAVE_DRIFT}</td><td><b>PULL IT OUT FIRST</b></td><td><code>TX-4 to RX-A</code></td><td><code>TX-3 to RX-F</code></td></tr>
         """
         step2_intro = (
-            "Once the Probe Lead is seated, the Diagnostic Monitor oscilloscope updates immediately. "
-            "Check whether to <b>LEAVE</b> the Probe Lead seated or <b>PULL</b> it out first, then install the matching <b>Shunt Lead</b>:"
+            "Now check the table: it shows the waveform to look for, whether to <b>keep the Probe Lead in</b> or <b>pull it out</b>, and which two pins to connect the <b>second wire</b> to. "
+            "If a pin is still taken by wire 1, use the <b>Fallback</b> column:"
         )
         errata2 = """
   <div class="errata">
-    <b class="tag">Field Bulletin (SER+):</b> If <b><code>SER+</code></b> is active on the Underside Data Plate, <b>REVERSE</b> the Probe Lead Action (<i>LEAVE</i> becomes <i>PULL FIRST</i>, and <i>PULL FIRST</i> becomes <i>LEAVE</i>). Whenever the Probe Lead remains seated and occupies either pin of the Shunt Lead, use the Fallback Shunt column instead.
+    <b class="tag">Field Bulletin (SER+):</b> If <b><code>SER+</code></b> is on the Underside Data Plate, do the <b>opposite</b> of the Probe Lead column &mdash; swap <i>KEEP IT IN</i> and <i>PULL IT OUT FIRST</i>. If the Probe Lead stays in on a pin the second wire needs, use the Fallback column.
   </div>
         """
 
     return f"""
-  <h2>Diagnostic Bus &amp; Jumper Shunts (TX / RX)</h2>
-  <p><i>Applies when the Diagnostic Monitor displays a live oscilloscope grid (<code>AWAITING PROBE</code>).</i> The <code>TX</code> (<code>0–5</code>) / <code>RX</code> (<code>A–F</code>) jumper bus begins <b>empty</b>. First bridge the <b>Probe Lead</b> to trigger a live diagnostic reading, then complete the circuit with the <b>Shunt Lead</b>.</p>
+  <h2>The Wire Puzzle (TX / RX)</h2>
+  <p><i>When it starts:</i> the screen shows the pin board and the words <code>AWAITING PROBE</code>. The pin board has two rows of pins: <code>TX-0</code> to <code>TX-5</code> on top and <code>RX-A</code> to <code>RX-F</code> below. Your job is to connect the right pairs of pins with the two wires, exactly as the tables below say. Start with the <b>Probe Lead</b> (wire 1): find your model in the first table and connect its two pins.</p>
 
-  <h3>Initial Probe Lead</h3>
+  <h3>Step 1 &mdash; The Probe Lead (first wire)</h3>
   <table>
-    <thead><tr><th>Underside Data Plate Model</th><th><code>MK2</code></th><th><code>MK3</code></th><th><code>MK4</code></th><th><code>MK5</code></th></tr></thead>
+    <thead><tr><th>Model on the Data Plate</th><th><code>MK2</code></th><th><code>MK3</code></th><th><code>MK4</code></th><th><code>MK5</code></th></tr></thead>
     <tbody>
-      <tr><td><b>Probe Lead Bridge</b></td><td><code>TX-0 – RX-A</code></td><td><code>TX-1 – RX-B</code></td><td><code>TX-2 – RX-C</code></td><td><code>TX-3 – RX-D</code></td></tr>
+      <tr><td><b>Connect these pins</b></td><td><code>TX-0 to RX-A</code></td><td><code>TX-1 to RX-B</code></td><td><code>TX-2 to RX-C</code></td><td><code>TX-3 to RX-D</code></td></tr>
     </tbody>
   </table>
   {errata1}
 
-  <h3>Oscilloscope Resolution &amp; Shunt Lead</h3>
+  <h3>Step 2 &mdash; Read the waveform, then connect the second wire</h3>
   <p>{step2_intro}</p>
   <table>
     <thead>
       <tr>
-        <th class="left">Oscilloscope Reading</th>
+        <th class="left">What the Screen Shows</th>
         <th>Waveform</th>
         {action_col_th}
-        <th>Shunt Lead</th>
-        <th>Fallback Shunt<br/><i>(if Probe Lead blocks a pin)</i></th>
+        <th>Second wire connects</th>
+        <th>Fallback pins<br/><i>(if wire 1 is in the way)</i></th>
       </tr>
     </thead>
     <tbody>
@@ -505,24 +560,25 @@ def render_simon_section(ed):
     if ed["simon_pool"] == 16:
         # Compact 2-column 16-emblem layout so HARD Page 2 fits cleanly on 1 page!
         intro = (
-            f"<i>Applies when the Diagnostic Monitor displays a cyan schematic emblem and phase status.</i> "
-            f"The three illuminated phase keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
-            f"Use <b>NORM</b> on even faults (0, 2) or <b>INV</b> on odd faults (1):"
+            "<i>When it starts:</i> the screen shows a cyan schematic emblem and the phase status. "
+            f"The three glowing keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) blink a pattern that grows by one flash every round &mdash; write the colors down in order. "
+            f"The <b>Fault Bar</b> decides which column to use: an <b>even</b> count (0, 2) &rarr; <b>NORM</b>; an <b>odd</b> count (1) &rarr; <b>INV</b>. "
+            "Find the screen's emblem below: its key table tells you which key to press for each flashing color:"
         )
         rows = []
         for i in range(8):
             g1 = pool[i]
             g2 = pool[i + 8]
-            svg1 = load_glyph_svg(g1[0], 26)
-            svg2 = load_glyph_svg(g2[0], 26)
+            svg1 = load_glyph_svg(g1[0], 20)
+            svg2 = load_glyph_svg(g2[0], 20)
             rows.append(
                 f"<tr>"
-                f"<td>{svg1}</td><td class='left'><b>{g1[1]}</b></td><td>{g1[3]}</td><td>{g1[4]}</td>"
-                f"<td style='border-left:2px solid #111'>{svg2}</td><td class='left'><b>{g2[1]}</b></td><td>{g2[3]}</td><td>{g2[4]}</td>"
+                f"<td>{svg1}</td><td class='left'><b>{g1[1]}</b></td><td>{keymap_table(g1[2], True)}</td><td>{keymap_table(g1[3], True)}</td>"
+                f"<td style='border-left:2px solid #111'>{svg2}</td><td class='left'><b>{g2[1]}</b></td><td>{keymap_table(g2[2], True)}</td><td>{keymap_table(g2[3], True)}</td>"
                 f"</tr>"
             )
         return f"""
-  <h2>Three-Phase Channel Handshake (16-Emblem Registry)</h2>
+  <h2>The Flashing-Lights Puzzle &mdash; Three-Phase Channel Handshake (16-Emblem Registry)</h2>
   <p>{intro}</p>
   <table class="compact">
     <thead>
@@ -537,42 +593,43 @@ def render_simon_section(ed):
 
     if not ed["simon_invert"]:
         intro = (
-            f"<i>Applies when the Diagnostic Monitor displays a steady cyan schematic emblem.</i> "
-            f"The three illuminated phase keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
-            f"Translate every flashed key using the matching emblem below:"
+            "<i>When it starts:</i> the screen shows a steady cyan schematic emblem. "
+            f"The three glowing keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) blink a pattern that grows by one flash every round &mdash; watch closely and write the colors down in order. "
+            "Then find the screen's emblem in the table below: its key table tells you which key to press for each flashing color:"
         )
         thead = """
       <tr>
         <th style="width:62px">Emblem</th>
-        <th class="left" style="width:190px">Identifier &amp; Visual Description</th>
-        <th>Key Translation</th>
+        <th class="left" style="width:190px">Identifier</th>
+        <th>Key Table</th>
       </tr>
         """
         rows = "\n".join(
-            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b><br/><span style="font-size:8pt;color:#444">{desc}</span></td><td>{norm}</td></tr>'
-            for fn, name, desc, norm, _ in pool
+            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b></td><td>{keymap_table(nmap)}</td></tr>'
+            for fn, name, nmap, _ in pool
         )
     else:
         intro = (
-            f"<i>Applies when the Diagnostic Monitor displays a steady cyan schematic emblem and a phase status.</i> "
-            f"The three illuminated phase keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) flash a growing sequence across <b>{ed['simon_rounds']} rounds</b>. "
-            f"Use <code>PHASE: NORMAL</code> when the Fault Bar shows an <b>even</b> count (0, 2, 4), or <code>PHASE: INVERTED</code> on an <b>odd</b> count (1, 3):"
+            "<i>When it starts:</i> the screen shows a cyan schematic emblem and the phase status. "
+            f"The three glowing keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) blink a pattern that grows by one flash every round &mdash; write the colors down in order. "
+            f"The <b>Fault Bar</b> decides which column to use: an <b>even</b> count (0, 2, 4) &rarr; <code>PHASE: NORMAL</code>; an <b>odd</b> count (1, 3) &rarr; <code>PHASE: INVERTED</code>. "
+            "Then find the screen's emblem below: its key table tells you which key to press for each flashing color:"
         )
         thead = """
       <tr>
         <th style="width:58px">Emblem</th>
-        <th class="left" style="width:160px">Identifier &amp; Description</th>
+        <th class="left" style="width:160px">Identifier</th>
         <th><code>PHASE: NORMAL</code><br/>(Even Faults: 0, 2, 4)</th>
         <th><code>PHASE: INVERTED</code><br/>(Odd Faults: 1, 3)</th>
       </tr>
         """
         rows = "\n".join(
-            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b><br/><span style="font-size:8pt;color:#444">{desc}</span></td><td>{norm}</td><td>{inv}</td></tr>'
-            for fn, name, desc, norm, inv in pool
+            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b></td><td>{keymap_table(nmap)}</td><td>{keymap_table(imap)}</td></tr>'
+            for fn, name, nmap, imap in pool
         )
 
     return f"""
-  <h2>Three-Phase Channel Handshake</h2>
+  <h2>The Flashing-Lights Puzzle &mdash; Three-Phase Channel Handshake</h2>
   <p>{intro}</p>
   <table>
     <thead>{thead}</thead>
@@ -595,9 +652,9 @@ def render_dial_section(ed):
   </table>
         """
         intro = (
-            f"<i>Applies when the Diagnostic Monitor displays a single bold calibration word.</i> "
-            f"Turn the 24-position Combination Dial in the stated direction (<code>CW</code> or <code>CCW</code>) to the target number and hold for <b>~{ed['dial_hold']}</b> until the tumbler locks (<b>{ed['dial_stops']} stops</b> total). "
-            f"<b>Overshot?</b> Back up 1 click past the mark and approach again in the required direction."
+            f"<i>When it starts:</i> the screen shows one big bold word. The table below tells you how to set the 24-position dial for each word. "
+            f"<b>CW</b> = clockwise (turn right) and <b>CCW</b> = counterclockwise (turn left). Turn to the number shown, then hold for about <b>{ed['dial_hold']}</b> until the dial clicks and locks &mdash; do this for all <b>{ed['dial_stops']} words</b>. "
+            f"Turned too far? Go back one click, then come around again from the required direction."
         )
         errata = ""
     else:
@@ -618,16 +675,15 @@ def render_dial_section(ed):
   </table>
         """
         intro = (
-            f"<i>Applies when the Diagnostic Monitor displays a single bold calibration word (confirm exact spelling!).</i> "
-            f"Dial each of the <b>{ed['dial_stops']} stops</b> in the stated direction (<code>CW</code> / <code>CCW</code>) and hold <b>~{ed['dial_hold']}</b> until the tumbler locks. "
-            f"For <b>\"N clicks\"</b> (relative offset), count clicks from the <b>dim pulsing start mark</b> on the ring. "
-            f"<b>Overshot?</b> Back up 1 click past the target and approach again in the required direction."
+            f"<i>When it starts:</i> the screen shows one big bold word &mdash; read its exact spelling carefully, because sound-alike words have different rules (<code>TOO</code>, <code>TO</code> and <code>TWO</code> are all different!). "
+            f"For each of the <b>{ed['dial_stops']} stops</b>, the table says the direction (CW = right, CCW = left) and either a number to turn to (hold <b>~{ed['dial_hold']}</b> until the dial clicks and locks) or <b>&quot;N clicks&quot;</b> &mdash; count that many clicks from the <b>dim pulsing start mark</b> on the ring. "
+            f"Turned too far? Go back one click, then come around again from the required direction."
         )
         errata = ""
         if ed["dial_net_rev"]:
             errata = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (NET+):</b> If <b><code>NET+</code></b> is active on the Underside Data Plate, <b>reverse all dial directions</b> (<code>CW &harr; CCW</code>) for every stop!
+    <b class="tag">High-Threat Bulletin (NET+):</b> If the tag <b><code>NET+</code></b> is on the Underside Data Plate, turn every dial direction <b>the opposite way</b> for every stop: where the table says CW, turn CCW, and where it says CCW, turn CW!
   </div>
             """
 
@@ -642,27 +698,32 @@ def render_dial_section(ed):
 def render_morse_section(ed):
     if ed["morse_mode"] == "EASY":
         instr = (
-            f"<i>Applies when the Diagnostic Monitor displays a 3&times;3 callsign matrix and the domed Signal Beacon flashes a repeating 3-letter Morse word (separated by a long dark pause).</i> "
-            f"Decode the beacon word below, locate it on the Diagnostic Monitor matrix, and tap the <b>dots &amp; dashes shown inside that cell</b> on the square <b>Transponder Key</b> "
-            f"(quick tap = <b>DOT <code>·</code></b> &middot; hold &ge; {ed['morse_dash_ms']} ms = <b>DASH <code>−</code></b> &middot; pause briefly to transmit)."
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a 3-letter Morse word over and over "
+            f"(a long dark pause separates each repeat). A <b>short blink = DOT <code>·</code></b>, a <b>long blink (about {ed['morse_dash_ms']} ms) = DASH <code>−</code></b>. "
+            f"Write down the dots and dashes, decode the word with the alphabet chart below, find that word in the 3&times;3 grid, "
+            f"and tap the dot/dash pattern shown <i>inside that cell</i> on the big square <b>Transponder Key</b>. "
+            f"A quick tap sends a dot, holding the key sends a dash, and a short pause between taps starts a new letter."
         )
         extra_box = ""
     elif ed["morse_mode"] == "NORMAL":
         instr = (
-            f"<i>Applies when the Diagnostic Monitor displays a 3&times;3 callsign matrix and the domed Signal Beacon flashes a repeating 3-letter Morse word (separated by a long dark pause).</i> "
-            f"Decode the beacon word using the table below and tap its <b>Response Pattern</b> on the square <b>Transponder Key</b> "
-            f"(quick tap = <b>DOT <code>·</code></b> &middot; hold &ge; {ed['morse_dash_ms']} ms = <b>DASH <code>−</code></b> &middot; pause briefly to transmit)."
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a 3-letter Morse word over and over "
+            f"(a long dark pause separates each repeat). A <b>short blink = DOT <code>·</code></b>, a <b>long blink (about {ed['morse_dash_ms']} ms) = DASH <code>−</code></b>. "
+            f"Write down the dots and dashes, decode the word with the alphabet chart below, look it up in the table to find its <b>Response Pattern</b>, "
+            f"and tap that pattern on the big square <b>Transponder Key</b>. "
+            f"A quick tap sends a dot, holding the key sends a dash, and a short pause between taps starts a new letter."
         )
         extra_box = ""
     else:
         instr = (
-            f"<i>Applies when the Diagnostic Monitor displays a 3&times;3 callsign matrix and the domed Signal Beacon flashes a repeating colored 3-letter Morse word (separated by a long dark pause).</i> "
-            f"Tap responses on the square <b>Transponder Key</b> (quick tap = <b>DOT <code>·</code></b> &middot; hold &ge; {ed['morse_dash_ms']} ms = <b>DASH <code>−</code></b> &middot; pause briefly to transmit)."
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a 3-letter Morse word in color, over and over "
+            f"(a long dark pause separates each repeat). Tap your answers on the big square <b>Transponder Key</b> "
+            f"(quick tap = DOT <code>·</code> &middot; hold &ge; {ed['morse_dash_ms']} ms = DASH <code>−</code>)."
         )
         extra_box = """
   <div class="callout-red">
-    <b class="tag">Beacon Color Offset:</b> Decode the 3-letter beacon word, locate it on the Diagnostic Monitor's <code>3&times;3</code> matrix, then <b>shift 1 cell by the beacon color</b> (never wraps around edges):
-    <b>AMBER = UP</b> &middot; <b>GREEN = DOWN</b> &middot; <b>CYAN = LEFT</b> &middot; <b>RED = RIGHT</b>. Transmit the <b>shifted cell's</b> Response Pattern!
+    <b class="tag">Beacon Color Offset:</b> Decode the 3-letter beacon word, find it in the 3&times;3 grid, then <b>move one cell in the direction of the beacon's color</b> (you cannot wrap around the edges):
+    <b>AMBER = UP</b> &middot; <b>GREEN = DOWN</b> &middot; <b>CYAN = LEFT</b> &middot; <b>RED = RIGHT</b>. Tap the Response Pattern of the cell you land on!
   </div>
         """
 
@@ -672,16 +733,16 @@ def render_morse_section(ed):
     )
 
     return f"""
-  <h2>Radio Signal Transceiver</h2>
+  <h2>The Blinking-Light Code Puzzle &mdash; Radio Signal Transceiver (Morse)</h2>
   <p>{instr}</p>
   {extra_box}
   <table>
     <thead>
       <tr>
-        <th>Beacon Flash Pattern</th>
-        <th>Callsign</th>
+        <th>What the Beacon Blinks</th>
+        <th>Word</th>
         <th>Reply Code</th>
-        <th>Response Pattern (Transponder Key)</th>
+        <th>Response Pattern (tap on the square key)</th>
       </tr>
     </thead>
     <tbody>
@@ -707,26 +768,26 @@ def render_stroop_section(ed):
     if ed["stroop_hard_errata"]:
         errata = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (PAR+):</b> If <b><code>PAR+</code></b> is active on the Underside Data Plate, <b>mirror all Slot positions</b> (<code>Slot 1 &harr; Slot 4</code>, <code>Slot 2 &harr; Slot 3</code>; color-box rules are unaffected). Any incorrect keypad entry resets the override sequence back to Round 1!
+    <b class="tag">High-Threat Bulletin (PAR+):</b> If the tag <b><code>PAR+</code></b> is on the Underside Data Plate, swap the slot positions left-to-right (<code>Slot 1 &harr; Slot 4</code>, <code>Slot 2 &harr; Slot 3</code>) &mdash; the color-box rules stay the same. A wrong key press sends the sequence all the way back to Round 1!
   </div>
         """
 
     return f"""
-  <h2>Chromatic Override Keypad</h2>
-  <p><i>Applies when the Diagnostic Monitor displays a colored word (<code>RED</code>, <code>BLUE</code>, <code>GREEN</code>, or <code>YELLOW</code>) above four color-framed keypad symbols (<b>Slot 1 &ndash; Slot 4</b>, left to right).</i> Enter the correct key on the 12-key <b>Override Keypad</b> across <b>{ed['stroop_rounds']} rounds</b>.</p>
+  <h2>The Color-Word Puzzle &mdash; Chromatic Override Keypad</h2>
+  <p><i>When it starts:</i> the screen shows a word &mdash; <code>RED</code>, <code>BLUE</code>, <code>GREEN</code>, or <code>YELLOW</code> &mdash; that may be <b>printed in a different Color</b>, above four color-framed keypad symbols (<b>Slot 1 &ndash; Slot 4</b>, left to right). Press the correct key on the 12-key <b>Override Keypad</b> for <b>{ed['stroop_rounds']} rounds</b>. Read the rules from the top of the list and stop at the <b>first rule that matches</b>.</p>
 
   <div class="stroop-demo">
     {chip_html}
   </div>
 
   <div class="box">
-    <h3 style="margin-top:0">Priority Logic &mdash; First Matching Rule Applies</h3>
+    <h3 style="margin-top:0">Which key to press &mdash; go down the list, stop at the first match</h3>
     <ol style="font-size:9.3pt;line-height:1.45">
-      <li>If <b>WORD == COLOR</b> <i>(matching trap, e.g., <code>GREEN</code> displayed in GREEN)</i> &rarr; Press <b>Slot 4</b>.</li>
-      <li>Else if <b>WORD</b> is <b><code>RED</code></b> &rarr; If <b>COLOR</b> is <b><code>YELLOW</code></b>, press <b>Slot 1</b>; otherwise press the key inside the box matching the <b>COLOR</b>.</li>
-      <li>Else if <b>COLOR</b> is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
-      <li>Else if <b>COLOR</b> is <b><code>GREEN</code></b> &rarr; Press the key inside the box matching the <b>WORD</b>.</li>
-      <li>Otherwise &rarr; Press <b>Slot 2</b>.</li>
+      <li>If the <b>word and its Color are the same</b> <i>(e.g. <code>GREEN</code> printed in green)</i> &rarr; Press <b>Slot 4</b>.</li>
+      <li>Else, if the <b>word</b> is <b><code>RED</code></b> &rarr; If the <b>Color</b> is <b><code>YELLOW</code></b>, press <b>Slot 1</b>; otherwise press the key inside the box that matches the <b>Color</b>.</li>
+      <li>Else, if the <b>Color</b> is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
+      <li>Else, if the <b>Color</b> is <b><code>GREEN</code></b> &rarr; Press the key inside the box that matches the <b>word</b>.</li>
+      <li>Anything else &rarr; Press <b>Slot 2</b>.</li>
     </ol>
   </div>
   {errata}
@@ -751,7 +812,7 @@ def render_voice_page(ed):
     if ed["voice_usb_rev"]:
         usb_callout = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (USB+):</b> If <b><code>USB+</code></b> is active on the Underside Data Plate, enter the 4-digit code in <b>REVERSE ORDER</b> (4th digit first, 1st digit last)!
+    <b class="tag">High-Threat Bulletin (USB+):</b> If the tag <b><code>USB+</code></b> is on the Underside Data Plate, type the 4-digit code in <b>reverse order</b> (4th digit first, 1st digit last)!
   </div>
         """
 
@@ -764,10 +825,10 @@ def render_voice_page(ed):
   </div>
 
   <h2>Shortwave Numbers Station (Radio Receiver)</h2>
-  <p><i>Applies when the Diagnostic Monitor displays a shortwave frequency readout (<code>MHz</code>) and signal meter above four blank code slots.</i> Slowly turn the <b>Combination Dial</b> to scan the HF band &mdash; follow the rising signal meter and carrier tuning tone until the receiver achieves <b><code>CARRIER LOCK</code></b>. Listen to the repeating <b>3-word phonetic broadcast</b> (preceded by a 3-note interval chime), locate the exact phrase below, and enter its <b>4-digit code</b> on the <b>Override Keypad</b>.</p>
+  <p><i>When it starts:</i> the screen shows a shortwave frequency readout (<code>MHz</code>) and a signal meter above four empty code slots. Turn the <b>Combination Dial</b> slowly to tune the radio &mdash; follow the rising signal meter and the steady tuning tone until the screen says <b><code>CARRIER LOCK</code></b>. A voice then reads a <b>3-word broadcast</b> (after a 3-note chime). Listen to all three words, find the exact phrase in the table below, and type its <b>4-digit code</b> into the <b>Override Keypad</b>.</p>
   <ul>
-    <li>Listen carefully to all three words &mdash; several callsigns share identical opening words!</li>
-    <li>Press <b><code>*</code></b> to clear typed digits before the 4th entry; press <b><code>#</code></b> to immediately replay the broadcast.</li>
+    <li>Several phrases start with the same word &mdash; listen to all three words before typing!</li>
+    <li>Typed a wrong digit? Press <b><code>*</code></b> to clear it before the 4th entry; press <b><code>#</code></b> to hear the broadcast again.</li>
   </ul>
 
   {usb_callout}
@@ -831,9 +892,9 @@ def build_html(ed):
     <div class="box">
       <h3 style="margin-top:0">Chassis Inspection &amp; Handling</h3>
       <ul>
-        <li><b>Underside Data Plate:</b> Tilt or flip the casing <b>slowly</b> (&ge; 50&deg;, up to 180&deg; is safe) to read the <b>Model &amp; Lot</b> (e.g. <code>MK4-68</code>) and active <b>Subsystems</b> (<code>SER+/- PAR+/- USB+/- NET+/-</code>).</li>
-        <li><b>Agitation Meter (top-right strip):</b> Nitroglycerine dampener sensitive strictly to <b>movement speed / jerk</b>, never static tilt. Moving too quickly drives the meter green &rarr; yellow &rarr; red &rarr; <b>FAULT</b>.</li>
-        <li><b>Fault Bar (top-center hazard strip):</b> Tracks accumulated disarmament faults. {ed['fault_note']}</li>
+        <li><b>Underside Data Plate:</b> Turn the bomb upside down &mdash; <b>slowly</b> &mdash; and read the plate on the bottom. It shows the <b>Model &amp; Lot</b> (like <code>MK4-68</code>) and which modifier tags are on (<code>SER+/-</code> <code>PAR+/-</code> <code>USB+/-</code> <code>NET+/-</code>). Each <code>+</code> tag switches on the matching <b>Field Bulletin</b> rule in this manual.</li>
+        <li><b>Agitation Meter (top-right strip):</b> This meter only cares about <b>how fast you move the bomb</b> &mdash; it does not care how you tilt or hold it. Whip it around too fast and the bar climbs green &rarr; yellow &rarr; red &rarr; <b>FAULT</b>. Handle it gently and carry it slowly.</li>
+        <li><b>Fault Bar (top-center hazard strip):</b> A strike counter for mistakes. {ed['fault_note']}</li>
       </ul>
     </div>
     <div class="box">
@@ -846,7 +907,14 @@ def build_html(ed):
           <tr><td class="left"><b>Active Telemetry</b></td><td>Diagnostic Monitor</td></tr>
         </tbody>
       </table>
-      <p style="font-size:8.2pt;margin:0;color:#333"><i>Procedure:</i> Have the operator describe the active Diagnostic Monitor screen, then apply the matching subsystem reference.</p>
+      <p style="font-size:8.2pt;margin:0;color:#333"><i>How to use this manual:</i> One person describes what the bomb's screen is showing, and the other finds the matching section below and follows its steps.</p>
+      <p class="glossary"><b>Words this manual uses:</b>
+        a <b>lead</b> is a wire with a plug on each end &middot;
+        <b>TX</b> and <b>RX</b> are the two rows of pins you connect wires to &middot;
+        <b>CW</b> = clockwise (right) &middot;
+        <b>CCW</b> = counterclockwise (left) &middot;
+        a <b>fault</b> = a strike for a mistake.
+        <br/><i>Every puzzle:</i> the screen shows something &rarr; find it in a table &rarr; do what it says.</p>
     </div>
   </div>
 
