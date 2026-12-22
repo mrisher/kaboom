@@ -189,6 +189,46 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   }
   cfg.voicePin.expectedPin[4] = '\0';
 
+  // 9. Tilt Labyrinth (Course A..D from MK2..MK5, base hole + flag shifts)
+  {
+    const uint8_t boardId = static_cast<uint8_t>((cfg.seriesNum - 2) & 0x03);
+    int shift = 0;
+    if (diff.labUseFlags) {
+      if (serOn) shift += 1;
+      if (parOn) shift += 2;
+      if (usbOn) shift += 3;
+      if (netOn) shift += 4;
+    }
+    const int base = static_cast<int>(LAB_COURSE_BASE_HOLE[boardId]) + shift;
+    cfg.labyrinth.boardId = boardId;
+    cfg.labyrinth.baseHole = static_cast<uint8_t>(((base - 1) % 9 + 9) % 9 + 1);
+  }
+
+  // 10. Ping-Pong Sliders (3 digits wrapped 1..5)
+  {
+    auto wrap1to5 = [](int v) -> uint8_t { return static_cast<uint8_t>(((v - 1) % 5 + 5) % 5 + 1); };
+    const bool uf = diff.slidersUseFlags;
+    cfg.sliderDigits[0] = wrap1to5((cfg.lotNum % 10) + ((uf && netOn) ? 2 : 0) + ((uf && serOn) ? 1 : 0));
+    cfg.sliderDigits[1] = wrap1to5((cfg.lotNum / 10) + ((uf && usbOn) ? 2 : 0) + ((uf && parOn) ? 1 : 0));
+    cfg.sliderDigits[2] = wrap1to5(cfg.seriesNum + ((uf && serOn) ? 2 : 0) + ((uf && parOn) ? 1 : 0) + ((uf && usbOn) ? 1 : 0) + ((uf && netOn) ? 1 : 0));
+    cfg.sliderBtnOrder[0] = 0; cfg.sliderBtnOrder[1] = 1; cfg.sliderBtnOrder[2] = 2;
+    shuffleArray(cfg.sliderBtnOrder, 3, rng);
+  }
+
+  // 11. Egyptian Hieroglyph Simon (2x2 touch grid, 3 cartouche sets)
+  {
+    cfg.hieroSetId = static_cast<uint8_t>(rng.range(0, 3));
+    for (int i = 0; i < 4; ++i) cfg.hieroTileOrder[i] = static_cast<uint8_t>(i);
+    shuffleArray(cfg.hieroTileOrder, 4, rng);
+    cfg.hieroMaxStage = diff.simonRounds;
+    cfg.hieroStartStage = (diff.id == 2) ? 3 : ((diff.id == 1) ? 2 : 1);
+    for (uint8_t i = 0; i < diff.simonRounds; ++i) {
+      cfg.hieroSequence[i] = static_cast<uint8_t>(rng.range(0, 4));
+    }
+    cfg.hieroUseSerMap = (diff.id >= 1); // NORMAL & HARD check SER+ for Col B
+    cfg.hieroReverse   = (diff.id == 2); // HARD reverses answer order
+  }
+
   return cfg;
 }
 
@@ -785,6 +825,361 @@ PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, Bomb
     }
   }
 
+  return {};
+}
+
+// ============================================================================
+// TILT LABYRINTH (IMU 2-Axis Ball Maze — 9 Numbered Holes)
+// ============================================================================
+uint8_t currentLabTargetHole(const BombConfig& cfg, uint8_t strikes) {
+  const int base = static_cast<int>(cfg.labyrinth.baseHole);
+  if (cfg.difficulty.labStrikeParityTwist && ((strikes % 2) == 1)) {
+    return static_cast<uint8_t>((base % 9) + 1);
+  }
+  return cfg.labyrinth.baseHole;
+}
+
+LabyrinthState createLabyrinthState(const BombConfig& cfg) {
+  (void)cfg;
+  return LabyrinthState{};
+}
+
+PuzzleResult updateLabyrinthPuzzle(LabyrinthState& st, const BombInputs& inp, BombOutputs& out, const BombConfig& cfg, uint8_t strikes, uint32_t dtMs, bool active) {
+  const float dtS = static_cast<float>(dtMs) / 1000.0f;
+  const uint8_t boardId = cfg.labyrinth.boardId & 0x03;
+  const LabBoardDef& board = LAB_BOARDS[boardId];
+  const uint8_t targetHole = currentLabTargetHole(cfg, strikes);
+
+  auto emit = [&]() {
+    out.coreDisplay.labBallX = st.x;
+    out.coreDisplay.labBallY = st.y;
+    out.coreDisplay.labDropHoleIdx = st.dropHoleIdx;
+    out.coreDisplay.labDropMs = st.dropMs;
+    out.coreDisplay.labResetFlashMs = st.resetFlashMs;
+    out.coreDisplay.labSolved = st.solved;
+    out.coreDisplay.labTargetHole = targetHole;
+    out.coreDisplay.labBoardId = boardId;
+  };
+
+  if (st.resetFlashMs > 0) st.resetFlashMs = (st.resetFlashMs > dtMs) ? (st.resetFlashMs - dtMs) : 0;
+  if (!active || st.solved) {
+    emit();
+    return {};
+  }
+
+  if (st.dropHoleIdx >= 0) {
+    st.dropMs += dtMs;
+    if (st.dropMs >= LAB_DROP_ANIM_MS) {
+      const LabHoleDef& hole = LAB_HOLES[st.dropHoleIdx];
+      if (hole.n == targetHole) {
+        st.solved = true;
+        emit();
+        return { true, false, false };
+      }
+      st.x = LAB_START_X;
+      st.y = LAB_START_Y;
+      st.vx = 0.0f;
+      st.vy = 0.0f;
+      st.dropHoleIdx = -1;
+      st.dropMs = 0;
+      st.resetFlashMs = 900;
+      setFault(out, "WRONG CONDUIT");
+      emit();
+      return { false, true, false };
+    }
+    emit();
+    return {};
+  }
+
+  float pitch = inp.tiltPitchDeg;
+  float roll  = inp.tiltRollDeg;
+  if (pitch < -LAB_MAX_TILT_DEG) pitch = -LAB_MAX_TILT_DEG;
+  if (pitch >  LAB_MAX_TILT_DEG) pitch =  LAB_MAX_TILT_DEG;
+  if (roll  < -LAB_MAX_TILT_DEG) roll  = -LAB_MAX_TILT_DEG;
+  if (roll  >  LAB_MAX_TILT_DEG) roll  =  LAB_MAX_TILT_DEG;
+
+  constexpr float DEG2RAD = 3.14159265f / 180.0f;
+  st.vx += std::sin(roll  * DEG2RAD) * LAB_ACCEL_PX_S2 * dtS;
+  st.vy += std::sin(pitch * DEG2RAD) * LAB_ACCEL_PX_S2 * dtS;
+
+  float damp = 1.0f - LAB_FRICTION_PER_S * dtS;
+  if (damp < 0.0f) damp = 0.0f;
+  st.vx *= damp;
+  st.vy *= damp;
+  float speed = std::sqrt(st.vx * st.vx + st.vy * st.vy);
+  if (speed > LAB_MAX_SPEED_PX_S) {
+    const float s = LAB_MAX_SPEED_PX_S / speed;
+    st.vx *= s;
+    st.vy *= s;
+    speed = LAB_MAX_SPEED_PX_S;
+  }
+
+  st.x += st.vx * dtS;
+  st.y += st.vy * dtS;
+
+  bool bumped = false;
+  if (st.x < LAB_FIELD_X + LAB_BALL_R)               { st.x = LAB_FIELD_X + LAB_BALL_R;               st.vx = -st.vx * LAB_BOUNCE_REST; bumped = true; }
+  if (st.x > LAB_FIELD_X + LAB_FIELD_W - LAB_BALL_R) { st.x = LAB_FIELD_X + LAB_FIELD_W - LAB_BALL_R; st.vx = -st.vx * LAB_BOUNCE_REST; bumped = true; }
+  if (st.y < LAB_FIELD_Y + LAB_BALL_R)               { st.y = LAB_FIELD_Y + LAB_BALL_R;               st.vy = -st.vy * LAB_BOUNCE_REST; bumped = true; }
+  if (st.y > LAB_FIELD_Y + LAB_FIELD_H - LAB_BALL_R) { st.y = LAB_FIELD_Y + LAB_FIELD_H - LAB_BALL_R; st.vy = -st.vy * LAB_BOUNCE_REST; bumped = true; }
+
+  for (uint8_t wi = 0; wi < board.wallCount; ++wi) {
+    const LabWallDef& w = board.walls[wi];
+    const float cx = (st.x < w.x) ? w.x : ((st.x > w.x + w.w) ? (w.x + w.w) : st.x);
+    const float cy = (st.y < w.y) ? w.y : ((st.y > w.y + w.h) ? (w.y + w.h) : st.y);
+    const float dx = st.x - cx;
+    const float dy = st.y - cy;
+    const float d2 = dx * dx + dy * dy;
+    if (d2 >= LAB_BALL_R * LAB_BALL_R) continue;
+    if (d2 < 1e-6f) {
+      const float mL = st.x - w.x, mR = (w.x + w.w) - st.x;
+      const float mT = st.y - w.y, mB = (w.y + w.h) - st.y;
+      const float m = std::fmin(std::fmin(mL, mR), std::fmin(mT, mB));
+      if (m == mL)      st.x = w.x - LAB_BALL_R;
+      else if (m == mR) st.x = w.x + w.w + LAB_BALL_R;
+      else if (m == mT) st.y = w.y - LAB_BALL_R;
+      else              st.y = w.y + w.h + LAB_BALL_R;
+      continue;
+    }
+    const float d = std::sqrt(d2);
+    const float push = LAB_BALL_R - d;
+    st.x += (dx / d) * push;
+    st.y += (dy / d) * push;
+    if (std::fabs(dx) >= std::fabs(dy)) st.vx = -st.vx * LAB_BOUNCE_REST;
+    else                                st.vy = -st.vy * LAB_BOUNCE_REST;
+    bumped = true;
+  }
+
+  if (bumped && speed > 70.0f) {
+    out.soundCue = SoundEffect::DETENT;
+    out.hapticCue = HapticEffect::DETENT_TICK;
+  }
+
+  for (int i = 0; i < 9; ++i) {
+    const float dx = st.x - LAB_HOLES[i].x;
+    const float dy = st.y - LAB_HOLES[i].y;
+    if ((dx * dx + dy * dy) <= (LAB_HOLE_R - 3.0f) * (LAB_HOLE_R - 3.0f) && speed <= LAB_CAPTURE_SPEED_PX_S) {
+      st.dropHoleIdx = static_cast<int8_t>(i);
+      st.dropMs = 0;
+      st.vx = 0.0f;
+      st.vy = 0.0f;
+      out.soundCue = SoundEffect::RELAY_SOFT;
+      out.hapticCue = HapticEffect::BUTTON_TAP;
+      emit();
+      return { false, false, true };
+    }
+  }
+
+  emit();
+  return {};
+}
+
+// ============================================================================
+// PING-PONG SLIDERS (3 Vertical Touchscreen Tracks, Zones 1..5)
+// ============================================================================
+SliderState createSliderState(const BombConfig& cfg) {
+  SliderState st = {};
+  for (int i = 0; i < 3; ++i) {
+    st.targets[i] = cfg.sliderDigits[i];
+    st.btnOrder[i] = cfg.sliderBtnOrder[i];
+  }
+  return st;
+}
+
+PuzzleResult updateSliderPuzzle(SliderState& st, const BombInputs& inp, BombOutputs& out, const DifficultyConfig& diff, uint32_t dtMs, bool active) {
+  auto emit = [&]() {
+    for (int i = 0; i < 3; ++i) {
+      out.coreDisplay.sliderPosNorm[i] = st.posNorm[i];
+      out.coreDisplay.sliderLocked[i] = st.locked[i];
+      out.coreDisplay.sliderFlashMs[i] = st.flashMs[i];
+      out.coreDisplay.sliderFlashType[i] = st.flashType[i];
+      out.coreDisplay.sliderTargets[i] = st.targets[i];
+      out.coreDisplay.sliderBtnColor[i] = st.btnOrder[i];
+    }
+  };
+
+  if (st.solved || !active) {
+    emit();
+    return {};
+  }
+
+  for (int t = 0; t < 3; ++t) {
+    if (st.flashMs[t] > 0) st.flashMs[t] = (st.flashMs[t] > dtMs) ? (st.flashMs[t] - dtMs) : 0;
+    // Keep unlocked shuffled Simon R/Y/B button LEDs lit to signal active tracks!
+    out.simonLed[st.btnOrder[t] % 3] = st.locked[t] ? 0.12f : 0.85f;
+  }
+
+  constexpr float MARKER_HALF = 5.0f;
+  constexpr float TRAVEL_PX = static_cast<float>(SLIDER_BOT_Y - SLIDER_TOP_Y) - MARKER_HALF * 2.0f;
+  const float dtS = static_cast<float>(dtMs) / 1000.0f;
+  for (int t = 0; t < 3; ++t) {
+    if (st.locked[t]) continue;
+    const float dy = (diff.sliderSpeed * SLIDER_SPEED_MULTS[t] * dtS) / TRAVEL_PX;
+    if (st.dirUp[t]) {
+      st.posNorm[t] -= dy;
+      if (st.posNorm[t] <= 0.0f) { st.posNorm[t] = 0.0f; st.dirUp[t] = false; }
+    } else {
+      st.posNorm[t] += dy;
+      if (st.posNorm[t] >= 1.0f) { st.posNorm[t] = 1.0f; st.dirUp[t] = true; }
+    }
+  }
+
+  // Shuffled physical Simon buttons (btnIdx = st.btnOrder[t]) lock each track in!
+  for (int t = 0; t < 3; ++t) {
+    const uint8_t btnIdx = st.btnOrder[t] % 3;
+    if (st.locked[t] || !inp.simonBtnPressed[btnIdx]) continue;
+    const float y = static_cast<float>(SLIDER_TOP_Y) + MARKER_HALF + st.posNorm[t] * TRAVEL_PX;
+    const float zoneH = static_cast<float>(SLIDER_BOT_Y - SLIDER_TOP_Y) / static_cast<float>(SLIDER_ZONES);
+    int zone = static_cast<int>(std::ceil((y - static_cast<float>(SLIDER_TOP_Y)) / zoneH));
+    if (zone < 1) zone = 1;
+    if (zone > SLIDER_ZONES) zone = SLIDER_ZONES;
+    if (static_cast<uint8_t>(zone) == st.targets[t]) {
+      st.locked[t] = true;
+      st.flashMs[t] = 600;
+      st.flashType[t] = 1;
+      out.simonLed[btnIdx] = 0.12f;
+      out.soundCue = SoundEffect::KEY_BEEP;
+      out.hapticCue = HapticEffect::BUTTON_TAP;
+      if (st.locked[0] && st.locked[1] && st.locked[2]) {
+        st.solved = true;
+        emit();
+        return { true, false, false };
+      }
+      emit();
+      return { false, false, true };
+    }
+    st.flashMs[t] = 600;
+    st.flashType[t] = 2;
+    setFault(out, "BRAKE MISALIGNED");
+    emit();
+    return { false, true, false };
+  }
+
+  emit();
+  return {};
+}
+
+// ============================================================================
+// EGYPTIAN HIEROGLYPH SIMON (2x2 Touchscreen Grid, 3 Cartouche Sets)
+// ============================================================================
+HieroSimonState createHieroSimonState(const BombConfig& cfg) {
+  HieroSimonState st = {};
+  st.setId = cfg.hieroSetId;
+  for (int i = 0; i < 4; ++i) st.tileOrder[i] = cfg.hieroTileOrder[i];
+  for (int i = 0; i < 6; ++i) st.sequence[i] = cfg.hieroSequence[i];
+  st.stage = cfg.hieroStartStage;
+  st.maxStage = cfg.hieroMaxStage;
+  st.useSerMap = cfg.hieroUseSerMap;
+  st.reverseOrder = cfg.hieroReverse;
+  st.serOn = (cfg.featureMask & FEATURE_SER) != 0;
+  return st;
+}
+
+PuzzleResult updateHieroSimonPuzzle(HieroSimonState& st, const BombInputs& inp, BombOutputs& out, const DifficultyConfig& diff, uint32_t dtMs, bool active) {
+  const HieroSetDef& hset = HIERO_SETS[st.setId % 3];
+  auto emit = [&](int8_t litTile, uint8_t litMode) {
+    out.coreDisplay.hieroSetId = st.setId;
+    for (int i = 0; i < 4; ++i) out.coreDisplay.hieroTileGlyph[i] = hset.glyphs[st.tileOrder[i] & 0x03];
+    out.coreDisplay.hieroLitTile = litTile;
+    out.coreDisplay.hieroLitMode = litMode;
+    out.coreDisplay.hieroStage = st.stage;
+    out.coreDisplay.hieroMaxStage = st.maxStage;
+  };
+
+  if (st.solved || !active) {
+    emit(-1, 0);
+    return {};
+  }
+
+  if (st.feedbackMs > 0) {
+    st.feedbackMs = (st.feedbackMs > dtMs) ? (st.feedbackMs - dtMs) : 0;
+  }
+
+  // Handle 2x2 touchscreen tile tap
+  if (inp.coreTouchTapped) {
+    int8_t tappedTile = -1;
+    if (inp.coreTouchY >= 40 && inp.coreTouchY <= 234 && inp.coreTouchX >= 8 && inp.coreTouchX <= 312) {
+      const int col = (inp.coreTouchX >= 160) ? 1 : 0;
+      const int row = (inp.coreTouchY >= 137) ? 1 : 0;
+      tappedTile = static_cast<int8_t>(row * 2 + col);
+    }
+    if (tappedTile >= 0) {
+      st.idleMs = 0;
+      const uint8_t seqPos = st.reverseOrder ? static_cast<uint8_t>(st.stage - 1 - st.inputIdx) : st.inputIdx;
+      const uint8_t flashedInSet = st.sequence[seqPos] & 0x03;
+      const bool useB = st.useSerMap && st.serOn;
+      const uint8_t expectedInSet = useB ? hset.mapB[flashedInSet] : hset.mapA[flashedInSet];
+      const uint8_t tappedInSet = st.tileOrder[tappedTile] & 0x03;
+
+      st.feedbackTile = tappedTile;
+      st.feedbackMs = 280;
+      constexpr SoundEffect tileSfx[4] = { SoundEffect::SIMON_R, SoundEffect::SIMON_Y, SoundEffect::SIMON_B, SoundEffect::KEY_BEEP };
+      out.soundCue = tileSfx[tappedTile];
+
+      if (tappedInSet == expectedInSet) {
+        st.feedbackMode = 1; // green
+        st.inputIdx++;
+        if (st.inputIdx >= st.stage) {
+          if (st.stage >= st.maxStage) {
+            st.solved = true;
+            emit(tappedTile, 1);
+            return { true, false, false };
+          }
+          st.stage++;
+          st.inputIdx = 0;
+          st.flashIdx = 0;
+          st.flashLit = false;
+          st.flashTimerMs = 850;
+          emit(tappedTile, 1);
+          return { false, false, true };
+        }
+      } else {
+        st.feedbackMode = 2; // red
+        st.inputIdx = 0;
+        st.flashIdx = 0;
+        st.flashLit = false;
+        st.flashTimerMs = 1000;
+        setFault(out, "CARTOUCHE FAULT");
+        emit(tappedTile, 2);
+        return { false, true, false };
+      }
+    }
+  }
+
+  // Flash playback when no active tap feedback
+  int8_t litTile = (st.feedbackMs > 0) ? st.feedbackTile : -1;
+  uint8_t litMode = (st.feedbackMs > 0) ? st.feedbackMode : 0;
+
+  if (st.feedbackMs == 0) {
+    st.idleMs += dtMs;
+    if (st.inputIdx == 0 || st.idleMs > 3000) {
+      st.flashTimerMs -= static_cast<int32_t>(dtMs);
+      if (st.flashTimerMs <= 0) {
+        if (!st.flashLit) {
+          if (st.flashIdx < st.stage) {
+            st.flashLit = true;
+            st.flashTimerMs = static_cast<int32_t>(diff.simonFlashOnMs);
+          } else {
+            st.flashIdx = 0;
+            st.flashTimerMs = static_cast<int32_t>(SIMON_REPEAT_PAUSE_MS);
+          }
+        } else {
+          st.flashLit = false;
+          st.flashIdx++;
+          st.flashTimerMs = static_cast<int32_t>(diff.simonFlashGapMs);
+        }
+      }
+      if (st.flashLit && st.flashIdx < st.stage) {
+        const uint8_t targetInSet = st.sequence[st.flashIdx] & 0x03;
+        for (int t = 0; t < 4; ++t) {
+          if (st.tileOrder[t] == targetInSet) { litTile = static_cast<int8_t>(t); break; }
+        }
+        litMode = 0;
+      }
+    }
+  }
+
+  emit(litTile, litMode);
   return {};
 }
 

@@ -55,6 +55,14 @@ struct DifficultyConfig {
 
   VoiceLevel  voiceLevel        = VoiceLevel::STANDARD;
 
+  // Labyrinth (IMU tilt ball maze)
+  bool        labUseFlags          = true;
+  bool        labStrikeParityTwist = false;
+
+  // Sliders (3 ping-pong touch tracks)
+  bool        slidersUseFlags      = true;
+  float       sliderSpeed          = 52.0f;
+
   // Derived capability helpers (keeps puzzle logic crisp)
   constexpr bool patchAllowErrata()      const { return patchLevel == PatchLevel::FULL_ERRATA; }
   constexpr bool patchAlwaysLeaveProbe() const { return patchLevel == PatchLevel::BASIC; }
@@ -99,6 +107,10 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.stroopRounds       = 3;
       c.stroopLevel        = StroopLevel::DIGITS_ONLY;
       c.voiceLevel         = VoiceLevel::OFF;
+      c.labUseFlags        = false;
+      c.labStrikeParityTwist = false;
+      c.slidersUseFlags    = false;
+      c.sliderSpeed        = 34.0f;
       break;
 
     case DifficultyId::NORMAL:
@@ -126,6 +138,10 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.stroopRounds       = 4;
       c.stroopLevel        = StroopLevel::STANDARD;
       c.voiceLevel         = VoiceLevel::STANDARD;
+      c.labUseFlags        = true;
+      c.labStrikeParityTwist = false;
+      c.slidersUseFlags    = true;
+      c.sliderSpeed        = 52.0f;
       break;
 
     case DifficultyId::HARD:
@@ -153,6 +169,10 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.stroopRounds       = 5;
       c.stroopLevel        = StroopLevel::HARD_PAR_MIRROR;
       c.voiceLevel         = VoiceLevel::USB_REVERSE;
+      c.labUseFlags        = true;
+      c.labStrikeParityTwist = true;
+      c.slidersUseFlags    = true;
+      c.sliderSpeed        = 74.0f;
       break;
   }
   return c;
@@ -181,12 +201,15 @@ enum class GamePhase : uint8_t {
 };
 
 enum class StageId : uint8_t {
-  PATCH     = 0,
-  SIMON     = 1,
-  SAFE      = 2,
-  MORSE     = 3,
-  KEYPAD    = 4,
-  VOICE_PIN = 5,
+  PATCH       = 0,
+  SIMON       = 1,
+  SAFE        = 2,
+  LABYRINTH   = 3,
+  MORSE       = 4,
+  SLIDERS     = 5,
+  KEYPAD      = 6,
+  VOICE_PIN   = 7,
+  HIERO_SIMON = 8,
 };
 
 enum class HapticEffect : uint8_t {
@@ -384,6 +407,62 @@ inline const char* morseCodeForChar(char ch) {
   }
 }
 
+struct LabHoleDef { uint8_t n; float x; float y; };
+struct LabWallDef { float x; float y; float w; float h; };
+struct LabBoardDef { char code; uint8_t wallCount; LabWallDef walls[4]; };
+
+constexpr float LAB_FIELD_X = 8.0f;
+constexpr float LAB_FIELD_Y = 40.0f;
+constexpr float LAB_FIELD_W = 304.0f;
+constexpr float LAB_FIELD_H = 192.0f;
+constexpr float LAB_BALL_R  = 7.0f;
+constexpr float LAB_HOLE_R  = 11.0f;
+constexpr float LAB_START_X = 18.0f;
+constexpr float LAB_START_Y = 118.0f;
+constexpr float LAB_ACCEL_PX_S2 = 1000.0f;
+constexpr float LAB_MAX_TILT_DEG = 30.0f;
+constexpr float LAB_MAX_SPEED_PX_S = 250.0f;
+constexpr float LAB_FRICTION_PER_S = 1.9f;
+constexpr float LAB_BOUNCE_REST = 0.42f;
+constexpr float LAB_CAPTURE_SPEED_PX_S = 260.0f;
+constexpr uint32_t LAB_DROP_ANIM_MS = 520;
+constexpr uint8_t LAB_COURSE_BASE_HOLE[4] = { 3, 7, 1, 5 }; // MK2=A..MK5=D
+
+constexpr LabHoleDef LAB_HOLES[9] = {
+  { 1,  48.0f,  70.0f }, { 2, 160.0f,  58.0f }, { 3, 268.0f,  72.0f },
+  { 4,  86.0f, 138.0f }, { 5, 198.0f, 132.0f }, { 6, 280.0f, 140.0f },
+  { 7,  56.0f, 206.0f }, { 8, 166.0f, 200.0f }, { 9, 262.0f, 202.0f },
+};
+
+constexpr LabBoardDef LAB_BOARDS[4] = {
+  { 'A', 4, { {136, 40, 7, 74}, {136, 162, 7, 70}, {224, 122, 7, 110}, { 60, 100, 7, 60} } },
+  { 'B', 3, { {128, 40, 7, 96}, {128, 180, 7, 52}, {220, 116, 66, 7},  {  0,   0, 0,  0} } },
+  { 'C', 4, { { 70, 96, 90, 7}, {218,  40, 7, 96}, {218, 160, 7, 72},  {130, 168, 7, 64} } },
+  { 'D', 4, { {104, 40, 7, 90}, {104, 170, 7, 62}, {190, 108, 110, 7}, {236,  40, 7, 36} } },
+};
+
+constexpr int SLIDER_TRACK_W = 52;
+constexpr int SLIDER_TOP_Y = 44;
+constexpr int SLIDER_BOT_Y = 228;
+constexpr int SLIDER_ZONES = 5;
+constexpr int SLIDER_TOUCH_MARGIN_PX = 14;
+constexpr float SLIDER_SPEED_MULTS[3] = { 0.82f, 1.0f, 1.22f };
+
+// Egyptian Hieroglyph Simon (2x2 touchscreen grid, 3 cartouche sets of 4 distinct glyphs)
+// Glyph indices match HIERO_BMPS[0..11] in src/hal/hiero_bitmaps.h
+struct HieroSetDef {
+  const char* name;
+  uint8_t glyphs[4]; // Indices into HIERO_BMPS[0..11]
+  uint8_t mapA[4];   // Bijection: flashed slot-in-set -> tap slot-in-set (Col A)
+  uint8_t mapB[4];   // Bijection: flashed slot-in-set -> tap slot-in-set (Col B, SER+)
+};
+
+constexpr HieroSetDef HIERO_SETS[3] = {
+  { "SUN",    { 0, 4,  6, 10 }, { 2, 3, 1, 0 }, { 3, 2, 0, 1 } },
+  { "RIVER",  { 1, 2,  7, 11 }, { 1, 3, 0, 2 }, { 2, 0, 3, 1 } },
+  { "TEMPLE", { 3, 5,  8,  9 }, { 3, 2, 1, 0 }, { 1, 3, 0, 2 } },
+};
+
 // ============================================================================
 // Deterministic 32-bit xorshift32 PRNG (bit-exact with sim/core/rng.js)
 // ============================================================================
@@ -421,6 +500,13 @@ struct BombInputs {
   // BMI270 IMU
   float tiltDeg = 0.0f;
   float angularRateDegS = 0.0f;
+  float tiltPitchDeg = 0.0f; // Forward/back tilt for Labyrinth (+Y = down screen)
+  float tiltRollDeg  = 0.0f; // Left/right tilt for Labyrinth (+X = right screen)
+
+  // CoreS3 touchscreen tap (for Sliders)
+  bool coreTouchTapped = false;
+  int16_t coreTouchX = 0;
+  int16_t coreTouchY = 0;
 
   // 3x Simon LED Buttons (EXT.IO2 0x46 IO0..2)
   bool simonBtnDown[3] = { false, false, false };
@@ -451,6 +537,7 @@ struct BombInputs {
     hasPatchRemoved = false;
     morseQuickTap = false;
     keypadKeyPressed = 0;
+    coreTouchTapped = false;
   }
 };
 
@@ -509,6 +596,32 @@ struct CoreDisplayState {
   bool voiceSpeaking = false;
   char voiceEntered[5] = {};
   uint8_t voiceEnteredLen = 0;
+
+  // Tilt Labyrinth (IMU ball maze)
+  float labBallX = LAB_START_X;
+  float labBallY = LAB_START_Y;
+  int8_t labDropHoleIdx = -1;
+  uint32_t labDropMs = 0;
+  uint32_t labResetFlashMs = 0;
+  uint8_t labBoardId = 0;
+  uint8_t labTargetHole = 1;
+  bool labSolved = false;
+
+  // Ping-Pong Sliders (3 touchscreen tracks)
+  float sliderPosNorm[3] = { 0.22f, 0.55f, 0.86f };
+  bool sliderLocked[3] = { false, false, false };
+  uint32_t sliderFlashMs[3] = { 0, 0, 0 };
+  uint8_t sliderFlashType[3] = { 0, 0, 0 }; // 1=lock green, 2=miss red
+  uint8_t sliderTargets[3] = { 1, 1, 1 };
+  uint8_t sliderBtnColor[3] = { 0, 1, 2 }; // Shuffled button idx (0=RED, 1=YEL, 2=BLU) per track
+
+  // Egyptian Hieroglyph Simon (2x2 touch grid)
+  uint8_t hieroSetId = 0;
+  uint8_t hieroTileGlyph[4] = { 0, 4, 6, 10 }; // HIERO_BMPS index drawn in each 2x2 cell
+  int8_t  hieroLitTile = -1;                   // 0..3 while flashing or tapped, -1 idle
+  uint8_t hieroLitMode = 0;                    // 0=gold flash, 1=green ok, 2=red strike
+  uint8_t hieroStage = 1;
+  uint8_t hieroMaxStage = 3;
 };
 
 struct BombOutputs {

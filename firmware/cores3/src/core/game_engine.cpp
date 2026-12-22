@@ -24,7 +24,6 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   }
 
   phase = GamePhase::ARMED_CLOSED;
-  stage = skipPatchStage ? StageId::SIMON : StageId::PATCH;
   remainingMs = config.difficulty.initialTimeMs;
   strikes = 0;
   transitionMs = 0;
@@ -38,26 +37,51 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   if (skipPatchStage) patch.solved = true;
   simon    = createSimonState(config);
   safe     = createSafeState(config);
+  lab      = createLabyrinthState(config);
   morse    = createMorseState(config);
+  sliders  = createSliderState(config);
+  hiero    = createHieroSimonState(config);
   keypad   = createKeypadState(config);
   voicePin = createVoicePinState(config);
+
+  // Build & Fisher-Yates shuffle the stage order per bomb seed!
+  stageCount = 0;
+  if (!skipPatchStage) stageOrder[stageCount++] = StageId::PATCH;
+  stageOrder[stageCount++] = StageId::SIMON;
+  stageOrder[stageCount++] = StageId::SAFE;
+  stageOrder[stageCount++] = StageId::LABYRINTH;
+  stageOrder[stageCount++] = StageId::MORSE;
+  stageOrder[stageCount++] = StageId::SLIDERS;
+  stageOrder[stageCount++] = StageId::KEYPAD;
+  stageOrder[stageCount++] = StageId::HIERO_SIMON;
+  if (config.voicePin.enabled) stageOrder[stageCount++] = StageId::VOICE_PIN;
+
+  XorShift32 orderRng(config.seed ^ 0xA5A51234u);
+  for (int i = static_cast<int>(stageCount) - 1; i > 0; --i) {
+    const int j = static_cast<int>(orderRng.range(0, static_cast<uint32_t>(i + 1)));
+    StageId tmp = stageOrder[i];
+    stageOrder[i] = stageOrder[j];
+    stageOrder[j] = tmp;
+  }
+  stageIdx = 0;
+  stage = stageOrder[0];
 }
 
 void GameEngine::jumpToStage(StageId targetStage) {
   if (phase == GamePhase::ARMED_CLOSED || phase == GamePhase::BOOT_FAULT) phase = GamePhase::RUNNING;
   stage = targetStage;
-  const uint8_t t = static_cast<uint8_t>(targetStage);
-  patch.solved = t > 0;
-  simon.solved = t > 1;
-  safe.solved  = t > 2;
-  morse.solved = t > 3;
+  for (uint8_t i = 0; i < stageCount; ++i) {
+    if (stageOrder[i] == targetStage) { stageIdx = i; break; }
+  }
   morse.rawLen = 0;
   morse.rawBuffer[0] = '\0';
   morse.wasDown = false;
   morse.pressMs = 0;
   morse.releaseMs = 0;
-  keypad.solved = t > 4;
   keypad.roundIdx = 0;
+  lab = createLabyrinthState(config);
+  sliders = createSliderState(config);
+  hiero = createHieroSimonState(config);
   voicePin = createVoicePinState(config);
   transitionMs = 220;
 }
@@ -183,25 +207,36 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   bool stageSolved = false;
   bool softRelay = false;
 
-  // 1. Always-On Nitroglycerine Guard (Pixels 5..14)
-  if (updateImuGuard(imu, inp, out, diff, dtMs)) {
-    anyStrike = true;
-    std::strncpy(out.coreDisplay.faultText, "NITRO AGITATION", sizeof(out.coreDisplay.faultText) - 1);
+  // 1. Always-On Nitroglycerine Guard (Pixels 5..14; paused during Labyrinth so players can tilt freely!)
+  if (stage == StageId::LABYRINTH) {
+    imu.heat = 0.0f;
+    imu.warningActive = false;
+    imu.strikeTriggered = false;
+    for (int k = 5; k < 15; ++k) out.stripRgb[k] = { 2, 2, 3 };
+    out.bottomOled.visible = true;
+  } else {
+    if (updateImuGuard(imu, inp, out, diff, dtMs)) {
+      anyStrike = true;
+      std::strncpy(out.coreDisplay.faultText, "NITRO AGITATION", sizeof(out.coreDisplay.faultText) - 1);
+    }
+    out.bottomOled.visible = imu.oledReadable;
   }
-  out.bottomOled.visible = imu.oledReadable;
 
-  // 2. Active Sequential Stage
+  // 2. Active Stage (randomized per bomb seed!)
   const bool inTrans = transitionMs > 0;
-  const PuzzleResult rPatch  = updatePatchPuzzle(patch, inp, out, !inTrans && stage == StageId::PATCH);
-  const PuzzleResult rSimon  = updateSimonPuzzle(simon, inp, out, strikes, diff, dtMs, !inTrans && stage == StageId::SIMON);
-  const PuzzleResult rSafe   = updateSafePuzzle(safe, inp, out, dtMs, !inTrans && stage == StageId::SAFE);
-  const PuzzleResult rMorse  = updateMorsePuzzle(morse, inp, out, dtMs, !inTrans && stage == StageId::MORSE);
-  const PuzzleResult rKeypad = updateKeypadPuzzle(keypad, inp, out, !inTrans && stage == StageId::KEYPAD);
-  const PuzzleResult rVoice  = updateVoicePinPuzzle(voicePin, inp, out, dtMs, !inTrans && stage == StageId::VOICE_PIN);
+  const PuzzleResult rPatch   = updatePatchPuzzle(patch, inp, out, !inTrans && stage == StageId::PATCH);
+  const PuzzleResult rSimon   = updateSimonPuzzle(simon, inp, out, strikes, diff, dtMs, !inTrans && stage == StageId::SIMON);
+  const PuzzleResult rSafe    = updateSafePuzzle(safe, inp, out, dtMs, !inTrans && stage == StageId::SAFE);
+  const PuzzleResult rLab     = updateLabyrinthPuzzle(lab, inp, out, config, strikes, dtMs, !inTrans && stage == StageId::LABYRINTH);
+  const PuzzleResult rMorse   = updateMorsePuzzle(morse, inp, out, dtMs, !inTrans && stage == StageId::MORSE);
+  const PuzzleResult rSliders = updateSliderPuzzle(sliders, inp, out, diff, dtMs, !inTrans && stage == StageId::SLIDERS);
+  const PuzzleResult rKeypad  = updateKeypadPuzzle(keypad, inp, out, !inTrans && stage == StageId::KEYPAD);
+  const PuzzleResult rHiero   = updateHieroSimonPuzzle(hiero, inp, out, diff, dtMs, !inTrans && stage == StageId::HIERO_SIMON);
+  const PuzzleResult rVoice   = updateVoicePinPuzzle(voicePin, inp, out, dtMs, !inTrans && stage == StageId::VOICE_PIN);
 
-  if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rKeypad.softRelay || rVoice.softRelay) softRelay = true;
-  if (rPatch.strike || rSimon.strike || rSafe.strike || rMorse.strike || rKeypad.strike || rVoice.strike) anyStrike = true;
-  if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rMorse.solvedNow || rKeypad.solvedNow || rVoice.solvedNow) stageSolved = true;
+  if (rPatch.softRelay || rSimon.softRelay || rSafe.softRelay || rLab.softRelay || rSliders.softRelay || rKeypad.softRelay || rHiero.softRelay || rVoice.softRelay) softRelay = true;
+  if (rPatch.strike || rSimon.strike || rSafe.strike || rLab.strike || rMorse.strike || rSliders.strike || rKeypad.strike || rHiero.strike || rVoice.strike) anyStrike = true;
+  if (rPatch.solvedNow || rSimon.solvedNow || rSafe.solvedNow || rLab.solvedNow || rMorse.solvedNow || rSliders.solvedNow || rKeypad.solvedNow || rHiero.solvedNow || rVoice.solvedNow) stageSolved = true;
 
   // 3. Strike / Stage Transition Cues
   if (anyStrike) {
@@ -212,9 +247,9 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
     out.hapticCue = HapticEffect::STRIKE;
     out.soundCue = SoundEffect::STRIKE;
   } else if (stageSolved) {
-    const StageId finalStage = config.voicePin.enabled ? StageId::VOICE_PIN : StageId::KEYPAD;
-    if (stage < finalStage) {
-      stage = static_cast<StageId>(static_cast<uint8_t>(stage) + 1);
+    if (stageIdx + 1 < stageCount) {
+      stageIdx++;
+      stage = stageOrder[stageIdx];
       transitionMs = STAGE_TRANSITION_MS;
       out.coreDisplay.stage = stage;
       out.coreDisplay.transitionMs = transitionMs;

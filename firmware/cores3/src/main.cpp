@@ -12,10 +12,9 @@ static bomb::BombOutputs out;
 static uint32_t lastTickMs = 0;
 static bool diagMode = false;
 static bool prevGameTouch = false;
-static uint8_t gameTapCount = 0;
-static uint32_t lastGameTapMs = 0;
 
 // Secret 3-digit keypad admin codes (work anytime in normal mode, zero Voice PIN collisions!)
+//   000 -> Enter DIAG mode
 //   911 -> Restart (fresh seed, keep difficulty)
 //   111 -> Switch to EASY & restart
 //   222 -> Switch to NORMAL & restart
@@ -39,13 +38,22 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
     adminKeyBuf[1] ? adminKeyBuf[1] : '-',
     adminKeyBuf[2] ? adminKeyBuf[2] : '-');
 
+  const bool is000 = (adminKeyBuf[0] == '0' && adminKeyBuf[1] == '0' && adminKeyBuf[2] == '0');
   const bool is911 = (adminKeyBuf[0] == '9' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
   const bool is111 = (adminKeyBuf[0] == '1' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
   const bool is222 = (adminKeyBuf[0] == '2' && adminKeyBuf[1] == '2' && adminKeyBuf[2] == '2');
   const bool is333 = (adminKeyBuf[0] == '3' && adminKeyBuf[1] == '3' && adminKeyBuf[2] == '3');
-  if (!is911 && !is111 && !is222 && !is333) return false;
+  if (!is000 && !is911 && !is111 && !is222 && !is333) return false;
 
   adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
+  if (is000) {
+    diagMode = true;
+    M5.Speaker.tone(1200, 60);
+    hal.diagEnter();
+    lastTickMs = millis();
+    Serial.println("[DIAG] Entered via keypad code 000!");
+    return true;
+  }
   bomb::DifficultyId newDiff = static_cast<bomb::DifficultyId>(engine.config.difficulty.id);
   const char* msg = "RESTARTING";
   uint16_t toneHz = 880;
@@ -86,7 +94,8 @@ static void printHelp() {
   Serial.println("  CAL               Re-zero BMI270 gyro + upright tilt & reset peak gyro");
   Serial.println("  KEYRESET          Power-cycle Port A 5V rail to re-zero 12-key capacitive keypad");
   Serial.println("  BAT / STATUS      Print battery level/voltage/charging + game status");
-  Serial.println("  DIFF 0..2 / STAGE 0..5   Normal game debug commands");
+  Serial.println("  DIFF 0..2 / STAGE <name|0..8>  Jump to PATCH|SIMON|SAFE|LAB|MORSE|SLIDERS|STROOP|VOICE|HIERO");
+  Serial.println("  ORDER             Print the current randomized stage sequence");
   Serial.println("===================================================================\n");
 }
 
@@ -215,10 +224,39 @@ static void handleSerialDebug() {
     int d = line.substring(5).toInt();
     engine.reset(engine.config.seed, static_cast<bomb::DifficultyId>(constrain(d, 0, 2)));
     Serial.printf("[DBG] Difficulty -> %s\n", engine.config.difficulty.name);
+  } else if (line == "ORDER") {
+    static constexpr const char* SNAMES[9] = { "PATCH", "SIMON", "SAFE", "LAB", "MORSE", "SLIDERS", "STROOP", "VOICE", "HIERO" };
+    Serial.print("[DBG] Stage order: ");
+    for (uint8_t i = 0; i < engine.stageCount; ++i) {
+      if (i > 0) Serial.print(" -> ");
+      const uint8_t id = static_cast<uint8_t>(engine.stageOrder[i]);
+      if (i == engine.stageIdx) Serial.print("[");
+      Serial.print(id < 9 ? SNAMES[id] : "?");
+      if (i == engine.stageIdx) Serial.print("]");
+    }
+    Serial.println();
   } else if (line.startsWith("STAGE ")) {
-    int s = line.substring(6).toInt();
-    engine.jumpToStage(static_cast<bomb::StageId>(constrain(s, 0, 5)));
-    Serial.printf("[DBG] Jumped to stage %d\n", s);
+    String arg = line.substring(6);
+    arg.trim();
+    int s = -1;
+    if      (arg == "PATCH" || arg == "BUS")                            s = 0;
+    else if (arg == "SIMON")                                            s = 1;
+    else if (arg == "SAFE" || arg == "DIAL" || arg == "ROTARY")         s = 2;
+    else if (arg == "LAB" || arg == "LABYRINTH" || arg == "MAZE")       s = 3;
+    else if (arg == "MORSE" || arg == "RF")                             s = 4;
+    else if (arg == "SLIDER" || arg == "SLIDERS" || arg == "BRAKE")     s = 5;
+    else if (arg == "KEYPAD" || arg == "STROOP")                        s = 6;
+    else if (arg == "VOICE" || arg == "PIN" || arg == "RADIO")          s = 7;
+    else if (arg == "HIERO" || arg == "EGYPT" || arg == "CARTOUCHE")    s = 8;
+    else if (arg.length() > 0 && isDigit(arg[0]))                       s = constrain(arg.toInt(), 0, 8);
+    if (s >= 0) {
+      static constexpr const char* SNAMES[9] = { "PATCH", "SIMON", "SAFE", "LAB", "MORSE", "SLIDERS", "STROOP", "VOICE", "HIERO" };
+      engine.jumpToStage(static_cast<bomb::StageId>(s));
+      hal.forceDisplayRedraw();
+      Serial.printf("[DBG] Jumped to stage %d (%s)\n", s, SNAMES[s]);
+    } else {
+      Serial.println("[DBG] Unknown stage! Use: PATCH|SIMON|SAFE|LAB|MORSE|SLIDERS|STROOP|VOICE|HIERO or 0..8");
+    }
   } else if (line == "STATUS" || line == "BAT") {
     const int32_t batLvl = M5.Power.getBatteryLevel();
     const int16_t batMv  = M5.Power.getBatteryVoltage();
@@ -323,6 +361,8 @@ void setup() {
     delay(20);
   }
 
+  // Discard any phantom keypad bytes queued in the C6 FIFO during boot/upload
+  hal.flushKeypadQueue();
   // Seed from ESP32 hardware TRNG (`esp_random()`) with the selected boot difficulty!
   engine.reset(esp_random(), selectedDiff);
   lastTickMs = millis();
@@ -352,6 +392,7 @@ void loop() {
       lastTickMs += pending;
       if (hal.diagTick(pending)) {
         diagMode = false;
+        hal.flushKeypadQueue();
         engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
         lastTickMs = millis();
         Serial.println("[DIAG] Exited DIAG via touchscreen EXIT button -> normal bomb game resumed.");
@@ -370,22 +411,14 @@ void loop() {
         return;
       }
 
-      // Secret 5-tap gesture anytime during normal game -> jump straight into DIAG!
-      const bool touched = M5.Touch.getDetail().isPressed();
+      // Touch input for Hieroglyph Simon (2x2 touch grid; 5-tap DIAG removed)
+      const auto td = M5.Touch.getDetail();
+      const bool touched = td.isPressed();
       if (touched && !prevGameTouch) {
-        if (now - lastGameTapMs <= 700) {
-          ++gameTapCount;
-        } else {
-          gameTapCount = 1;
-        }
-        lastGameTapMs = now;
-        if (gameTapCount >= 5) {
-          gameTapCount = 0;
-          diagMode = true;
-          M5.Speaker.tone(1200, 60);
-          hal.diagEnter();
-          lastTickMs = millis();
-          Serial.println("[DIAG] Entered via 5-tap screen gesture!");
+        if (engine.phase == bomb::GamePhase::RUNNING && engine.stage == bomb::StageId::HIERO_SIMON) {
+          inp.coreTouchTapped = true;
+          inp.coreTouchX = td.x;
+          inp.coreTouchY = td.y;
         }
       }
       prevGameTouch = touched;

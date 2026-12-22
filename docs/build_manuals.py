@@ -421,7 +421,12 @@ EDITIONS = [
         "stroop_hard_errata": False,
         "voice_enabled": False,
         "voice_usb_rev": False,
-        "total_pages": 3,
+        "lab_flags": False,
+        "lab_twist": False,
+        "sliders_flags": False,
+        "hiero_ser_map": False,
+        "hiero_reverse": False,
+        "total_pages": 5,
     },
     {
         "key": "NORMAL",
@@ -449,7 +454,12 @@ EDITIONS = [
         "stroop_hard_errata": False,
         "voice_enabled": True,
         "voice_usb_rev": False,
-        "total_pages": 4,
+        "lab_flags": True,
+        "lab_twist": False,
+        "sliders_flags": True,
+        "hiero_ser_map": True,
+        "hiero_reverse": False,
+        "total_pages": 6,
     },
     {
         "key": "HARD",
@@ -463,7 +473,7 @@ EDITIONS = [
         "fault_note": "3rd fault detonates the device!",
         "nitro_speed": "&lt; 18°/s",
         "patch_errata": True,
-        "simon_rounds": 5,
+        "simon_rounds": 6,
         "simon_pool": 16,
         "simon_invert": True,
         "dial_stops": 3,
@@ -477,7 +487,12 @@ EDITIONS = [
         "stroop_hard_errata": True,
         "voice_enabled": True,
         "voice_usb_rev": True,
-        "total_pages": 4,
+        "lab_flags": True,
+        "lab_twist": True,
+        "sliders_flags": True,
+        "hiero_ser_map": True,
+        "hiero_reverse": True,
+        "total_pages": 6,
     },
 ]
 
@@ -799,6 +814,183 @@ def render_stroop_section(ed):
 """
 
 
+def render_lab_and_sliders_page(ed):
+    tp = ed["total_pages"]
+    holes = [
+        (1, 48, 70), (2, 160, 58), (3, 268, 72),
+        (4, 86, 138), (5, 198, 132), (6, 280, 140),
+        (7, 56, 206), (8, 166, 200), (9, 262, 202),
+    ]
+    boards = [
+        ("A (MK2)", 3, [(136, 40, 7, 74), (136, 162, 7, 70), (224, 122, 7, 110), (60, 100, 7, 60)]),
+        ("B (MK3)", 7, [(128, 40, 7, 96), (128, 180, 7, 52), (220, 116, 66, 7)]),
+        ("C (MK4)", 1, [(70, 96, 90, 7), (218, 40, 7, 96), (218, 160, 7, 72), (130, 168, 7, 64)]),
+        ("D (MK5)", 5, [(104, 40, 7, 90), (104, 170, 7, 62), (190, 108, 110, 7), (236, 40, 7, 36)]),
+    ]
+    cards = []
+    for title, base_h, walls in boards:
+        w_svg = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#0f172a"/>' for x, y, w, h in walls)
+        h_svg = "".join(
+            f'<circle cx="{hx}" cy="{hy}" r="11" fill="#fff" stroke="#111" stroke-width="2"/>'
+            f'<text x="{hx}" y="{hy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#111">{n}</text>'
+            for n, hx, hy in holes
+        )
+        start_svg = '<circle cx="18" cy="118" r="7" fill="#0284c7" stroke="#0c4a6e" stroke-width="1.5"/>'
+        cards.append(
+            f'<div style="border:1.5px solid #334155;border-radius:4px;padding:4px;background:#f8fafc">'
+            f'<div style="font-size:8pt;font-weight:700;margin-bottom:2px">Course {title} &middot; Base Hole {base_h}</div>'
+            f'<svg viewBox="4 34 312 202" width="100%" style="display:block;border:1px solid #94a3b8;background:#fff">{w_svg}{h_svg}{start_svg}</svg>'
+            f'</div>'
+        )
+    grid_html = f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0">{"".join(cards)}</div>'
+
+    lab_flags_html = (
+        '<div class="callout-amber"><b class="tag">Status-Flag Shifts (wrap 1&ndash;9):</b> '
+        'Add for each flag marked <b>+</b> on the bottom OLED: '
+        '<b>SER+</b> +1 &middot; <b>PAR+</b> +2 &middot; <b>USB+</b> +3 &middot; <b>NET+</b> +4.</div>'
+        if ed["lab_flags"] else
+        '<div class="callout-amber"><b class="tag">Training Mode:</b> Ignore bottom-screen status flags for the labyrinth&mdash;use the <b>Base Hole</b> directly.</div>'
+    )
+    lab_twist_html = (
+        '<div class="callout-red"><b class="tag">Strike-Parity Twist (HARD):</b> '
+        'Whenever the bomb has an <b>odd</b> number of faults (1, 3, &hellip;), shift the target hole <b>+1</b> (wrap 9 &rarr; 1).</div>'
+        if ed["lab_twist"] else ""
+    )
+    sliders_rule = (
+        'Add the bottom-screen flag shifts shown below (wrap <b>1&ndash;5</b>: after 5 comes 1).'
+        if ed["sliders_flags"] else
+        'Training Mode: ignore bottom-screen flags and wrap the base digit into <b>1&ndash;5</b> (after 5 comes 1).'
+    )
+    s_shifts = (
+        ("RED Track", "Last digit of LOT", "+1 if SER+ &middot; +2 if NET+"),
+        ("YEL Track", "First digit of LOT", "+1 if PAR+ &middot; +2 if USB+"),
+        ("BLU Track", "MK series number (2&ndash;5)", "+2 if SER+ &middot; +1 PAR+ &middot; +1 USB+ &middot; +1 NET+"),
+    ) if ed["sliders_flags"] else (
+        ("RED Track", "Last digit of LOT", "none"),
+        ("YEL Track", "First digit of LOT", "none"),
+        ("BLU Track", "MK series number (2&ndash;5)", "none"),
+    )
+    s_rows = "".join(f"<tr><td><b>{t}</b></td><td class='left'>{b}</td><td class='left'>{s}</td></tr>" for t, b, s in s_shifts)
+
+    return f"""
+<!-- PAGE 4 -->
+<section class="page">
+  <div class="page-header">
+    <span>{ed['header_tag']}</span>
+    <span>TILT LABYRINTH &amp; BRAKE INTERLOCK</span>
+  </div>
+
+  <h2>The Tilt-Ball Maze &mdash; Conduit Labyrinth</h2>
+  <p><i>When it starts:</i> the screen shows a 9-hole maze labeled <b>Course A&ndash;D</b> (based on the bottom-plate model:
+    <code>MK2</code>=A &middot; <code>MK3</code>=B &middot; <code>MK4</code>=C &middot; <code>MK5</code>=D).
+    Your partner must <b>slowly tilt the whole box</b> to roll the silver ball (blue dot = start) into the <b>target hole</b>. Dropping into the wrong hole causes a fault and resets the ball.</p>
+  {lab_flags_html}
+  {lab_twist_html}
+  {grid_html}
+
+  <h2>The Moving-Bar Puzzle &mdash; Brake Interlock (Sliders)</h2>
+  <p><i>When it starts:</i> three color-coded vertical tracks (<b>RED / YEL / BLU</b>) sweep between numbered zones <b>1&ndash;5</b> (top to bottom).
+    Calculate each track&rsquo;s target number using the bottom OLED, then tell your partner to press the matching <b>RED, YELLOW, or BLUE physical button</b> while its bar is inside that zone.
+    Wrong zone = fault! Lock all three green to clear the stage.</p>
+  <p>{sliders_rule}</p>
+  <table class="compact">
+    <thead><tr><th>Track</th><th class="left">Base Digit</th><th class="left">Flag Shifts (wrap 1&ndash;5)</th></tr></thead>
+    <tbody>{s_rows}</tbody>
+  </table>
+
+  <div class="footer-note">
+    <span>{ed['header_tag']} // TILT LABYRINTH &amp; BRAKE INTERLOCK</span>
+    <span>PAGE 4 OF {tp}</span>
+  </div>
+</section>
+"""
+
+
+def render_hiero_page(ed):
+    import base64
+    tp = ed["total_pages"]
+    hiero_dir = os.path.normpath(os.path.join(DOCS_DIR, "..", "firmware", "cores3", "assets", "hiero"))
+    files = {
+        0: ("hiero_00_vulture.png", "VULTURE"),
+        1: ("hiero_01_quail.png",   "QUAIL"),
+        2: ("hiero_02_foot.png",    "FOOT"),
+        3: ("hiero_03_spiral.png",  "SPIRAL"),
+        4: ("hiero_04_viper.png",   "VIPER"),
+        5: ("hiero_05_owl.png",     "OWL"),
+        6: ("hiero_06_water.png",   "WATER"),
+        7: ("hiero_07_eye.png",     "EYE"),
+        8: ("hiero_08_flax.png",    "FLAX"),
+        9: ("hiero_09_sieve.png",   "SIEVE"),
+        10: ("hiero_10_jar.png",    "JAR"),
+        11: ("hiero_11_cobra.png",  "COBRA"),
+    }
+    def img_tag(gid):
+        fn, label = files[gid]
+        with open(os.path.join(hiero_dir, fn), "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("ascii")
+        return f'<img src="data:image/png;base64,{b64}" width="32" height="32" style="vertical-align:middle"/> <span>{label}</span>'
+
+    sets = [
+        ("SUN",    [0, 4,  6, 10], [2, 3, 1, 0], [3, 2, 0, 1]),
+        ("RIVER",  [1, 2,  7, 11], [1, 3, 0, 2], [2, 0, 3, 1]),
+        ("TEMPLE", [3, 5,  8,  9], [3, 2, 1, 0], [1, 3, 0, 2]),
+    ]
+    tables_html = []
+    for name, glyphs, map_a, map_b in sets:
+        if ed["hiero_ser_map"]:
+            hdr = "<tr><th>Flashes</th><th>Column A (Default)</th><th>Column B (SER+)</th></tr>"
+            body = "".join(
+                f"<tr><td class='left'>{img_tag(glyphs[i])}</td>"
+                f"<td class='left'>{img_tag(glyphs[map_a[i]])}</td>"
+                f"<td class='left'>{img_tag(glyphs[map_b[i]])}</td></tr>"
+                for i in range(4)
+            )
+        else:
+            hdr = "<tr><th>Flashes</th><th>Tap This Symbol</th></tr>"
+            body = "".join(
+                f"<tr><td class='left'>{img_tag(glyphs[i])}</td>"
+                f"<td class='left'>{img_tag(glyphs[map_a[i]])}</td></tr>"
+                for i in range(4)
+            )
+        tables_html.append(
+            f"<h3 style='margin:10px 0 4px'>Cartouche {name}</h3>"
+            f"<table class='compact'><thead>{hdr}</thead><tbody>{body}</tbody></table>"
+        )
+
+    rule_note = (
+        '<div class="callout-amber"><b class="tag">Column Rule:</b> If <b>SER+</b> is on the bottom OLED, use <b>Column B</b>; otherwise use <b>Column A</b>.</div>'
+        if ed["hiero_ser_map"] else
+        '<div class="callout-amber"><b class="tag">Training Mode:</b> Always tap the matching symbol shown in the table below.</div>'
+    )
+    rev_note = (
+        '<div class="callout-red"><b class="tag">Reverse Order (HARD):</b> Translate every symbol that flashes, then tap your answers in <b>REVERSE order</b> (last-to-first)!</div>'
+        if ed["hiero_reverse"] else ""
+    )
+
+    return f"""
+<!-- PAGE 5 -->
+<section class="page">
+  <div class="page-header">
+    <span>{ed['header_tag']}</span>
+    <span>CARTOUCHE SYMBOLS (HIEROGLYPH SIMON)</span>
+  </div>
+
+  <h2>The Hieroglyph Sequence &mdash; Cartouche (2&times;2 Touchscreen)</h2>
+  <p><i>When it starts:</i> the screen shows a 2&times;2 grid of four Egyptian hieroglyphs labeled <b>CARTOUCHE SUN</b>, <b>RIVER</b>, or <b>TEMPLE</b>.
+    Tiles flash gold one by one in a growing pattern (<code>{'3&rarr;4&rarr;5&rarr;6' if ed['hiero_reverse'] else ('2&rarr;3&rarr;4' if ed['hiero_ser_map'] else '1&rarr;2&rarr;3')}</code>).
+    For each flashed symbol, look up the matching symbol below and tell your partner which tile to <b>tap on the touchscreen</b>. Wrong tap = fault!</p>
+  {rule_note}
+  {rev_note}
+  {''.join(tables_html)}
+
+  <div class="footer-note">
+    <span>{ed['header_tag']} // CARTOUCHE SYMBOLS (HIEROGLYPH SIMON)</span>
+    <span>PAGE 5 OF {tp}</span>
+  </div>
+</section>
+"""
+
+
 def render_voice_page(ed):
     if not ed["voice_enabled"]:
         return ""
@@ -822,7 +1014,7 @@ def render_voice_page(ed):
         """
 
     return f"""
-<!-- PAGE 4 -->
+<!-- PAGE 6 -->
 <section class="page">
   <div class="page-header">
     <span>{ed['header_tag']}</span>
@@ -858,7 +1050,7 @@ def render_voice_page(ed):
 
   <div class="footer-note">
     <span>{ed['header_tag']} // SHORTWAVE NUMBERS STATION</span>
-    <span>PAGE 4 OF {ed['total_pages']}</span>
+    <span>PAGE 6 OF {ed['total_pages']}</span>
   </div>
 </section>
 """
@@ -963,6 +1155,8 @@ def build_html(ed):
   </div>
 </section>
 
+{render_lab_and_sliders_page(ed)}
+{render_hiero_page(ed)}
 {render_voice_page(ed)}
 
 </body>

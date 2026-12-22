@@ -86,6 +86,17 @@ void CoreS3HAL::begin() {
   runI2cScan();
 }
 
+void CoreS3HAL::flushKeypadQueue() {
+  // Drain stale bytes queued in C6 FIFO (or Port C UART) during boot/upload/DIAG
+  if (hasC6Io) {
+    int8_t d = 0; uint8_t ab = 3; bool reed = false; uint8_t k = 0;
+    for (int i = 0; i < 16; ++i) {
+      if (!pollC6Status(d, ab, reed, k) || k == 0) break;
+    }
+  }
+  while (Serial2.available() > 0) Serial2.read();
+}
+
 void CoreS3HAL::powerCyclePortA() {
   Serial.println("[HAL] Power-cycling Port A 5V rail (re-zeroing 12-key capacitive keypad + C6)...");
   std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "RESETTING BUS/KEYPAD...");
@@ -121,6 +132,8 @@ void CoreS3HAL::powerCyclePortA() {
   }
   runI2cScan();
   if (hasOled && diagState.togOled) diagTestOled();
+  delay(150);
+  flushKeypadQueue(); // Discard ATtiny1616 cold-boot phantom burst (4/5/7)
   std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "KEYPAD + BUS RESET OK");
   Serial.println("[HAL] Port A power-cycle complete (keypad baseline re-zeroed).");
 }
@@ -506,6 +519,16 @@ void CoreS3HAL::sampleInputs(BombInputs& inp, uint32_t dtMs) {
       float deg = std::acos(cosA) * (180.0f / 3.14159265f);
       if (deg < 0.5f) deg = 0.0f;
       inp.tiltDeg = deg;
+
+      // 2-axis screen-plane pitch/roll for Labyrinth ball rolling (deadzone 1.5 deg keeps ball still flat)
+      // Signs inverted to match physical CoreS3 BMI270 mounting orientation inside enclosure
+      auto clamp1 = [](float v) { return (v < -1.0f) ? -1.0f : ((v > 1.0f) ? 1.0f : v); };
+      float rollDeg  = -std::asin(clamp1((d.accel.x - refAccX) / accMag)) * (180.0f / 3.14159265f);
+      float pitchDeg =  std::asin(clamp1((d.accel.y - refAccY) / accMag)) * (180.0f / 3.14159265f);
+      if (std::fabs(rollDeg)  < 1.5f) rollDeg  = 0.0f;
+      if (std::fabs(pitchDeg) < 1.5f) pitchDeg = 0.0f;
+      inp.tiltRollDeg  = rollDeg;
+      inp.tiltPitchDeg = pitchDeg;
     }
 
     // Angle-independent linear shock / jolt (catches linear shakes, slams, and bumps!)
@@ -610,15 +633,19 @@ void CoreS3HAL::applyOutputs(const BombOutputs& out, uint32_t dtMs) {
   mix(d.voiceLocked ? 1u : 0u);
   mix(d.voiceSpeaking ? 1u : 0u);
   mix(d.voiceEnteredLen);
+  mix(static_cast<uint32_t>(d.hieroLitTile + 2));
+  mix(d.hieroLitMode);
+  mix(d.hieroStage);
   for (uint8_t i = 0; i < d.voiceEnteredLen && i < 4; ++i) mix(static_cast<uint8_t>(d.voiceEntered[i]));
 
   const bool isAnimated = (d.transitionMs > 0)
     || (d.phase == GamePhase::BOOT_FAULT)
     || (d.phase == GamePhase::EXPLODED)
-    || (d.phase == GamePhase::RUNNING && (d.stage == StageId::PATCH || d.stage == StageId::VOICE_PIN));
+    || (d.phase == GamePhase::RUNNING && (d.stage == StageId::PATCH || d.stage == StageId::LABYRINTH || d.stage == StageId::SLIDERS || d.stage == StageId::HIERO_SIMON || d.stage == StageId::VOICE_PIN));
 
   displayRefreshMs += dtMs;
-  if (dh != lastDisplayHash || (isAnimated && displayRefreshMs >= 80u)) {
+  const uint32_t animIntervalMs = (d.phase == GamePhase::RUNNING && (d.stage == StageId::LABYRINTH || d.stage == StageId::SLIDERS)) ? 33u : 80u;
+  if (dh != lastDisplayHash || (isAnimated && displayRefreshMs >= animIntervalMs)) {
     lastDisplayHash = dh;
     displayRefreshMs = 0;
     display.render(d);

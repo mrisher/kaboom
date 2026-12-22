@@ -4,6 +4,7 @@
 // ============================================================================
 #include "cores3_display.h"
 #include "glyph_bitmaps.h"
+#include "hiero_bitmaps.h"
 #include <cmath>
 #include <cstdio>
 
@@ -194,6 +195,151 @@ void CoreS3Display::render(const CoreDisplayState& d) {
     }
     if (d.difficulty == 0 && d.safeHoldProgress > 0.0f) {
       canvas.fillRect(36, 194, static_cast<int>(248.0f * d.safeHoldProgress), 10, COL_GREEN);
+    }
+
+  // --- TILT LABYRINTH (IMU 2-Axis Ball Maze, Course A..D, Holes 1..9) ---
+  } else if (d.stage == StageId::LABYRINTH) {
+    canvas.fillSprite(0x0021);
+    const LabBoardDef& board = LAB_BOARDS[d.labBoardId & 0x03];
+
+    // Header: Course letter only (target hole is strictly in the Expert manual!)
+    canvas.setTextDatum(MC_DATUM);
+    canvas.setTextColor(COL_CYAN);
+    canvas.setTextSize(1.8);
+    char hdr[28];
+    std::snprintf(hdr, sizeof(hdr), "CONDUIT COURSE %c", board.code);
+    canvas.drawString(hdr, 160, 20);
+
+    // Playfield border (red flash on wrong-hole respawn)
+    const uint16_t borderCol = (d.labResetFlashMs > 0) ? COL_RED : COL_SLATE;
+    canvas.fillRect(static_cast<int>(LAB_FIELD_X), static_cast<int>(LAB_FIELD_Y),
+                    static_cast<int>(LAB_FIELD_W), static_cast<int>(LAB_FIELD_H), COL_DARKBOX);
+    canvas.drawRect(static_cast<int>(LAB_FIELD_X), static_cast<int>(LAB_FIELD_Y),
+                    static_cast<int>(LAB_FIELD_W), static_cast<int>(LAB_FIELD_H), borderCol);
+
+    // Maze walls
+    for (uint8_t wi = 0; wi < board.wallCount; ++wi) {
+      const LabWallDef& w = board.walls[wi];
+      canvas.fillRect(static_cast<int>(w.x), static_cast<int>(w.y),
+                      static_cast<int>(w.w), static_cast<int>(w.h), COL_CYAN);
+    }
+
+    // 9 numbered holes (identical styling so target isn't leaked!)
+    canvas.setTextSize(1.4);
+    for (int i = 0; i < 9; ++i) {
+      const LabHoleDef& h = LAB_HOLES[i];
+      canvas.fillCircle(static_cast<int>(h.x), static_cast<int>(h.y), static_cast<int>(LAB_HOLE_R), 0x0000);
+      canvas.drawCircle(static_cast<int>(h.x), static_cast<int>(h.y), static_cast<int>(LAB_HOLE_R), COL_AMBER);
+      char nb[4];
+      std::snprintf(nb, sizeof(nb), "%u", h.n);
+      canvas.setTextColor(COL_WHITE);
+      canvas.drawString(nb, static_cast<int>(h.x), static_cast<int>(h.y - LAB_HOLE_R - 8));
+    }
+
+    // Steel ball (shrinks smoothly into hole during drop animation)
+    float br = LAB_BALL_R;
+    int bx = static_cast<int>(d.labBallX);
+    int by = static_cast<int>(d.labBallY);
+    if (d.labDropHoleIdx >= 0 && d.labDropHoleIdx < 9) {
+      const LabHoleDef& dh = LAB_HOLES[d.labDropHoleIdx];
+      const float t = static_cast<float>(d.labDropMs) / static_cast<float>(LAB_DROP_ANIM_MS);
+      br = LAB_BALL_R * (1.0f - 0.75f * t);
+      bx = static_cast<int>(dh.x);
+      by = static_cast<int>(dh.y);
+    }
+    if (br >= 1.5f) {
+      canvas.fillCircle(bx, by, static_cast<int>(br), COL_WHITE);
+      canvas.fillCircle(bx - 2, by - 2, static_cast<int>(br > 3.0f ? 2 : 1), COL_CYAN);
+    }
+
+  // --- PING-PONG SLIDERS (3 Vertical Touchscreen Tracks, Zones 1..5) ---
+  } else if (d.stage == StageId::SLIDERS) {
+    canvas.fillSprite(0x0021);
+    canvas.setTextDatum(MC_DATUM);
+    canvas.setTextColor(COL_CYAN);
+    canvas.setTextSize(1.8);
+    canvas.drawString("BRAKE INTERLOCK", 160, 18);
+
+    constexpr int TOTAL_W = SLIDER_TRACK_W * 3;
+    constexpr int GAP = (320 - TOTAL_W) / 4;
+    constexpr int TRACK_H = SLIDER_BOT_Y - SLIDER_TOP_Y;
+    constexpr int ZONE_H = TRACK_H / SLIDER_ZONES;
+    static constexpr const char* T_LABELS[3] = { "RED", "YEL", "BLU" };
+    static constexpr uint16_t T_COLS[3] = { COL_RED, COL_YELLOW, COL_CYAN };
+
+    for (int t = 0; t < 3; ++t) {
+      const int rx = GAP + t * (SLIDER_TRACK_W + GAP);
+      const bool locked = d.sliderLocked[t];
+      const uint8_t cIdx = d.sliderBtnColor[t] % 3;
+      uint16_t edgeCol = locked ? COL_GREEN : T_COLS[cIdx];
+      if (d.sliderFlashMs[t] > 0) {
+        edgeCol = (d.sliderFlashType[t] == 1) ? COL_GREEN : COL_RED;
+      }
+
+      // Column header RED / YEL / BLU (shuffled per bomb to match physical Simon buttons!)
+      canvas.setTextColor(locked ? COL_GREEN : T_COLS[cIdx]);
+      canvas.setTextSize(1.8);
+      canvas.drawString(T_LABELS[cIdx], rx + SLIDER_TRACK_W / 2, 34);
+
+      // Track body & 5 numbered zones
+      canvas.fillRect(rx, SLIDER_TOP_Y, SLIDER_TRACK_W, TRACK_H, COL_DARKBOX);
+      for (int z = 0; z < SLIDER_ZONES; ++z) {
+        const int zy = SLIDER_TOP_Y + z * ZONE_H;
+        if (z > 0) canvas.drawFastHLine(rx, zy, SLIDER_TRACK_W, 0x2145);
+        char zb[4];
+        std::snprintf(zb, sizeof(zb), "%d", z + 1);
+        canvas.setTextColor(locked ? COL_GREEN : COL_SLATE);
+        canvas.setTextSize(1.5);
+        canvas.drawString(zb, rx + SLIDER_TRACK_W / 2, zy + ZONE_H / 2);
+      }
+      canvas.drawRect(rx, SLIDER_TOP_Y, SLIDER_TRACK_W, TRACK_H, edgeCol);
+
+      // Moving / locked marker bar
+      constexpr int MARKER_HALF = 5;
+      const float travel = static_cast<float>(TRACK_H - MARKER_HALF * 2);
+      const int my = SLIDER_TOP_Y + MARKER_HALF + static_cast<int>(d.sliderPosNorm[t] * travel);
+      const uint16_t mCol = locked ? COL_GREEN : ((d.sliderFlashMs[t] > 0 && d.sliderFlashType[t] == 2) ? COL_RED : T_COLS[cIdx]);
+      canvas.fillRect(rx + 3, my - MARKER_HALF, SLIDER_TRACK_W - 6, MARKER_HALF * 2, mCol);
+      canvas.drawRect(rx + 3, my - MARKER_HALF, SLIDER_TRACK_W - 6, MARKER_HALF * 2, COL_WHITE);
+    }
+
+  // --- EGYPTIAN HIEROGLYPH SIMON (2x2 Touchscreen Grid) ---
+  } else if (d.stage == StageId::HIERO_SIMON) {
+    canvas.fillSprite(0x0021);
+    canvas.setTextDatum(MC_DATUM);
+    canvas.setTextColor(COL_AMBER);
+    canvas.setTextSize(1.6);
+    char hdr[32];
+    std::snprintf(hdr, sizeof(hdr), "CARTOUCHE %s", HIERO_SETS[d.hieroSetId % 3].name);
+    canvas.drawString(hdr, 120, 18);
+
+    // Stage progress dots top-right
+    for (uint8_t r = 1; r <= d.hieroMaxStage; ++r) {
+      uint16_t pc = (r < d.hieroStage) ? COL_GREEN : ((r == d.hieroStage) ? COL_WHITE : COL_SLATE);
+      canvas.fillCircle(216 + r * 14, 18, 4, pc);
+    }
+
+    // 2x2 large touch tiles (146 x 92 px each)
+    constexpr int padX = 10, padY = 38, gapX = 8, gapY = 8;
+    constexpr int tileW = 146, tileH = 92;
+    for (int t = 0; t < 4; ++t) {
+      const int row = t / 2, col = t % 2;
+      const int tx = padX + col * (tileW + gapX);
+      const int ty = padY + row * (tileH + gapY);
+      const bool lit = (d.hieroLitTile == t);
+      uint16_t bgCol = COL_DARKBOX;
+      uint16_t fgCol = COL_AMBER;
+      uint16_t brCol = COL_SLATE;
+      if (lit) {
+        if (d.hieroLitMode == 1)      { bgCol = 0x0360; fgCol = COL_WHITE; brCol = COL_GREEN; }
+        else if (d.hieroLitMode == 2) { bgCol = 0x5800; fgCol = COL_WHITE; brCol = COL_RED;   }
+        else                          { bgCol = 0x4A20; fgCol = COL_YELLOW; brCol = COL_YELLOW; }
+      }
+      canvas.fillRoundRect(tx, ty, tileW, tileH, 8, bgCol);
+      canvas.drawRoundRect(tx, ty, tileW, tileH, 8, brCol);
+      const uint8_t gid = d.hieroTileGlyph[t] % 12;
+      canvas.drawBitmap(tx + (tileW - HIERO_BMP_W) / 2, ty + (tileH - HIERO_BMP_H) / 2,
+                        HIERO_BMPS[gid], HIERO_BMP_W, HIERO_BMP_H, fgCol);
     }
 
   // --- STAGE 4: MORSE FULL-SCREEN 3x3 GRID ---

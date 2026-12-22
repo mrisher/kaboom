@@ -51,6 +51,11 @@ struct VoicePinConfig {
   char expectedPin[5];    // 4-digit code from manual (reversed if HARD USB+)
 };
 
+struct LabyrinthConfig {
+  uint8_t boardId;        // 0..3 (MK2=A..MK5=D)
+  uint8_t baseHole;       // 1..9 before strike-parity twist
+};
+
 struct BombConfig {
   uint32_t seed;
   DifficultyConfig difficulty;
@@ -75,6 +80,18 @@ struct BombConfig {
   uint8_t stroopRoundCount;
 
   VoicePinConfig voicePin;
+
+  LabyrinthConfig labyrinth;
+  uint8_t sliderDigits[3];
+  uint8_t sliderBtnOrder[3]; // Shuffled 0=RED, 1=YEL, 2=BLU button assigned to each track
+
+  uint8_t hieroSetId;
+  uint8_t hieroTileOrder[4]; // Maps 2x2 screen tile (0..3) -> set glyph index (0..3)
+  uint8_t hieroSequence[6];  // Sequence of set glyph indices (0..3)
+  uint8_t hieroMaxStage;
+  uint8_t hieroStartStage;
+  bool    hieroUseSerMap;
+  bool    hieroReverse;
 };
 
 inline bool sameBridge(PatchBridge a, PatchBridge b) {
@@ -206,6 +223,55 @@ struct VoicePinState {
 VoicePinState createVoicePinState(const BombConfig& cfg);
 PuzzleResult updateVoicePinPuzzle(VoicePinState& st, const BombInputs& inp, BombOutputs& out, uint32_t dtMs, bool active);
 
+struct LabyrinthState {
+  bool solved = false;
+  float x = LAB_START_X;
+  float y = LAB_START_Y;
+  float vx = 0.0f;
+  float vy = 0.0f;
+  int8_t dropHoleIdx = -1;
+  uint32_t dropMs = 0;
+  uint32_t resetFlashMs = 0;
+};
+uint8_t currentLabTargetHole(const BombConfig& cfg, uint8_t strikes);
+LabyrinthState createLabyrinthState(const BombConfig& cfg);
+PuzzleResult updateLabyrinthPuzzle(LabyrinthState& st, const BombInputs& inp, BombOutputs& out, const BombConfig& cfg, uint8_t strikes, uint32_t dtMs, bool active);
+
+struct SliderState {
+  bool solved = false;
+  uint8_t targets[3] = { 1, 1, 1 };
+  uint8_t btnOrder[3] = { 0, 1, 2 };
+  bool locked[3] = { false, false, false };
+  float posNorm[3] = { 0.22f, 0.55f, 0.86f };
+  bool dirUp[3] = { false, true, false };
+  uint32_t flashMs[3] = { 0, 0, 0 };
+  uint8_t flashType[3] = { 0, 0, 0 };
+};
+SliderState createSliderState(const BombConfig& cfg);
+PuzzleResult updateSliderPuzzle(SliderState& st, const BombInputs& inp, BombOutputs& out, const DifficultyConfig& diff, uint32_t dtMs, bool active);
+
+struct HieroSimonState {
+  bool solved = false;
+  uint8_t setId = 0;
+  uint8_t tileOrder[4] = { 0, 1, 2, 3 };
+  uint8_t sequence[6] = {};
+  uint8_t stage = 1;
+  uint8_t maxStage = 3;
+  bool useSerMap = false;
+  bool reverseOrder = false;
+  bool serOn = false;
+  uint8_t inputIdx = 0;
+  uint8_t flashIdx = 0;
+  int32_t flashTimerMs = 650;
+  bool flashLit = false;
+  uint32_t idleMs = 0;
+  int8_t feedbackTile = -1;
+  uint8_t feedbackMode = 0;
+  uint32_t feedbackMs = 0;
+};
+HieroSimonState createHieroSimonState(const BombConfig& cfg);
+PuzzleResult updateHieroSimonPuzzle(HieroSimonState& st, const BombInputs& inp, BombOutputs& out, const DifficultyConfig& diff, uint32_t dtMs, bool active);
+
 // --- Master Game Engine ---
 struct GameEngine {
   GamePhase phase = GamePhase::ARMED_CLOSED;
@@ -231,6 +297,13 @@ struct GameEngine {
   MorseState morse = {};
   KeypadState keypad = {};
   VoicePinState voicePin = {};
+  LabyrinthState lab = {};
+  SliderState sliders = {};
+  HieroSimonState hiero = {};
+
+  StageId stageOrder[9] = {};
+  uint8_t stageCount = 0;
+  uint8_t stageIdx = 0;
 
   void reset(uint32_t newSeed, DifficultyId newDiff);
   void jumpToStage(StageId targetStage);
