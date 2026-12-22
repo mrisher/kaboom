@@ -465,8 +465,8 @@ void CoreS3HAL::sampleInputs(BombInputs& inp, uint32_t dtMs) {
   // 1. Lid Reed Switch (Port B G9: LOW when lid magnet closes switch)
   inp.lidClosed = (digitalRead(PIN_REED_SWITCH) == LOW);
 
-  // Stop non-blocking Open-Loop LRA STRIKE pulse once its window expires
-  if (drvRtpStopMs != 0 && millis() >= drvRtpStopMs) {
+  // Stop non-blocking Open-Loop LRA STRIKE pulse once its window expires (wrap-safe)
+  if (drvRtpStopMs != 0 && static_cast<int32_t>(millis() - drvRtpStopMs) >= 0) {
     drvRtpStopMs = 0;
     if (hasDrv) {
       auto drvReg = [](uint8_t reg, uint8_t val) {
@@ -1727,6 +1727,20 @@ bool CoreS3HAL::diagTick(uint32_t dtMs) {
           diagState.togMorse = false;
           diagState.togBtnLeds = false;
           diagState.togOled = false;
+          diagState.togHaptic = false;
+          drvRtpStopMs = 0;
+          if (hasDrv) {
+            auto drvReg = [](uint8_t reg, uint8_t val) {
+              Wire.beginTransmission(I2C_ADDR_HAPTIC);
+              Wire.write(reg);
+              Wire.write(val);
+              Wire.endTransmission();
+            };
+            drvReg(0x02, 0x00); // RTP = 0
+            drvReg(0x17, 0xC0); // Restore Tier 2 Hot Closed-Loop LRA
+            drvReg(0x1D, 0x80);
+            drvReg(0x01, 0x00);
+          }
           diagSetClock("    ", false);
           diagSetRingMode(0, 0);
           diagSetLedMode(0);
@@ -1744,6 +1758,22 @@ bool CoreS3HAL::diagTick(uint32_t dtMs) {
           }
           std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "ALL OUTPUTS OFF");
         } else if (navIdx == 2) {
+          if (diagState.togHaptic || drvRtpStopMs != 0) {
+            diagState.togHaptic = false;
+            drvRtpStopMs = 0;
+            if (hasDrv) {
+              auto drvReg = [](uint8_t reg, uint8_t val) {
+                Wire.beginTransmission(I2C_ADDR_HAPTIC);
+                Wire.write(reg);
+                Wire.write(val);
+                Wire.endTransmission();
+              };
+              drvReg(0x02, 0x00);
+              drvReg(0x17, 0xC0);
+              drvReg(0x1D, 0x80);
+              drvReg(0x01, 0x00);
+            }
+          }
           M5.Speaker.tone(880, 40);
           wantsExit = true;
         }
@@ -1805,9 +1835,36 @@ bool CoreS3HAL::diagTick(uint32_t dtMs) {
             std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "OLED OFF");
           }
         } else if (idx == 6) {
-          // HAPTIC one-shot buzz
-          playHaptic(HapticEffect::STRIKE);
-          std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "HAPTIC STRIKE FIRED");
+          // HAPTIC continuous toggle (ON / OFF)
+          diagState.togHaptic = !diagState.togHaptic;
+          drvRtpStopMs = 0;
+          auto drvReg = [](uint8_t reg, uint8_t val) {
+            Wire.beginTransmission(I2C_ADDR_HAPTIC);
+            Wire.write(reg);
+            Wire.write(val);
+            Wire.endTransmission();
+          };
+          if (diagState.togHaptic) {
+            if (!hasDrv) {
+              diagState.togHaptic = false;
+              std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "NO HAPTIC AT 0x5A");
+            } else {
+              drvReg(0x1D, 0x81); // LRA_OPEN_LOOP = 1
+              drvReg(0x17, 0xC8); // ODCLAMP ~4.0V peak
+              drvReg(0x20, 48);   // Faceplate-mounted resonance peak (211.6 Hz)
+              drvReg(0x01, 0x05); // RTP mode
+              drvReg(0x02, 0x7F); // +100% drive
+              std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "HAPTIC ON (TAP TO STOP)");
+            }
+          } else {
+            if (hasDrv) {
+              drvReg(0x02, 0x00); // RTP = 0
+              drvReg(0x17, 0xC0); // Restore Tier 2 Hot Closed-Loop LRA
+              drvReg(0x1D, 0x80);
+              drvReg(0x01, 0x00);
+            }
+            std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "HAPTIC OFF");
+          }
         } else if (idx == 7) {
           // NATO WAV one-shot cycle
           static constexpr char NATO_SEQ[] = "~AF079!BCDEGHJKLMNPQRSTUVWXYZ1234568";

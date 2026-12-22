@@ -44,6 +44,7 @@ struct DiagSnapshot {
   bool togMorse   = false;
   bool togBtnLeds = false;
   bool togOled    = false;
+  bool togHaptic  = false;
 };
 
 class CoreS3Display {

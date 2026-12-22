@@ -377,7 +377,7 @@ void CoreS3Display::renderDiag(const DiagSnapshot& s) {
       { "MORSE LED", s.togMorse   ? "ON" : "OFF", true,  s.togMorse },
       { "BTN LEDS",  s.togBtnLeds ? "ON" : "OFF", true,  s.togBtnLeds },
       { "OLED",      s.togOled    ? "ON" : "OFF", true,  s.togOled },
-      { "HAPTIC",    "TAP",                       false, false },
+      { "HAPTIC",    s.togHaptic  ? "ON" : "OFF", true,  s.togHaptic },
       { "NATO WAV",  "TAP",                       false, false },
       { "C6 I2C",    "TEST",                      false, false }
     };

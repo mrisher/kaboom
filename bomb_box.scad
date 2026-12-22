@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, power_plunger, bottom_oled_dryfit, bottom_oled_dryfit_compare, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -21,7 +21,7 @@ box_w = 236;
 box_d = 172;
 box_h = 50;
 wall_t = 4.0;            // Outer wall thickness (supports 2.0 mm stepped lid rim)
-floor_t = 3.0;           // Bottom floor thickness (recesses bottom OLED)
+floor_t = 1.6;           // Thin bottom floor (8 layers @ 0.20 mm) so bottom OLED glass sits close to bottom face!
 plate_t = 3.0;           // Faceplate thickness
 corner_r = 8.0;
 tol = 0.25;              // Printer fit tolerance
@@ -30,7 +30,8 @@ tol = 0.25;              // Printer fit tolerance
 lid_inner_h = 23.0;      // Internal clearance above faceplate (clears Morse keycap, knob & solid-core jumpers)
 lid_wall_t = 3.0;        // Lid shell thickness
 lid_step_h = 4.5;        // Stepped perimeter lip overlap height
-lid_tol = 0.30;          // Slip-fit radial clearance for lid skirt
+lid_tol = 0.30;          // Slip-fit radial clearance for lid skirt (DO NOT change — keeps printed lid matching!)
+box_rim_relief = 0.6;    // Extra radial relief on bottom_box lip only (0.90 mm/side gap to printed lid, no lid reprint)
 lid_logo_enabled = true; // Deboss centered VH96 logo into top exterior of lid
 lid_logo_depth = 0.4;    // 2 layers at 0.20 mm (clean support-free bridging on PEI, leaves 2.6 mm roof)
 lid_logo_size = 56.0;    // Genos Bold text size (~185 x 51 mm mark centered on 236 x 172 mm lid)
@@ -75,8 +76,21 @@ haptic_pos    = [-15.5,   5.5];
 // Column 3: 12-Key Capacitive Touch Keypad (101020636, 60x80 mm PCB; 54x65 mm window shifted +5 mm Y -> Y=-59..+6, centered on Patch/Morse!)
 keypad_pos    = [ 72.0, -31.5];
 
-// Bottom ("Back") Plate Corner OLED Position (104020249, 0.96" I2C OLED)
-bottom_oled_pos = [68, 56]; // Rear-right corner of bottom plate, clear of corner foot & M3 boss
+// CoreS3 Left-Side Power Button (BtnPWR) Mechanical Plunger Settings
+// CoreS3 top edge = cores3_pos[1] + 27.0 = +38.5 mm; BtnPWR spans 10–17 mm below top edge (center = 13.5 mm -> Y = +25.0 mm)
+cores3_btnpwr_y_from_top = 13.5; // mm down from CoreS3 top edge (user measured 10–17 mm)
+cores3_btnpwr_z_from_top = 8.5;  // mm below CoreS3 front glass (Z_world = box_h - 8.5 = 41.5 mm, clears lid rim at 45.5!)
+cores3_btnpwr_y = cores3_pos[1] + 27.0 - cores3_btnpwr_y_from_top;
+cores3_btnpwr_z = box_h - cores3_btnpwr_z_from_top;
+
+// Bottom ("Back") Plate Corner OLED Position (104020249, 0.96" I2C OLED, standard 40x20 mm Grove PCB)
+bottom_oled_pos = [68, 56];          // Rear-right corner PCB center (clear of corner foot & M3 boss)
+bottom_oled_grove_dir = -1;          // -1 = Grove connector on -X (left, toward center I2C hubs)
+bottom_oled_spacer_h = 2.0;          // Standoff height above OLED bay floor (matches ~2 mm OLED glass height)
+bottom_oled_floor_t = 1.0;           // Thinned local bay floor (5 layers @ 0.20 mm) so glass starts at Z = 1.0 mm!
+bottom_oled_win_offset = [-4.5, 0.0]; // Measured: 3 mm from Grove end (-20 -> -17) to 12 mm from other end (+20 -> +8) = 25 mm span, center -4.5 mm
+bottom_oled_win_w = 22.6;            // Option A: active-area window (21.74 mm lit pixels + margin)
+bottom_oled_win_h = 12.0;            // Option A: active-area window (11.18 mm lit pixels + margin; hides ribbon!)
 
 // Front-Center Reed Switch Position (101020038, 20x20 mm PCB mounted flush to faceplate underside!)
 // X = +6.0 clears Morse LED (-5.3) by 1.3 mm & places horizontal CT10 capsule at Y = -76.7 on lid magnet lobe!
@@ -531,9 +545,9 @@ module faceplate_cutouts() {
         rounded_rect(50.1, 50.0, plate_t * 3, 3.0);
     }
 
-    // 2. 4-Digit Clock (104030003)
+    // 2. 4-Digit Clock (104030003; widened slightly from 30.4x14.4 -> 30.8x14.6 mm for cleaner drop-in fit)
     translate(clock_pos)
-        cube([30.4 + tol, 14.4 + tol, plate_t * 3], center = true);
+        cube([30.8 + tol, 14.6 + tol, plate_t * 3], center = true);
 
     // 3a. 5-LED RGB Strip (Kitronik 35129: 34.3x10.25 mm PCB, 5.0 mm LEDs -> 33.0x5.6 mm window)
     translate(led5_pos)
@@ -674,19 +688,19 @@ module top_faceplate() {
                     }
                 }
                 // Keep 4-Digit Clock 40x20 PCB + back solder pins 100% clear down to Z = -8.5 mm
-                translate([clock_pos[0] - 2.1, clock_pos[1], -4.25])
+                translate([clock_pos[0] - 2.2, clock_pos[1], -4.25])
                     cube([40.4 + tol, 20.4 + tol, 8.7], center = true);
                 hull() {
-                    translate([clock_pos[0] - 2.1, clock_pos[1], -8.5])
+                    translate([clock_pos[0] - 2.2, clock_pos[1], -8.5])
                         cube([40.4 + tol, 20.4 + tol, 0.2], center = true);
-                    translate([clock_pos[0] - 2.1, clock_pos[1] + 1.2, -9.7])
+                    translate([clock_pos[0] - 2.2, clock_pos[1] + 1.2, -9.7])
                         cube([40.4 + tol, 20.4 + tol, 0.2], center = true);
                 }
             }
 
             // 4-Digit Clock mount (104030003: 40x20 Grove PCB, Grove on right/+X, 7.0 mm display -> 4.0 mm standoffs = flush front!)
-            // Display is 2.8 mm from Grove end / 7.2 mm other end -> PCB center shifted -2.1 mm X; NO cage!
-            translate([clock_pos[0] - 2.1, clock_pos[1], 0])
+            // Display is 2.8 mm from Grove end / 7.2 mm other end -> PCB center shifted -2.2 mm X; NO cage!
+            translate([clock_pos[0] - 2.2, clock_pos[1], 0])
                 grove_40x20_mount(spacer_h = 4.0, grove_dir = 1);
 
             // 5-LED Strip mount (Kitronik 35129: 34.3x10.25 mm PCB shifted +1.125 mm Y -> Y = 56.5..66.75; NO cage!)
@@ -826,7 +840,7 @@ module top_faceplate() {
                 cylinder(h = 2.3, d = 1.9, $fn = 24);
         }
         // 6) 4-Digit Clock 3x M2 screw posts (4.0 mm post + 1.6 mm blind = 5.6 mm thread -> M2x6 or M2x8 w/ washer; 0.8 mm clear of VH96 inlay!)
-        translate([clock_pos[0] - 2.1, clock_pos[1], 0])
+        translate([clock_pos[0] - 2.2, clock_pos[1], 0])
             grove_40x20_pilots(spacer_h = 4.0, grove_dir = 1, blind_in_plate = 1.6);
         // 7) 5-LED Strip 2x bottom-edge M2 clamp bosses (1.6 mm boss + 1.6 mm blind = 3.2 mm thread -> M2x5 w/ 2.2 mm tabs or M2x6 w/ 3.2 mm tabs!)
         for (sx = [-1, 1]) {
@@ -879,7 +893,7 @@ module hinge_knuckle(width, arm_len, is_lid = false) {
 }
 
 // ============================================================================
-// --- BOTTOM ENCLOSURE (Bottom OLED + Reed Switch Mount + Stepped Lid Rim) ---
+// --- BOTTOM ENCLOSURE (Bottom OLED + CoreS3 Power Plunger + Relieved Lid Rim) ---
 // ============================================================================
 module bottom_box() {
     difference() {
@@ -902,32 +916,76 @@ module bottom_box() {
         translate([0, 0, floor_t])
             rounded_rect(box_w - wall_t*2, box_d - wall_t*2, box_h, corner_r - wall_t);
 
-        // Stepped outer rabbet rim around top of box (for flush-fitting lid skirt)
+        // Stepped outer rabbet rim around top of box (extra box_rim_relief keeps existing lid from binding!)
         translate([0, 0, box_h - lid_step_h])
             difference() {
                 rounded_rect(box_w + 2, box_d + 2, lid_step_h + 1, corner_r + 1);
-                rounded_rect(box_w - rim_step_w*2, box_d - rim_step_w*2, lid_step_h + 2, corner_r - rim_step_w);
+                rounded_rect(box_w - rim_step_w*2 - box_rim_relief*2, box_d - rim_step_w*2 - box_rim_relief*2, lid_step_h + 2, corner_r - rim_step_w - box_rim_relief);
             }
+        // 0.8 mm 45° lead-in bevel at top of stepped rim so lid self-centers cleanly
+        hull() {
+            translate([0, 0, box_h - 0.8])
+                difference() {
+                    rounded_rect(box_w + 2, box_d + 2, 0.1, corner_r + 1);
+                    rounded_rect(box_w - rim_step_w*2 - box_rim_relief*2, box_d - rim_step_w*2 - box_rim_relief*2, 0.2, corner_r - rim_step_w - box_rim_relief);
+                }
+            translate([0, 0, box_h + 0.05])
+                difference() {
+                    rounded_rect(box_w + 2, box_d + 2, 0.1, corner_r + 1);
+                    rounded_rect(box_w - rim_step_w*2 - box_rim_relief*2 - 1.6, box_d - rim_step_w*2 - box_rim_relief*2 - 1.6, 0.2, corner_r - rim_step_w - box_rim_relief - 0.8);
+                }
+        }
 
-        // Bottom-mounted 0.96" OLED window (104020249, centered at bottom_oled_pos)
-        translate([bottom_oled_pos[0], bottom_oled_pos[1], 0]) {
-            // Active screen window (23.4 x 12.8 mm)
+        // Bottom-mounted 0.96" OLED bay pocket (42 x 24 mm, drops floor from 1.6 -> 1.0 mm so glass starts at Z = 1.0 mm!)
+        translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
+            rounded_rect(42.0, 24.0, 2.0, 2.0);
+        // Bottom-mounted 0.96" OLED window (Option A: active-area bezel 22.6 x 12.0 mm, glass seats at Z = 1.0 mm)
+        translate([bottom_oled_pos[0] + bottom_oled_win_offset[0], bottom_oled_pos[1] + bottom_oled_win_offset[1], 0]) {
+            // Active-area viewing window
             translate([0, 0, floor_t/2])
-                cube([23.4 + tol, 12.8 + tol, floor_t * 3], center = true);
-            // Exterior 45° chamfered bezel for wide viewing angle (z = 0..1.0)
+                cube([bottom_oled_win_w + tol, bottom_oled_win_h + tol, floor_t * 3], center = true);
+            // Exterior 45° chamfered bezel (z = 0..0.4 -> 0.6 mm straight lip up to glass at Z = 1.0)
             hull() {
                 translate([0, 0, -0.05])
-                    cube([25.4 + tol, 14.8 + tol, 0.1], center = true);
-                translate([0, 0, 1.0])
-                    cube([23.4 + tol, 12.8 + tol, 0.1], center = true);
+                    cube([bottom_oled_win_w + 0.8 + tol, bottom_oled_win_h + 0.8 + tol, 0.1], center = true);
+                translate([0, 0, 0.4])
+                    cube([bottom_oled_win_w + tol, bottom_oled_win_h + tol, 0.1], center = true);
             }
         }
 
-        // 4x Bottom Corner Recesses for stick-on rubber bumper feet (or printed feet)
+        // 4x Bottom Corner Recesses for stick-on rubber bumper feet (0.6 mm deep -> leaves 1.0 mm solid floor under feet!)
         // Keeps bottom_box 100% flat on build plate (zero supports) while protecting OLED glass!
         for (sx = [-1, 1], sy = [-1, 1]) {
             translate([sx * (box_w/2 - 14), sy * (box_d/2 - 14), -0.1])
-                cylinder(h = 1.1, d = 12.4);
+                cylinder(h = 0.7, d = 12.4);
+        }
+
+        // CoreS3 left-side BtnPWR plunger slot (7.2 mm Y x 5.0 mm Z through outer wall)
+        translate([-box_w/2 + wall_t/2, cores3_btnpwr_y, cores3_btnpwr_z])
+            rotate([0, 90, 0])
+                linear_extrude(height = wall_t + 2.0, center = true)
+                    offset(r = 1.2) square([5.0 - 2.4, 7.2 - 2.4], center = true);
+
+        // Bottom OLED standard 40x20 Grove PCB M2 pilot holes (stop at Z = 1.0 mm bay floor -> 1.0 mm solid skin!)
+        translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
+            mirror([0, 0, 1])
+                grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.0);
+    }
+
+    // Internal CoreS3 BtnPWR plunger guide boss (10 mm deep, 45° self-supporting gusset underneath — zero supports!)
+    translate([-box_w/2 + wall_t, cores3_btnpwr_y, cores3_btnpwr_z]) {
+        difference() {
+            hull() {
+                translate([5.0, 0, 0])
+                    cube([10.0, 12.4, 9.6], center = true);
+                translate([0.2, 0, -10.5])
+                    cube([0.4, 12.4, 1.0], center = true);
+            }
+            // Matching anti-rotation slot (7.2 mm Y x 5.0 mm Z)
+            translate([5.0, 0, 0])
+                rotate([0, 90, 0])
+                    linear_extrude(height = 12.0, center = true)
+                        offset(r = 1.2) square([5.0 - 2.4, 7.2 - 2.4], center = true);
         }
     }
 
@@ -954,18 +1012,49 @@ module bottom_box() {
         }
     }
 
-    // Bottom OLED Internal Retention Cradle (104020249, 43x24 mm PCB footprint)
-    // Positioned in rear-right corner of bottom plate; open notch on -X side toward center I2C hubs
-    translate([bottom_oled_pos[0], bottom_oled_pos[1], floor_t + 5.5])
-        rect_cradle(43.4 + tol, 24.4 + tol, wall = 2.0, h = 5.7, notch_side = "left", notch_w = 14);
+    // Bottom OLED standard 40x20 mm Grove PCB mount (no cage! 3x M2 posts + 3x Ø4.6 mm registration pegs)
+    // Own difference() after cavity cut so posts rise cleanly from bay floor Z=1.0 AND pilots drill 2.0 mm deep (to Z=1.0)!
+    translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
+        mirror([0, 0, 1])
+            difference() {
+                grove_40x20_mount(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir);
+                grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.2);
+            }
+}
 
-    // Internal Grove Hub / EXT.IO2 / DRV2605L Floor Standoffs (clear of bottom OLED!)
-    for (i = [0 : 3]) {
-        translate([-66 + i * 44, -46, floor_t + 5])
-            grove_standoffs(20, 0, 5.2);
+// ============================================================================
+// --- CORES3 LEFT-SIDE POWER BUTTON PLUNGER (Support-Free, Captive Flange) ---
+// ============================================================================
+module power_plunger(print_orientation = false) {
+    // World X span when seated in bottom_box:
+    //   outer cap tip: -120.5 mm (2.5 mm proud of left wall at -118.0 mm)
+    //   retaining flange: -103.5..-101.5 mm (just inside guide boss at -104.0 mm, prevents falling out!)
+    //   pusher pad face: -93.8 mm (~0.75 mm clear of CoreS3 left wall at -93.05 mm)
+    // Bottom face (Z_local = -2.2) is flat across shaft, retaining flange, and pusher pad so it prints 100% flat & support-free!
+    total_len = 26.7;
+    if (print_orientation) {
+        // Already flat on Z_local = -2.2 (wide 6.6 mm face down on PEI bed!)
+        translate([-total_len/2, 0, 2.2])
+            power_plunger(false);
+    } else {
+        union() {
+            // Outer button cap + main anti-rotation shaft (6.6 mm Y x 4.4 mm Z rounded rect)
+            translate([0, 0, 0])
+                rotate([0, 90, 0])
+                    linear_extrude(height = total_len)
+                        offset(r = 1.0) square([4.4 - 2.0, 6.6 - 2.0], center = true);
+            // Captive internal retaining flange (11.0 mm Y x 6.4 mm Z, flush bottom at Z=-2.2 -> protrudes +2.0 top, ±2.2 sides!)
+            translate([17.0, 0, 1.0])
+                rotate([0, 90, 0])
+                    linear_extrude(height = 2.0)
+                        offset(r = 1.0) square([6.4 - 2.0, 11.0 - 2.0], center = true);
+            // Slightly broader inner pusher pad face (7.0 mm Y x 4.8 mm Z, flush bottom at Z=-2.2, covers BtnPWR 10–17 mm span)
+            translate([25.2, 0, 0.2])
+                rotate([0, 90, 0])
+                    linear_extrude(height = 1.5)
+                        offset(r = 0.8) square([4.8 - 1.6, 7.0 - 1.6], center = true);
+        }
     }
-
-    // (Reed switch 101020038 now mounts directly to the underside of top_faceplate() at reed_pos for 2x closer magnet coupling!)
 }
 
 // ============================================================================
@@ -1440,10 +1529,12 @@ module ghost_mockups(z_base) {
         color("#9b59b6", 0.55) cube([54.0, 65.0, 1.5], center = true);
     label_tag([keypad_pos[0], keypad_pos[1] + 5.0], "12-KEY PAD", z_base + 5, 3.2);
 
-    // Bottom 0.96" OLED ghost (under bottom floor)
-    translate([bottom_oled_pos[0], bottom_oled_pos[1], -1.5])
-        color("#00bcd4", 0.75) cube([23.4, 12.8, 1.5], center = true);
-    translate([bottom_oled_pos[0], bottom_oled_pos[1], -5])
+    // Bottom 0.96" OLED ghost (40x20 PCB inside bottom_box + offset active screen visible underneath)
+    translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t + bottom_oled_spacer_h + 0.8])
+        color("#16a34a", 0.35) cube([40.0, 20.0, 1.6], center = true);
+    translate([bottom_oled_pos[0] + bottom_oled_win_offset[0], bottom_oled_pos[1] + bottom_oled_win_offset[1], -1.5])
+        color("#00bcd4", 0.75) cube([bottom_oled_win_w, bottom_oled_win_h, 1.5], center = true);
+    translate([bottom_oled_pos[0] + bottom_oled_win_offset[0], bottom_oled_pos[1] + bottom_oled_win_offset[1], -5])
         mirror([1, 0, 0])
             color("cyan")
                 linear_extrude(0.4)
@@ -1459,6 +1550,7 @@ module ghost_mockups(z_base) {
 // ============================================================================
 if (part == "assembly") {
     color("#2c3e50") bottom_box();
+    color("#ef4444") translate([-box_w/2 - 2.5, cores3_btnpwr_y, cores3_btnpwr_z]) power_plunger(false);
     color("#4a5568") translate([0, 0, box_h]) top_faceplate();
     color("#f8fafc") translate([0, 0, box_h]) faceplate_inlays();
     color("#1f2937") translate([dial_pos[0], dial_pos[1], box_h + plate_t + 1.5]) rotary_knob(false);
@@ -1494,6 +1586,78 @@ if (part == "assembly") {
     translate([0, 0, plate_t]) rotate([180, 0, 0]) faceplate_inlays();
 } else if (part == "bottom_box") {
     bottom_box();
+} else if (part == "power_plunger") {
+    power_plunger(true);
+} else if (part == "bottom_oled_dryfit") {
+    // 1-layer (0.20 mm) dry-fit sheet reusing exact bottom_box OLED window, offset & 40x20 Grove hole/peg positions
+    // Grove end (-X) marked with a small edge notch on the left!
+    linear_extrude(height = 0.2)
+        difference() {
+            offset(r = 2.0) square([46.0, 26.0], center = true);
+            // Exact OLED active-area window cutout (Option A: 22.6 x 12.0 + tol at bottom_oled_win_offset)
+            translate(bottom_oled_win_offset)
+                square([bottom_oled_win_w + tol, bottom_oled_win_h + tol], center = true);
+            // 3x M2 screw hole centers (Ø1.9 mm)
+            for (p = [
+                [ bottom_oled_grove_dir * 10.0,  10.0],
+                [ bottom_oled_grove_dir * 10.0, -10.0],
+                [-bottom_oled_grove_dir * 20.0,   0.0]
+            ]) translate(p) circle(d = 1.9, $fn = 24);
+            // 2x side Ø4.6 mm registration half-circle peg locations
+            for (sy = [-1, 1])
+                translate([-bottom_oled_grove_dir * 10.0, sy * 10.0])
+                    circle(d = 4.6, $fn = 24);
+            // Grove-end Ø4.6 mm half-circle peg (clipped to ±20.0 mm PCB edge)
+            intersection() {
+                translate([bottom_oled_grove_dir * 20.0, 0])
+                    circle(d = 4.6, $fn = 24);
+                square([40.0, 20.0], center = true);
+            }
+            // Orientation arrow cutout on Grove end edge (cleanly inset from outer edge -> watertight manifold!)
+            translate([bottom_oled_grove_dir * 23.2, 0])
+                polygon([[0, 0], [bottom_oled_grove_dir * -2.0, 2.2], [bottom_oled_grove_dir * -2.0, -2.2]]);
+        }
+} else if (part == "bottom_oled_dryfit_compare") {
+    // Side-by-side 1-layer (0.20 mm) OLED dry-fit coupons:
+    //   Left  (X = -29, 1 notch on +X edge): 22.6 x 12.0 mm (Option A active-area estimate)
+    //   Right (X = +29, 2 notches on +X edge): 25.0 x 17.0 mm (user glass measurement)
+    // Both share exact 40x20 Grove holes/pegs + bottom_oled_win_offset + Grove arrow on -X edge!
+    specs = [
+        [-29.0, 22.6, 12.0, 1],
+        [ 29.0, 25.0, 17.0, 2]
+    ];
+    for (s = specs) {
+        translate([s[0], 0, 0])
+            linear_extrude(height = 0.2)
+                difference() {
+                    offset(r = 2.0) square([46.0, 26.0], center = true);
+                    translate(bottom_oled_win_offset)
+                        square([s[1] + tol, s[2] + tol], center = true);
+                    // 3x M2 screw hole centers (Ø1.9 mm)
+                    for (p = [
+                        [ bottom_oled_grove_dir * 10.0,  10.0],
+                        [ bottom_oled_grove_dir * 10.0, -10.0],
+                        [-bottom_oled_grove_dir * 20.0,   0.0]
+                    ]) translate(p) circle(d = 1.9, $fn = 24);
+                    // 2x side Ø4.6 mm registration peg locations
+                    for (sy = [-1, 1])
+                        translate([-bottom_oled_grove_dir * 10.0, sy * 10.0])
+                            circle(d = 4.6, $fn = 24);
+                    // Grove-end Ø4.6 mm half-circle peg (clipped to ±20.0 mm PCB edge)
+                    intersection() {
+                        translate([bottom_oled_grove_dir * 20.0, 0])
+                            circle(d = 4.6, $fn = 24);
+                        square([40.0, 20.0], center = true);
+                    }
+                    // Orientation arrow cutout on Grove end edge (-X)
+                    translate([bottom_oled_grove_dir * 23.2, 0])
+                        polygon([[0, 0], [bottom_oled_grove_dir * -2.0, 2.2], [bottom_oled_grove_dir * -2.0, -2.2]]);
+                    // ID dots near far edge (+X): 1 dot = 22.6x12.0, 2 dots = 25.0x17.0
+                    for (k = [0 : s[3] - 1])
+                        translate([22.5, (k - (s[3] - 1) / 2) * 5.0])
+                            circle(d = 2.2, $fn = 20);
+                }
+    }
 } else if (part == "lid") {
     lid();
 } else if (part == "lid_print") {
