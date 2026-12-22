@@ -64,6 +64,7 @@ public:
   void sampleInputs(BombInputs& inp, uint32_t dtMs);
   void applyImmediateCues(const BombOutputs& out);
   void applyOutputs(const BombOutputs& out, uint32_t dtMs = TICK_MS);
+  void forceDisplayRedraw() { lastDisplayHash = 0xFFFFFFFFu; }
   bool hasPatchMatrix() const { return hasPatchHw; }
 
   // Bench bring-up & calibration helpers

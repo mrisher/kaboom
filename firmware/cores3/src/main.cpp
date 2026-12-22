@@ -22,7 +22,7 @@ static uint32_t lastGameTapMs = 0;
 //   333 -> Switch to HARD & restart
 static char adminKeyBuf[3] = { 0, 0, 0 };
 static uint32_t lastAdminKeyMs = 0;
-constexpr uint32_t ADMIN_KEY_TIMEOUT_MS = 2000;
+constexpr uint32_t ADMIN_KEY_TIMEOUT_MS = 4000;
 
 static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
   if (key == 0) return false;
@@ -33,6 +33,11 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
   adminKeyBuf[0] = adminKeyBuf[1];
   adminKeyBuf[1] = adminKeyBuf[2];
   adminKeyBuf[2] = key;
+  Serial.printf("[ADMIN] key='%c' buf=%c%c%c\n",
+    key,
+    adminKeyBuf[0] ? adminKeyBuf[0] : '-',
+    adminKeyBuf[1] ? adminKeyBuf[1] : '-',
+    adminKeyBuf[2] ? adminKeyBuf[2] : '-');
 
   const bool is911 = (adminKeyBuf[0] == '9' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
   const bool is111 = (adminKeyBuf[0] == '1' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
@@ -49,6 +54,7 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
   else if (is333) { newDiff = bomb::DifficultyId::HARD;   msg = "DIFF: HARD";   toneHz = 1100; }
 
   engine.reset(esp_random(), newDiff);
+  hal.forceDisplayRedraw();
   M5.Speaker.tone(toneHz, 90);
   M5.Display.fillScreen(0x0041);
   M5.Display.setTextDatum(MC_DATUM);
