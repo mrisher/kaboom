@@ -161,8 +161,10 @@ struct SafeState {
   uint8_t pos = 0;
   uint8_t stepStartPos = 0;
   bool movedInDir = false;
+  bool hasTurned = false;
   float pulsePhase = 0.0f;
   uint32_t holdMs = 0;
+  uint32_t wrongHoldMs = 0;
 };
 uint8_t currentSafeTargetPos(const SafeState& st);
 SafeState createSafeState(const BombConfig& cfg);

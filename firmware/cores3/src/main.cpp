@@ -424,6 +424,17 @@ void loop() {
       prevGameTouch = touched;
 
       if (!diagMode) {
+        if (engine.phase == bomb::GamePhase::RUNNING && engine.stage == bomb::StageId::SLIDERS) {
+          for (int b = 0; b < 3; ++b) {
+            if (inp.simonBtnPressed[b]) {
+              Serial.printf("[SLIDERS] Simon btn=%d pressed (btnOrder=%u,%u,%u targets=%u,%u,%u locked=%d,%d,%d)\n",
+                b,
+                engine.sliders.btnOrder[0], engine.sliders.btnOrder[1], engine.sliders.btnOrder[2],
+                engine.sliders.targets[0], engine.sliders.targets[1], engine.sliders.targets[2],
+                engine.sliders.locked[0], engine.sliders.locked[1], engine.sliders.locked[2]);
+            }
+          }
+        }
         for (uint32_t s = 0; s < steps; ++s) {
           engine.tick(inp, out, bomb::TICK_MS);
           inp.clearEdges();

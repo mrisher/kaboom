@@ -484,6 +484,8 @@ PuzzleResult updateSafePuzzle(SafeState& st, const BombInputs& inp, BombOutputs&
     if (nextPos < 0) nextPos += SAFE_STEPS;
     st.pos = static_cast<uint8_t>(nextPos);
     st.holdMs = 0;
+    st.wrongHoldMs = 0;
+    st.hasTurned = true;
     out.hapticCue = HapticEffect::DETENT_TICK;
     out.soundCue = SoundEffect::DETENT;
     st.movedInDir = (inp.encoderDelta > 0 && cur.dir > 0) || (inp.encoderDelta < 0 && cur.dir < 0);
@@ -491,6 +493,7 @@ PuzzleResult updateSafePuzzle(SafeState& st, const BombInputs& inp, BombOutputs&
 
   const bool onTarget = st.movedInDir && (st.pos == target);
   if (onTarget) {
+    st.wrongHoldMs = 0;
     st.holdMs += dtMs;
     out.coreDisplay.safeHoldProgress = (st.holdMs >= st.holdTargetMs)
       ? 1.0f : (static_cast<float>(st.holdMs) / static_cast<float>(st.holdTargetMs));
@@ -498,12 +501,23 @@ PuzzleResult updateSafePuzzle(SafeState& st, const BombInputs& inp, BombOutputs&
       st.step++;
       st.stepStartPos = st.pos;
       st.movedInDir = false;
+      st.hasTurned = false;
       st.holdMs = 0;
+      st.wrongHoldMs = 0;
       if (st.step >= st.stepCount) {
         st.solved = true;
         return { true, false, false };
       }
       return { false, false, true };
+    }
+  } else if (st.hasTurned) {
+    st.wrongHoldMs += dtMs;
+    const uint32_t wrongLimitMs = st.holdTargetMs + 750u;
+    if (st.wrongHoldMs >= wrongLimitMs) {
+      st.wrongHoldMs = 0;
+      st.hasTurned = false; // Require fresh turn before next fault (no spam)
+      setFault(out, "WRONG STOP");
+      return { false, true, false };
     }
   }
 
@@ -980,8 +994,9 @@ PuzzleResult updateLabyrinthPuzzle(LabyrinthState& st, const BombInputs& inp, Bo
 SliderState createSliderState(const BombConfig& cfg) {
   SliderState st = {};
   for (int i = 0; i < 3; ++i) {
-    st.targets[i] = cfg.sliderDigits[i];
-    st.btnOrder[i] = cfg.sliderBtnOrder[i];
+    const uint8_t btnIdx = cfg.sliderBtnOrder[i] % 3;
+    st.btnOrder[i] = btnIdx;
+    st.targets[i] = cfg.sliderDigits[btnIdx]; // Target digit follows button COLOR (0=RED, 1=YEL, 2=BLU)!
   }
   return st;
 }
