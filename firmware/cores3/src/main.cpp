@@ -424,21 +424,40 @@ void loop() {
       prevGameTouch = touched;
 
       if (!diagMode) {
+        int sliderBtnHit = -1;
+        uint8_t sliderPrevLocked = 0;
         if (engine.phase == bomb::GamePhase::RUNNING && engine.stage == bomb::StageId::SLIDERS) {
           for (int b = 0; b < 3; ++b) {
-            if (inp.simonBtnPressed[b]) {
-              Serial.printf("[SLIDERS] Simon btn=%d pressed (btnOrder=%u,%u,%u targets=%u,%u,%u locked=%d,%d,%d)\n",
-                b,
-                engine.sliders.btnOrder[0], engine.sliders.btnOrder[1], engine.sliders.btnOrder[2],
-                engine.sliders.targets[0], engine.sliders.targets[1], engine.sliders.targets[2],
-                engine.sliders.locked[0], engine.sliders.locked[1], engine.sliders.locked[2]);
-            }
+            if (inp.simonBtnPressed[b]) sliderBtnHit = b;
+            if (engine.sliders.locked[b]) sliderPrevLocked |= (1u << b);
           }
         }
+        const uint8_t prevStrikes = engine.strikes;
         for (uint32_t s = 0; s < steps; ++s) {
           engine.tick(inp, out, bomb::TICK_MS);
           inp.clearEdges();
           hal.applyImmediateCues(out);
+        }
+        if (sliderBtnHit >= 0) {
+          int track = -1;
+          for (int t = 0; t < 3; ++t) {
+            if (engine.sliders.btnOrder[t] == sliderBtnHit) track = t;
+          }
+          int zone = 0;
+          if (track >= 0) {
+            constexpr float MARKER_HALF = 5.0f;
+            constexpr float TRAVEL_PX = static_cast<float>(bomb::SLIDER_BOT_Y - bomb::SLIDER_TOP_Y) - MARKER_HALF * 2.0f;
+            const float y = static_cast<float>(bomb::SLIDER_TOP_Y) + MARKER_HALF + engine.sliders.posNorm[track] * TRAVEL_PX;
+            const float zoneH = static_cast<float>(bomb::SLIDER_BOT_Y - bomb::SLIDER_TOP_Y) / static_cast<float>(bomb::SLIDER_ZONES);
+            zone = constrain(static_cast<int>(ceilf((y - static_cast<float>(bomb::SLIDER_TOP_Y)) / zoneH)), 1, bomb::SLIDER_ZONES);
+          }
+          const bool struck = (engine.strikes > prevStrikes);
+          const bool lockedNow = (track >= 0) && engine.sliders.locked[track] && !(sliderPrevLocked & (1u << track));
+          Serial.printf("[SLIDERS] btn=%d -> track=%d zone=%d target=%u | %s | locked=%d,%d,%d\n",
+            sliderBtnHit, track, zone,
+            (track >= 0) ? engine.sliders.targets[track] : 0,
+            lockedNow ? "LOCKED!" : (struck ? "MISS (STRIKE)" : "IGNORED"),
+            engine.sliders.locked[0], engine.sliders.locked[1], engine.sliders.locked[2]);
         }
         hal.applyOutputs(out, stepMs);
       }
