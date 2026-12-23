@@ -456,7 +456,7 @@ EDITIONS = [
         "voice_usb_rev": False,
         "lab_flags": True,
         "lab_twist": False,
-        "sliders_flags": True,
+        "sliders_flags": False,
         "hiero_ser_map": True,
         "hiero_reverse": False,
         "total_pages": 6,
@@ -643,6 +643,33 @@ def render_simon_section(ed):
             for fn, name, nmap, imap in pool
         )
 
+    extra_normal = ""
+    if ed["simon_invert"] and ed["simon_pool"] == 6:
+        tally_colors = [("RED", "YELLOW"), ("YELLOW", "BLUE"), ("BLUE", "RED"),
+                        ("RED", "BLUE"), ("YELLOW", "RED"), ("BLUE", "YELLOW")]
+        tally_rows = "\n".join(
+            f'<tr><td>{load_glyph_svg(pool[i][0], 28)}</td><td class="left"><b>{pool[i][1]}</b></td>'
+            f'<td><b>{tally_colors[i][0]}</b></td><td><b>{tally_colors[i][1]}</b></td></tr>'
+            for i in range(6)
+        )
+        extra_normal = f"""
+  <h3>Dual-LED Flashes &amp; 10-Flash <code>TALLY</code> Mode</h3>
+  <p><b>Dual-LED flashes:</b> If two buttons flash at the exact same time during a sequence, press the single button shown below:</p>
+  <table>
+    <thead><tr><th>Simultaneous Flash</th><th><code>PHASE: NORMAL</code> (Even Faults)</th><th><code>PHASE: INVERTED</code> (Odd Faults)</th></tr></thead>
+    <tbody>
+      <tr><td><b>R + Y</b></td><td><b>BLUE</b></td><td><b>RED</b></td></tr>
+      <tr><td><b>R + B</b></td><td><b>YELLOW</b></td><td><b>BLUE</b></td></tr>
+      <tr><td><b>Y + B</b></td><td><b>RED</b></td><td><b>YELLOW</b></td></tr>
+    </tbody>
+  </table>
+  <p><b>10-Flash <code>TALLY</code>:</b> If the screen displays <b><code>TALLY</code></b>, the buttons blink a sequence of 10 random single colors. Count how many times the emblem&rsquo;s target color appears and enter that digit (<b>0&ndash;9</b>) on the keypad. Use the <b>Fault Bar</b> to pick the column (even faults = <code>PHASE: NORMAL</code>, odd faults = <code>PHASE: INVERTED</code>):</p>
+  <table class="compact">
+    <thead><tr><th style="width:46px">Emblem</th><th class="left">Identifier</th><th>Count (<code>PHASE: NORMAL</code><br/>Even Faults: 0, 2, 4)</th><th>Count (<code>PHASE: INVERTED</code><br/>Odd Faults: 1, 3)</th></tr></thead>
+    <tbody>{tally_rows}</tbody>
+  </table>
+"""
+
     return f"""
   <h2>The Flashing-Lights Puzzle &mdash; Three-Phase Channel Handshake</h2>
   <p>{intro}</p>
@@ -650,6 +677,7 @@ def render_simon_section(ed):
     <thead>{thead}</thead>
     <tbody>{rows}</tbody>
   </table>
+  {extra_normal}
 """
 
 
@@ -859,16 +887,27 @@ def render_lab_and_sliders_page(ed):
     sliders_rule = (
         'Add the bottom-screen flag shifts shown below (wrap <b>1&ndash;5</b>: after 5 comes 1).'
         if ed["sliders_flags"] else
-        'Training Mode: ignore bottom-screen flags and wrap the base digit into <b>1&ndash;5</b> (after 5 comes 1).'
+        (
+            'Add the single flag adjustment shown below, if that flag is <b>+</b> on the bottom OLED. '
+            'Stop each bar on that exact number (each bar displays 5 consecutive numbers containing its target, with no wrapping).'
+            if ed["key"] == "NORMAL" else
+            'Stop each bar directly on the exact <b>Base Digit</b> shown below (each bar displays 5 consecutive numbers containing its target). Ignore bottom-screen flags.'
+        )
     )
     s_shifts = (
         ("RED Track", "Last digit of LOT", "+1 if SER+ &middot; +2 if NET+"),
         ("YEL Track", "First digit of LOT", "+1 if PAR+ &middot; +2 if USB+"),
         ("BLU Track", "MK series number (2&ndash;5)", "+2 if SER+ &middot; +1 PAR+ &middot; +1 USB+ &middot; +1 NET+"),
     ) if ed["sliders_flags"] else (
-        ("RED Track", "Last digit of LOT", "none"),
-        ("YEL Track", "First digit of LOT", "none"),
-        ("BLU Track", "MK series number (2&ndash;5)", "none"),
+        (
+            ("RED Track", "Last digit of LOT", "+1 if SER+"),
+            ("YEL Track", "First digit of LOT", "+1 if PAR+"),
+            ("BLU Track", "MK series number (2&ndash;5)", "+1 if USB+"),
+        ) if ed["key"] == "NORMAL" else (
+            ("RED Track", "Last digit of LOT", "none"),
+            ("YEL Track", "First digit of LOT", "none"),
+            ("BLU Track", "MK series number (2&ndash;5)", "none"),
+        )
     )
     s_rows = "".join(f"<tr><td><b>{t}</b></td><td class='left'>{b}</td><td class='left'>{s}</td></tr>" for t, b, s in s_shifts)
 
@@ -889,12 +928,12 @@ def render_lab_and_sliders_page(ed):
   {grid_html}
 
   <h2>The Moving-Bar Puzzle &mdash; Brake Interlock (Sliders)</h2>
-  <p><i>When it starts:</i> three color-coded vertical tracks (<b>RED / YEL / BLU</b>) sweep between numbered zones <b>1&ndash;5</b> (top to bottom).
-    Calculate each track&rsquo;s target number using the bottom OLED, then tell your partner to press the matching <b>RED, YELLOW, or BLUE physical button</b> while its bar is inside that zone.
+  <p><i>When it starts:</i> three color-coded vertical tracks (<b>RED / YEL / BLU</b>) sweep across 5 numbered zones (top to bottom).
+    Find each track&rsquo;s target number using the bottom OLED, then tell your partner to press the matching <b>RED, YELLOW, or BLUE physical button</b> while its bar is inside that zone.
     Wrong zone = fault! Lock all three green to clear the stage.</p>
   <p>{sliders_rule}</p>
   <table class="compact">
-    <thead><tr><th>Track</th><th class="left">Base Digit</th><th class="left">Flag Shifts (wrap 1&ndash;5)</th></tr></thead>
+    <thead><tr><th>Track</th><th class="left">Base Digit</th><th class="left">{'Flag Shifts (wrap 1&ndash;5)' if ed['sliders_flags'] else 'Adjustments'}</th></tr></thead>
     <tbody>{s_rows}</tbody>
   </table>
 

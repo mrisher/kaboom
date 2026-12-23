@@ -140,7 +140,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.voiceLevel         = VoiceLevel::STANDARD;
       c.labUseFlags        = true;
       c.labStrikeParityTwist = false;
-      c.slidersUseFlags    = true;
+      c.slidersUseFlags    = false;
       c.sliderSpeed        = 52.0f;
       break;
 
@@ -613,6 +613,7 @@ struct CoreDisplayState {
   uint32_t sliderFlashMs[3] = { 0, 0, 0 };
   uint8_t sliderFlashType[3] = { 0, 0, 0 }; // 1=lock green, 2=miss red
   uint8_t sliderTargets[3] = { 1, 1, 1 };
+  uint8_t sliderZoneBase[3] = { 1, 1, 1 }; // Starting label displayed on top zone (5 consecutive numbers)
   uint8_t sliderBtnColor[3] = { 0, 1, 2 }; // Shuffled button idx (0=RED, 1=YEL, 2=BLU) per track
 
   // Egyptian Hieroglyph Simon (2x2 touch grid)

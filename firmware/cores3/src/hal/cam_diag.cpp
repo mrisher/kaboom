@@ -3,8 +3,9 @@
 // GC0308 Live Camera & Retinal Scan Unlock Gate (+ CAMDIAG)
 //
 // Intro/Unlock mode: shows live GC0308 feed + sci-fi iris reticle + digit 0-9.
-// Player presses the matching physical Simon button (d % 3 -> 0=R, 1=Y, 2=B)
-// to authorize immediately, playing British female /nato/authorized.wav.
+// Runs a fast animation on the 24-LED ring; player turns the rotary dial to
+// match the displayed digit (0-9) and then presses the matching physical Simon
+// button (d % 3 -> 0=R, 1=Y, 2=B) to authorize and play /nato/authorized.wav.
 // (Previous YCbCr eye-tracking version is preserved in git commit 58936e1.)
 // ============================================================================
 #include "cam_diag.h"
@@ -118,6 +119,7 @@ bool CamDiag::begin() {
   authorized = false;
   prevTouch = false;
   wrongFlashMs = 0;
+  ringAnimMs = 0;
   holdMs = 0;
   authHoldMs = 0;
   elapsedMs = 0;
@@ -192,6 +194,10 @@ bool CamDiag::begin() {
 }
 
 void CamDiag::end() {
+  if (setRingFn) {
+    float z[24] = {};
+    setRingFn(z);
+  }
   M5.Speaker.setVolume(prevSpeakerVol);
   if (camOk) {
     esp_camera_deinit();
@@ -241,16 +247,75 @@ bool CamDiag::tick(uint32_t dtMs) {
   }
 
   if (introMode) {
+    ringAnimMs += dtMs;
+
+    // 1. Poll rotary encoder to dial in the target digit (0-9)
+    if (!authorized && pollEncFn) {
+      const int delta = pollEncFn();
+      if (delta != 0) {
+        dialTurned = true;
+        const uint8_t prev = dialDigit;
+        dialDigit = static_cast<uint8_t>(((static_cast<int>(dialDigit) + delta) % 10 + 10) % 10);
+        if (dialDigit != prev) {
+          const bool nowMatch = (dialDigit == targetDigit);
+          if (nowMatch && !dialMatched) {
+            M5.Speaker.tone(1320, 45);
+          } else {
+            M5.Speaker.tone(720 + static_cast<uint16_t>(dialDigit) * 45, 22);
+          }
+          dialMatched = nowMatch;
+        }
+      }
+    }
+
+    // 2. Drive fast animation on the 24-LED ring
+    if (setRingFn) {
+      float ring[24] = {};
+      if (authorized) {
+        // Fast celebratory double-comet spin
+        const int head = static_cast<int>((ringAnimMs / 18u) % 24u);
+        for (int i = 0; i < 24; ++i) {
+          const int d1 = (head - i + 24) % 24;
+          const int d2 = ((head + 12) % 24 - i + 24) % 24;
+          const int dm = (d1 < d2) ? d1 : d2;
+          if (dm < 6) ring[i] = 1.0f - static_cast<float>(dm) * 0.16f;
+        }
+      } else if (dialMatched) {
+        // Locked-on solid glow (ready for button press)
+        for (int i = 0; i < 24; ++i) ring[i] = 0.85f;
+      } else if (dialTurned) {
+        // User turned a click: stop animation, show steady dial cursor only
+        const int dialIdx = (static_cast<int>(dialDigit) * 24 + 5) / 10;
+        ring[dialIdx % 24] = 1.0f;
+        ring[(dialIdx + 23) % 24] = 0.45f;
+      } else {
+        // Fast sci-fi scanner comet until first dial click
+        const int head = static_cast<int>((ringAnimMs / 28u) % 24u);
+        for (int i = 0; i < 24; ++i) {
+          const int d = (head - i + 24) % 24;
+          if (d < 5) ring[i] = 0.70f * (1.0f - static_cast<float>(d) * 0.18f);
+        }
+      }
+      setRingFn(ring);
+    }
+
+    // 3. Poll Simon buttons (requires dial match first when encoder is attached)
     if (!authorized && pollBtnFn) {
       const int pressed = pollBtnFn();
       if (pressed >= 0) {
         const int expected = static_cast<int>(targetDigit % 3);
-        if (pressed == expected) {
+        if (pollEncFn && !dialMatched) {
+          wrongFlashMs = WRONG_FLASH_MS;
+          M5.Speaker.tone(180, 140);
+          Serial.printf("[RETINA] Button %d pressed before dial matched (%u != %u)\n",
+            pressed, dialDigit, targetDigit);
+        } else if (pressed == expected) {
           authorized = true;
           authHoldMs = 0;
           wrongFlashMs = 0;
           playAuthorizedAudio();
-          Serial.printf("[RETINA] AUTHORIZED via Simon btn %d (digit=%u)\n", pressed, targetDigit);
+          Serial.printf("[RETINA] AUTHORIZED via dial=%u + Simon btn %d (digit=%u)\n",
+            dialDigit, pressed, targetDigit);
         } else {
           wrongFlashMs = WRONG_FLASH_MS;
           M5.Speaker.tone(180, 140);
@@ -398,25 +463,54 @@ bool CamDiag::tick(uint32_t dtMs) {
     if (authorized) {
       drawTextPill(cv, 160, 112, "AUTHORIZED", 0x07E0, 0x0220, 0x07E0, 2.0f);
     } else if (introMode) {
+      // Current dial digit (0-9) on the left side of the reticle
+      if (pollEncFn) {
+        char dialStr[8];
+        std::snprintf(dialStr, sizeof(dialStr), "%u", dialDigit);
+        const uint16_t dCol = dialMatched ? 0x07E0 : 0x07FF;
+        cv.fillRoundRect(14, 68, 62, 84, 8, 0x0000);
+        cv.drawRoundRect(14, 68, 62, 84, 8, dCol);
+        cv.drawRoundRect(15, 69, 60, 82, 7, dCol);
+        cv.setTextDatum(MC_DATUM);
+        cv.setTextSize(1);
+        cv.setTextColor(dCol);
+        cv.drawString("DIAL", 45, 81);
+        cv.setTextSize(5);
+        cv.drawString(dialStr, 45, 118);
+      }
+
       // Big high-contrast challenge digit (0-9) on the right side of the reticle
       char digitStr[8];
       std::snprintf(digitStr, sizeof(digitStr), "%u", targetDigit);
-      cv.fillRoundRect(244, 72, 62, 76, 8, 0x0000);
-      cv.drawRoundRect(244, 72, 62, 76, 8, wrongFlashMs > 0 ? 0xF800 : 0xFFE0);
-      cv.drawRoundRect(245, 73, 60, 74, 7, wrongFlashMs > 0 ? 0xF800 : 0xFFE0);
+      const uint16_t tCol = wrongFlashMs > 0 ? 0xF800 : 0xFFE0;
+      cv.fillRoundRect(244, 68, 62, 84, 8, 0x0000);
+      cv.drawRoundRect(244, 68, 62, 84, 8, tCol);
+      cv.drawRoundRect(245, 69, 60, 82, 7, tCol);
       cv.setTextDatum(MC_DATUM);
+      cv.setTextSize(1);
+      cv.setTextColor(tCol);
+      cv.drawString("TARGET", 275, 81);
       cv.setTextSize(5);
-      cv.setTextColor(wrongFlashMs > 0 ? 0xF800 : 0xFFE0);
-      cv.drawString(digitStr, 275, 112);
+      cv.drawString(digitStr, 275, 118);
 
       // High-contrast instruction / feedback pill
       if (wrongFlashMs > 0) {
-        drawTextPill(cv, 160, 186, "INVALID KEY - TRY AGAIN", 0xF800, 0x0000, 0xF800, 1.1f);
+        char errBuf[40];
+        if (pollEncFn && !dialMatched) {
+          std::snprintf(errBuf, sizeof(errBuf), "TURN DIAL TO %u FIRST", targetDigit);
+        } else {
+          std::snprintf(errBuf, sizeof(errBuf), "INVALID KEY - TRY AGAIN");
+        }
+        drawTextPill(cv, 160, 186, errBuf, 0xF800, 0x0000, 0xF800, 1.1f);
+      } else if (pollEncFn && !dialMatched) {
+        char promptBuf[40];
+        std::snprintf(promptBuf, sizeof(promptBuf), "TURN DIAL TO %u", targetDigit);
+        drawTextPill(cv, 160, 186, promptBuf, 0xFFFF, 0x0000, retColor, 1.1f);
       } else {
         static constexpr const char* BTN_NAMES[3] = { "RED", "YELLOW", "BLUE" };
         char promptBuf[40];
         std::snprintf(promptBuf, sizeof(promptBuf), "PRESS %s BUTTON", BTN_NAMES[targetDigit % 3]);
-        drawTextPill(cv, 160, 186, promptBuf, 0xFFFF, 0x0000, retColor, 1.1f);
+        drawTextPill(cv, 160, 186, promptBuf, 0xFFFF, 0x0000, dialMatched ? 0x07E0 : retColor, 1.1f);
       }
 
       // Optional touch bypass after 10s if Simon buttons aren't wired
@@ -474,13 +568,22 @@ bool CamDiag::tick(uint32_t dtMs) {
   return false;
 }
 
-bool CamDiag::runIntroUnlock(int (*pollSimonBtnFn)()) {
+bool CamDiag::runIntroUnlock(int (*pollSimonBtnFn)(),
+                             int (*pollEncoderDeltaFn)(),
+                             void (*setRing24Fn)(const float ring[24])) {
   introMode = true;
   pollBtnFn = pollSimonBtnFn;
+  pollEncFn = pollEncoderDeltaFn;
+  setRingFn = setRing24Fn;
   targetDigit = static_cast<uint8_t>(esp_random() % 10);
+  dialDigit = static_cast<uint8_t>((targetDigit + 5) % 10);
+  dialTurned = false;
+  dialMatched = (pollEncFn == nullptr);
   if (!begin()) {
     introMode = false;
     pollBtnFn = nullptr;
+    pollEncFn = nullptr;
+    setRingFn = nullptr;
     return false;
   }
   uint32_t lastMs = millis();
@@ -497,6 +600,8 @@ bool CamDiag::runIntroUnlock(int (*pollSimonBtnFn)()) {
   }
   introMode = false;
   pollBtnFn = nullptr;
+  pollEncFn = nullptr;
+  setRingFn = nullptr;
   return true;
 }
 

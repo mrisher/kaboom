@@ -15,8 +15,10 @@ public:
   void end();
   // Returns true when user taps EXIT on screen.
   bool tick(uint32_t dtMs);
-  // Blocking intro/unlock gate: live camera + reticle + digit 0-9 -> press matching Simon button (0=R,1=Y,2=B).
-  bool runIntroUnlock(int (*pollSimonBtnFn)());
+  // Blocking intro/unlock gate: live camera + reticle + fast ring anim + digit 0-9 -> turn dial & press matching Simon button (0=R,1=Y,2=B).
+  bool runIntroUnlock(int (*pollSimonBtnFn)(),
+                      int (*pollEncoderDeltaFn)() = nullptr,
+                      void (*setRingFn)(const float ring[24]) = nullptr);
 
   bool isActive() const { return active; }
   void toggleMirror();
@@ -35,7 +37,11 @@ private:
   bool prevTouch = false;
 
   uint8_t  targetDigit = 0;
+  uint8_t  dialDigit = 0;
+  bool     dialTurned = false;
+  bool     dialMatched = false;
   uint32_t wrongFlashMs = 0;
+  uint32_t ringAnimMs = 0;
   uint32_t holdMs = 0;
   uint32_t authHoldMs = 0;
   uint32_t elapsedMs = 0;
@@ -49,6 +55,8 @@ private:
   uint8_t  contrastScore = 0;
   uint8_t  prevSpeakerVol = 235;
   int (*pollBtnFn)() = nullptr;
+  int (*pollEncFn)() = nullptr;
+  void (*setRingFn)(const float ring[24]) = nullptr;
   char     errMsg[64] = {};
 
   void powerOnCamera();

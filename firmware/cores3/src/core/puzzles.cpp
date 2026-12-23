@@ -204,13 +204,40 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
     cfg.labyrinth.baseHole = static_cast<uint8_t>(((base - 1) % 9 + 9) % 9 + 1);
   }
 
-  // 10. Ping-Pong Sliders (3 digits wrapped 1..5)
+  // 10. Ping-Pong Sliders
+  // EASY: exact base digit (0..9) on a shifted 5-zone window (no adjustments, no wrap).
+  // NORMAL: base digit + a single flag adjustment per track on a shifted 5-zone window (no wrap).
+  // HARD: wrapped 1..5 with full bottom OLED flag shifts.
   {
     auto wrap1to5 = [](int v) -> uint8_t { return static_cast<uint8_t>(((v - 1) % 5 + 5) % 5 + 1); };
     const bool uf = diff.slidersUseFlags;
-    cfg.sliderDigits[0] = wrap1to5((cfg.lotNum % 10) + ((uf && netOn) ? 2 : 0) + ((uf && serOn) ? 1 : 0));
-    cfg.sliderDigits[1] = wrap1to5((cfg.lotNum / 10) + ((uf && usbOn) ? 2 : 0) + ((uf && parOn) ? 1 : 0));
-    cfg.sliderDigits[2] = wrap1to5(cfg.seriesNum + ((uf && serOn) ? 2 : 0) + ((uf && parOn) ? 1 : 0) + ((uf && usbOn) ? 1 : 0) + ((uf && netOn) ? 1 : 0));
+    if (diff.id <= 1) {
+      const int adj[3] = {
+        (diff.id == 1 && serOn) ? 1 : 0,
+        (diff.id == 1 && parOn) ? 1 : 0,
+        (diff.id == 1 && usbOn) ? 1 : 0,
+      };
+      const int raw[3] = {
+        static_cast<int>(cfg.lotNum % 10) + adj[0],
+        static_cast<int>(cfg.lotNum / 10) + adj[1],
+        static_cast<int>(cfg.seriesNum)   + adj[2],
+      };
+      for (int i = 0; i < 3; ++i) {
+        const int d = raw[i];
+        // Pick a valid 5-number window [base .. base+4] containing d (0..9, or 6..10 when d==10)
+        int minBase = d - 4; if (minBase < 0) minBase = 0;
+        int maxBase = (d <= 9) ? d : 6;
+        if (d <= 9 && maxBase > 5) maxBase = 5;
+        const int base = (maxBase > minBase) ? static_cast<int>(rng.range(minBase, maxBase + 1)) : minBase;
+        cfg.sliderZoneBase[i] = static_cast<uint8_t>(base);
+        cfg.sliderDigits[i]   = static_cast<uint8_t>((d - base) + 1); // 1-indexed zone inside the window
+      }
+    } else {
+      cfg.sliderZoneBase[0] = cfg.sliderZoneBase[1] = cfg.sliderZoneBase[2] = 1;
+      cfg.sliderDigits[0] = wrap1to5((cfg.lotNum % 10) + ((uf && netOn) ? 2 : 0) + ((uf && serOn) ? 1 : 0));
+      cfg.sliderDigits[1] = wrap1to5((cfg.lotNum / 10) + ((uf && usbOn) ? 2 : 0) + ((uf && parOn) ? 1 : 0));
+      cfg.sliderDigits[2] = wrap1to5(cfg.seriesNum + ((uf && serOn) ? 2 : 0) + ((uf && parOn) ? 1 : 0) + ((uf && usbOn) ? 1 : 0) + ((uf && netOn) ? 1 : 0));
+    }
     cfg.sliderBtnOrder[0] = 0; cfg.sliderBtnOrder[1] = 1; cfg.sliderBtnOrder[2] = 2;
     shuffleArray(cfg.sliderBtnOrder, 3, rng);
   }
@@ -341,21 +368,113 @@ PuzzleResult updatePatchPuzzle(PatchState& st, const BombInputs& inp, BombOutput
 }
 
 // ============================================================================
-// STAGE 2 — SIMON (3-Phase Channel Handshake)
+// STAGE 2 — SIMON (3-Phase Channel Handshake + NORMAL Dual-LED & 10-Flash Tally)
 // ============================================================================
+namespace {
+
+// 10-Flash Tally color lookup per NORMAL emblem (glyphId 0..5): {normalColor, invertedColor}
+// 0=RED, 1=YELLOW, 2=BLUE (matches docs/build_manuals.py)
+constexpr uint8_t SIMON_TALLY_COLOR[6][2] = {
+  { 0, 1 }, // Emblem 0: R / Y
+  { 1, 2 }, // Emblem 1: Y / B
+  { 2, 0 }, // Emblem 2: B / R
+  { 0, 2 }, // Emblem 3: R / B
+  { 1, 0 }, // Emblem 4: Y / R
+  { 2, 1 }, // Emblem 5: B / Y
+};
+
+uint32_t simonNextRand(uint32_t& s) {
+  s ^= s << 13;
+  s ^= s >> 17;
+  s ^= s << 5;
+  return s;
+}
+
+} // namespace
+
 uint8_t translateSimonColor(uint8_t flashColor, uint8_t glyphId, uint8_t strikes, bool allowInversion) {
   const SimonGlyphDef& g = SIMON_GLYPHS[glyphId % 16];
   const bool inv = allowInversion && ((strikes % 2) == 1);
   return inv ? g.inverted[flashColor % 3] : g.normal[flashColor % 3];
 }
 
+uint8_t translateSimonMask(uint8_t ledMask, uint8_t glyphId, uint8_t strikes, bool allowInversion) {
+  const bool inv = allowInversion && ((strikes % 2) == 1);
+  // Single LED masks: 1=R, 2=Y, 4=B
+  if (ledMask == 1) return translateSimonColor(0, glyphId, strikes, allowInversion);
+  if (ledMask == 2) return translateSimonColor(1, glyphId, strikes, allowInversion);
+  if (ledMask == 4) return translateSimonColor(2, glyphId, strikes, allowInversion);
+  // Dual LED simultaneous flashes: missing color on NORMAL, shifted CW on INVERTED
+  //   R+Y (3) -> missing B (2); inverted -> R (0)
+  //   R+B (5) -> missing Y (1); inverted -> B (2)
+  //   Y+B (6) -> missing R (0); inverted -> Y (1)
+  uint8_t missing = 0;
+  if (ledMask == 3)      missing = 2;
+  else if (ledMask == 5) missing = 1;
+  else                   missing = 0;
+  return inv ? static_cast<uint8_t>((missing + 1) % 3) : missing;
+}
+
 SimonState createSimonState(const BombConfig& cfg) {
   SimonState st = {};
   st.glyphId = cfg.simonGlyphId;
-  st.stage = (cfg.difficulty.id == 2) ? 3 : ((cfg.difficulty.id == 1) ? 2 : 1); // EASY 1-2-3, NORMAL 2-3-4, HARD 3-4-5-6
-  st.maxStage = cfg.simonSeqLen;
   st.allowInversion = cfg.difficulty.simonInvertPhase;
-  for (uint8_t i = 0; i < cfg.simonSeqLen; ++i) st.sequence[i] = cfg.simonSequence[i];
+
+  if (cfg.difficulty.id == 1) {
+    uint32_t rng = cfg.seed ^ 0x51A09BEEu;
+    if (rng == 0) rng = 0x51A09BEEu;
+    // ~33% of NORMAL bombs use the 10-Flash Tally variant
+    if ((simonNextRand(rng) % 3u) == 0u) {
+      st.tallyMode = true;
+      st.stage = 10;
+      st.maxStage = 10;
+      for (uint8_t i = 0; i < 10; ++i) {
+        const uint8_t c = static_cast<uint8_t>(simonNextRand(rng) % 3u);
+        st.sequence[i] = c;
+        st.sequenceMask[i] = static_cast<uint8_t>(1u << c);
+      }
+      const uint8_t cN = SIMON_TALLY_COLOR[st.glyphId % 6][0];
+      const uint8_t cI = SIMON_TALLY_COLOR[st.glyphId % 6][1];
+      auto countColor = [&](uint8_t col) -> uint8_t {
+        uint8_t cnt = 0;
+        for (uint8_t i = 0; i < 10; ++i) if (st.sequence[i] == col) cnt++;
+        return cnt;
+      };
+      // Ensure count is always a single keypad digit 0..9
+      if (countColor(cN) == 10) { st.sequence[0] = static_cast<uint8_t>((cN + 1) % 3); st.sequenceMask[0] = static_cast<uint8_t>(1u << st.sequence[0]); }
+      if (countColor(cI) == 10) { st.sequence[1] = static_cast<uint8_t>((cI + 1) % 3); st.sequenceMask[1] = static_cast<uint8_t>(1u << st.sequence[1]); }
+      st.tallyCountNormal = countColor(cN);
+      st.tallyCountInverted = countColor(cI);
+      return st;
+    }
+
+    // Standard NORMAL (rounds 2-3-4) with dual-LED simultaneous flashes (~30% per step, at least 1)
+    st.stage = 2;
+    st.maxStage = cfg.simonSeqLen;
+    static constexpr uint8_t DUAL_MASKS[3] = { 3, 5, 6 }; // R+Y, R+B, Y+B
+    uint8_t dualCount = 0;
+    for (uint8_t i = 0; i < cfg.simonSeqLen; ++i) {
+      st.sequence[i] = cfg.simonSequence[i];
+      if ((simonNextRand(rng) % 10u) < 3u) {
+        st.sequenceMask[i] = DUAL_MASKS[simonNextRand(rng) % 3u];
+        dualCount++;
+      } else {
+        st.sequenceMask[i] = static_cast<uint8_t>(1u << (cfg.simonSequence[i] % 3));
+      }
+    }
+    if (dualCount == 0 && cfg.simonSeqLen > 0) {
+      const uint8_t idx = static_cast<uint8_t>(simonNextRand(rng) % cfg.simonSeqLen);
+      st.sequenceMask[idx] = DUAL_MASKS[simonNextRand(rng) % 3u];
+    }
+    return st;
+  }
+
+  st.stage = (cfg.difficulty.id == 2) ? 3 : 1; // EASY 1-2-3, HARD 3-4-5-6
+  st.maxStage = cfg.simonSeqLen;
+  for (uint8_t i = 0; i < cfg.simonSeqLen; ++i) {
+    st.sequence[i] = cfg.simonSequence[i];
+    st.sequenceMask[i] = static_cast<uint8_t>(1u << (cfg.simonSequence[i] % 3));
+  }
   return st;
 }
 
@@ -363,12 +482,53 @@ PuzzleResult updateSimonPuzzle(SimonState& st, const BombInputs& inp, BombOutput
   constexpr SoundEffect btnSfx[3] = { SoundEffect::SIMON_R, SoundEffect::SIMON_Y, SoundEffect::SIMON_B };
   out.simonLed[0] = out.simonLed[1] = out.simonLed[2] = 0.0f;
   out.coreDisplay.simonGlyphId = st.glyphId;
-  out.coreDisplay.simonPhaseInverted = st.allowInversion && ((strikes % 2) == 1);
+  const bool inv = st.allowInversion && ((strikes % 2) == 1);
+  out.coreDisplay.simonPhaseInverted = inv;
   out.coreDisplay.simonRound = st.stage;
   out.coreDisplay.simonMaxRound = st.maxStage;
 
   if (!active) {
     if (st.solved) out.simonLed[0] = out.simonLed[1] = out.simonLed[2] = 0.2f;
+    return {};
+  }
+
+  // --- 10-FLASH TALLY VARIANT (NORMAL): count target color & enter digit 0-9 on keypad ---
+  if (st.tallyMode) {
+    const char k = inp.keypadKeyPressed;
+    if (k >= '0' && k <= '9') {
+      const uint8_t entered = static_cast<uint8_t>(k - '0');
+      const uint8_t expected = inv ? st.tallyCountInverted : st.tallyCountNormal;
+      if (entered == expected) {
+        st.solved = true;
+        return { true, false, false };
+      } else {
+        st.flashIdx = 0;
+        st.flashLit = false;
+        st.flashTimerMs = 900;
+        setFault(out, "TALLY MISMATCH");
+        return { false, true, false };
+      }
+    }
+    st.flashTimerMs -= static_cast<int32_t>(dtMs);
+    if (st.flashTimerMs <= 0) {
+      if (!st.flashLit) {
+        if (st.flashIdx < 10) {
+          st.flashLit = true;
+          st.flashTimerMs = 340;
+        } else {
+          st.flashIdx = 0;
+          st.flashTimerMs = 1800;
+        }
+      } else {
+        st.flashLit = false;
+        st.flashIdx++;
+        st.flashTimerMs = (st.flashIdx < 10) ? 190 : 1800;
+      }
+    }
+    if (st.flashLit && st.flashIdx < 10) {
+      const uint8_t mask = st.sequenceMask[st.flashIdx];
+      for (uint8_t i = 0; i < 3; ++i) if ((mask >> i) & 1) out.simonLed[i] = 1.0f;
+    }
     return {};
   }
 
@@ -385,7 +545,7 @@ PuzzleResult updateSimonPuzzle(SimonState& st, const BombInputs& inp, BombOutput
       out.simonLed[b] = 1.0f;
       out.soundCue = btnSfx[b];
 
-      const uint8_t expected = translateSimonColor(st.sequence[st.inputIdx], st.glyphId, strikes, st.allowInversion);
+      const uint8_t expected = translateSimonMask(st.sequenceMask[st.inputIdx], st.glyphId, strikes, st.allowInversion);
       if (b == expected) {
         st.inputIdx++;
         if (st.inputIdx >= st.stage) {
@@ -433,7 +593,10 @@ PuzzleResult updateSimonPuzzle(SimonState& st, const BombInputs& inp, BombOutput
         }
       }
       if (st.flashLit && st.flashIdx < st.stage) {
-        out.simonLed[st.sequence[st.flashIdx]] = 1.0f;
+        const uint8_t mask = st.sequenceMask[st.flashIdx];
+        for (uint8_t i = 0; i < 3; ++i) {
+          if ((mask >> i) & 1) out.simonLed[i] = 1.0f;
+        }
       }
     }
   }
@@ -996,7 +1159,8 @@ SliderState createSliderState(const BombConfig& cfg) {
   for (int i = 0; i < 3; ++i) {
     const uint8_t btnIdx = cfg.sliderBtnOrder[i] % 3;
     st.btnOrder[i] = btnIdx;
-    st.targets[i] = cfg.sliderDigits[btnIdx]; // Target digit follows button COLOR (0=RED, 1=YEL, 2=BLU)!
+    st.targets[i] = cfg.sliderDigits[btnIdx]; // Target zone 1..5 follows button COLOR (0=RED, 1=YEL, 2=BLU)!
+    st.zoneBase[i] = cfg.sliderZoneBase[btnIdx];
   }
   return st;
 }
@@ -1009,6 +1173,7 @@ PuzzleResult updateSliderPuzzle(SliderState& st, const BombInputs& inp, BombOutp
       out.coreDisplay.sliderFlashMs[i] = st.flashMs[i];
       out.coreDisplay.sliderFlashType[i] = st.flashType[i];
       out.coreDisplay.sliderTargets[i] = st.targets[i];
+      out.coreDisplay.sliderZoneBase[i] = st.zoneBase[i];
       out.coreDisplay.sliderBtnColor[i] = st.btnOrder[i];
     }
   };

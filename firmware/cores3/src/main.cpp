@@ -26,7 +26,7 @@ static char adminKeyBuf[3] = { 0, 0, 0 };
 static uint32_t lastAdminKeyMs = 0;
 constexpr uint32_t ADMIN_KEY_TIMEOUT_MS = 4000;
 
-static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
+static bool checkKeypadAdminCode(char key, uint32_t nowMs, bool allowOnly911 = false) {
   if (key == 0) return false;
   if (lastAdminKeyMs != 0 && (nowMs - lastAdminKeyMs) > ADMIN_KEY_TIMEOUT_MS) {
     adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
@@ -36,11 +36,11 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
   adminKeyBuf[1] = adminKeyBuf[2];
   adminKeyBuf[2] = key;
 
-  const bool is000 = (adminKeyBuf[0] == '0' && adminKeyBuf[1] == '0' && adminKeyBuf[2] == '0');
+  const bool is000 = !allowOnly911 && (adminKeyBuf[0] == '0' && adminKeyBuf[1] == '0' && adminKeyBuf[2] == '0');
   const bool is911 = (adminKeyBuf[0] == '9' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
-  const bool is111 = (adminKeyBuf[0] == '1' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
-  const bool is222 = (adminKeyBuf[0] == '2' && adminKeyBuf[1] == '2' && adminKeyBuf[2] == '2');
-  const bool is333 = (adminKeyBuf[0] == '3' && adminKeyBuf[1] == '3' && adminKeyBuf[2] == '3');
+  const bool is111 = !allowOnly911 && (adminKeyBuf[0] == '1' && adminKeyBuf[1] == '1' && adminKeyBuf[2] == '1');
+  const bool is222 = !allowOnly911 && (adminKeyBuf[0] == '2' && adminKeyBuf[1] == '2' && adminKeyBuf[2] == '2');
+  const bool is333 = !allowOnly911 && (adminKeyBuf[0] == '3' && adminKeyBuf[1] == '3' && adminKeyBuf[2] == '3');
   if (!is000 && !is911 && !is111 && !is222 && !is333) return false;
 
   adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
@@ -315,6 +315,20 @@ void setup() {
   // Default boot difficulty is EASY (can override on boot screen, keypad 111/222/333, or serial DIFF)
   bomb::DifficultyId selectedDiff = bomb::DifficultyId::EASY;
 
+  // Stay dark until the lid is opened (reed switch released)
+  if (hal.isLidClosed()) {
+    hal.setSimonButtonLeds(false, false, false);
+    M5.Display.fillScreen(0x0000);
+    Serial.println("[BOOT] Lid closed - waiting for lid to open (reed release)...");
+    uint8_t openStreak = 0;
+    while (openStreak < 3) {
+      delay(25);
+      if (!hal.isLidClosed()) openStreak++;
+      else openStreak = 0;
+    }
+    Serial.println("[BOOT] Lid opened - starting boot screen & authorization.");
+  }
+
   // Post-boot Difficulty & DIAG selector (3.0s countdown, defaults to EASY if untouched)
   auto drawBootScreen = [&](bomb::DifficultyId sel) {
     M5.Display.fillScreen(0x0041);
@@ -387,10 +401,13 @@ void setup() {
     delay(20);
   }
 
-  // Run live-camera biometric unlock gate (press Simon button matching digit 0-9)
+  // Run live-camera biometric unlock gate (fast ring anim, turn dial to digit 0-9, press matching Simon button)
   if (!diagMode) {
     hal.setSimonButtonLeds(true, true, true);
-    camDiag.runIntroUnlock([]() -> int { return hal.pollSimonButtonEdge(); });
+    camDiag.runIntroUnlock(
+      []() -> int { return hal.pollSimonButtonEdge(); },
+      []() -> int { return hal.pollEncoderDelta(); },
+      [](const float r[24]) { hal.setRing24(r); });
     hal.setSimonButtonLeds(false, false, false);
   }
 
@@ -449,11 +466,18 @@ void loop() {
       hal.sampleInputs(inp, stepMs);
 
       // Secret 3-digit keypad admin codes (000=DIAG, 911=restart, 111/222/333=diff+restart).
-      // Disabled during EXPLODED because the 220 ms full-brightness LED strobe + haptic boom
-      // couples into the capacitive keypad's right column (3/6/9/#) and can phantom-trigger 333.
-      if (engine.phase == bomb::GamePhase::EXPLODED) {
+      // During EXPLODED, allow ONLY 911 (still blocks 111/222/333/000 from LED/haptic coupling).
+      // During STRIKE flash + 1.5s cooldown, disable all admin codes.
+      static uint32_t s_lastStrikeMs = 0;
+      if (out.coreDisplay.faultFlashMs > 0) {
+        s_lastStrikeMs = now;
+      }
+      const bool inStrikeBlank = (engine.phase != bomb::GamePhase::EXPLODED) &&
+                                 (s_lastStrikeMs != 0 && (now - s_lastStrikeMs) < 1500u);
+      const bool only911 = (engine.phase == bomb::GamePhase::EXPLODED);
+      if (inStrikeBlank) {
         adminKeyBuf[0] = adminKeyBuf[1] = adminKeyBuf[2] = 0;
-      } else if (checkKeypadAdminCode(inp.keypadKeyPressed, now)) {
+      } else if (checkKeypadAdminCode(inp.keypadKeyPressed, now, only911)) {
         inp.clearEdges();
         return;
       }

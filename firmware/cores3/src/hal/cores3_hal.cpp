@@ -478,6 +478,41 @@ void CoreS3HAL::setSimonButtonLeds(bool r, bool y, bool b) {
   lastSimonLedMask = 0xFF; // Force game loop refresh
 }
 
+int CoreS3HAL::pollEncoderDelta() {
+  if (hasC6Io) {
+    int8_t d = 0;
+    uint8_t ab = 3;
+    bool reed = false;
+    uint8_t keyRaw = 0;
+    if (pollC6Status(d, ab, reed, keyRaw)) {
+      return static_cast<int>(d);
+    }
+    return 0;
+  }
+  pollEncoderFast();
+  const int d = static_cast<int>(encPendingDetents);
+  encPendingDetents = 0;
+  return d;
+}
+
+void CoreS3HAL::setRing24(const float ringLed[24]) {
+  if (!hasC6Io && !hasExtIo1) return;
+  writeRingMY9221(ringLed);
+}
+
+bool CoreS3HAL::isLidClosed() {
+  if (hasC6Io) {
+    int8_t d = 0;
+    uint8_t ab = 3;
+    bool reed = false;
+    uint8_t keyRaw = 0;
+    if (pollC6Status(d, ab, reed, keyRaw)) {
+      return reed;
+    }
+  }
+  return (digitalRead(PIN_REED_SWITCH) == LOW);
+}
+
 void CoreS3HAL::sampleInputs(BombInputs& inp, uint32_t dtMs) {
   M5.update();
 

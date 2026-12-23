@@ -83,6 +83,7 @@ struct BombConfig {
 
   LabyrinthConfig labyrinth;
   uint8_t sliderDigits[3];
+  uint8_t sliderZoneBase[3]; // Starting label for the 5 visible zones on each track
   uint8_t sliderBtnOrder[3]; // Shuffled 0=RED, 1=YEL, 2=BLU button assigned to each track
 
   uint8_t hieroSetId;
@@ -136,7 +137,11 @@ PuzzleResult updatePatchPuzzle(PatchState& st, const BombInputs& inp, BombOutput
 struct SimonState {
   bool solved = false;
   uint8_t glyphId = 0;
-  uint8_t sequence[6] = {};
+  uint8_t sequence[10] = {};
+  uint8_t sequenceMask[10] = {}; // Bitmask: bit0=R, bit1=Y, bit2=B (supports dual-LED flashes on NORMAL)
+  bool tallyMode = false;        // NORMAL variant: 10 random single flashes -> enter color tally (0-9) on keypad
+  uint8_t tallyCountNormal = 0;
+  uint8_t tallyCountInverted = 0;
   uint8_t maxStage = 4;
   bool allowInversion = true;
   uint8_t stage = 1;
@@ -149,6 +154,7 @@ struct SimonState {
   uint32_t feedbackMs = 0;
 };
 uint8_t translateSimonColor(uint8_t flashColor, uint8_t glyphId, uint8_t strikes, bool allowInversion);
+uint8_t translateSimonMask(uint8_t ledMask, uint8_t glyphId, uint8_t strikes, bool allowInversion);
 SimonState createSimonState(const BombConfig& cfg);
 PuzzleResult updateSimonPuzzle(SimonState& st, const BombInputs& inp, BombOutputs& out, uint8_t strikes, const DifficultyConfig& diff, uint32_t dtMs, bool active);
 
@@ -242,6 +248,7 @@ PuzzleResult updateLabyrinthPuzzle(LabyrinthState& st, const BombInputs& inp, Bo
 struct SliderState {
   bool solved = false;
   uint8_t targets[3] = { 1, 1, 1 };
+  uint8_t zoneBase[3] = { 1, 1, 1 };
   uint8_t btnOrder[3] = { 0, 1, 2 };
   bool locked[3] = { false, false, false };
   float posNorm[3] = { 0.22f, 0.55f, 0.86f };

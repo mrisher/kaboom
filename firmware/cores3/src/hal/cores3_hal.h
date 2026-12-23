@@ -67,9 +67,12 @@ public:
   void forceDisplayRedraw() { lastDisplayHash = 0xFFFFFFFFu; }
   void flushKeypadQueue();
   bool hasPatchMatrix() const { return hasPatchHw; }
-  // Lightweight Simon button edge poll (returns 0=R, 1=Y, 2=B, or -1=none)
+  // Lightweight Simon button & encoder/ring helpers for intro unlock gate
   int pollSimonButtonEdge();
   void setSimonButtonLeds(bool r, bool y, bool b);
+  int pollEncoderDelta();
+  void setRing24(const float ringLed[24]);
+  bool isLidClosed();
 
   // Bench bring-up & calibration helpers
   void runI2cScan();

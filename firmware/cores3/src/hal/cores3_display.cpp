@@ -168,15 +168,29 @@ void CoreS3Display::render(const CoreDisplayState& d) {
     canvas.drawBitmap(160 - GLYPH_BMP_W / 2, 104 - GLYPH_BMP_H / 2,
                       GLYPH_BITMAPS[d.simonGlyphId % GLYPH_BMP_COUNT], GLYPH_BMP_W, GLYPH_BMP_H, COL_CYAN);
 
+    if (d.simonMaxRound == 10) {
+      canvas.setTextDatum(MC_DATUM);
+      canvas.setTextColor(COL_YELLOW);
+      canvas.setTextSize(2.0);
+      canvas.drawString("TALLY", 160, 22);
+    }
+
     canvas.fillRect(14, 192, 292, 34, COL_DARKBOX);
     canvas.setTextDatum(ML_DATUM);
     canvas.setTextColor(d.simonPhaseInverted ? COL_AMBER : COL_GREEN);
     canvas.setTextSize(1.8);
     canvas.drawString(d.simonPhaseInverted ? "PHASE: INVERTED" : "PHASE: NORMAL", 22, 209);
 
-    for (uint8_t i = 0; i < d.simonMaxRound; ++i) {
-      uint16_t pc = (i + 1 < d.simonRound) ? COL_GREEN : ((i + 1 == d.simonRound) ? COL_CYAN : COL_SLATE);
-      canvas.fillCircle(286 - (d.simonMaxRound - 1 - i) * 16, 209, 4, pc);
+    if (d.simonMaxRound == 10) {
+      canvas.setTextDatum(MR_DATUM);
+      canvas.setTextColor(COL_YELLOW);
+      canvas.setTextSize(1.4);
+      canvas.drawString("KEYPAD [0-9]", 298, 209);
+    } else {
+      for (uint8_t i = 0; i < d.simonMaxRound; ++i) {
+        uint16_t pc = (i + 1 < d.simonRound) ? COL_GREEN : ((i + 1 == d.simonRound) ? COL_CYAN : COL_SLATE);
+        canvas.fillCircle(286 - (d.simonMaxRound - 1 - i) * 16, 209, 4, pc);
+      }
     }
 
   // --- STAGE 3: SAFE CRACKER HOMOPHONE WORD ---
@@ -281,13 +295,13 @@ void CoreS3Display::render(const CoreDisplayState& d) {
       canvas.setTextSize(1.8);
       canvas.drawString(T_LABELS[cIdx], rx + SLIDER_TRACK_W / 2, 34);
 
-      // Track body & 5 numbered zones
+      // Track body & 5 numbered zones (shifted per track on EASY/NORMAL so exact digit appears!)
       canvas.fillRect(rx, SLIDER_TOP_Y, SLIDER_TRACK_W, TRACK_H, COL_DARKBOX);
       for (int z = 0; z < SLIDER_ZONES; ++z) {
         const int zy = SLIDER_TOP_Y + z * ZONE_H;
         if (z > 0) canvas.drawFastHLine(rx, zy, SLIDER_TRACK_W, 0x2145);
         char zb[4];
-        std::snprintf(zb, sizeof(zb), "%d", z + 1);
+        std::snprintf(zb, sizeof(zb), "%d", static_cast<int>(d.sliderZoneBase[t]) + z);
         canvas.setTextColor(locked ? COL_GREEN : COL_SLATE);
         canvas.setTextSize(1.5);
         canvas.drawString(zb, rx + SLIDER_TRACK_W / 2, zy + ZONE_H / 2);

@@ -219,7 +219,7 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
       anyStrike = true;
       std::strncpy(out.coreDisplay.faultText, "NITRO AGITATION", sizeof(out.coreDisplay.faultText) - 1);
     }
-    out.bottomOled.visible = imu.oledReadable;
+    out.bottomOled.visible = true; // Always visible (removed 50-deg tilt-to-peek requirement)
   }
 
   // 2. Active Stage (randomized per bomb seed!)
@@ -228,7 +228,12 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   const PuzzleResult rSimon   = updateSimonPuzzle(simon, inp, out, strikes, diff, dtMs, !inTrans && stage == StageId::SIMON);
   const PuzzleResult rSafe    = updateSafePuzzle(safe, inp, out, dtMs, !inTrans && stage == StageId::SAFE);
   const PuzzleResult rLab     = updateLabyrinthPuzzle(lab, inp, out, config, strikes, dtMs, !inTrans && stage == StageId::LABYRINTH);
-  const PuzzleResult rMorse   = updateMorsePuzzle(morse, inp, out, dtMs, !inTrans && stage == StageId::MORSE);
+  const bool morseFaultPause = (faultFlashMs > 0 && stage == StageId::MORSE);
+  const PuzzleResult rMorse   = updateMorsePuzzle(morse, inp, out, dtMs, !inTrans && !morseFaultPause && stage == StageId::MORSE);
+  if (morseFaultPause) {
+    out.morseLedRgb = { 0, 0, 0 };
+    out.morseBtnLedRgb = { 0, 0, 0 };
+  }
   const PuzzleResult rSliders = updateSliderPuzzle(sliders, inp, out, diff, dtMs, !inTrans && stage == StageId::SLIDERS);
   const PuzzleResult rKeypad  = updateKeypadPuzzle(keypad, inp, out, !inTrans && stage == StageId::KEYPAD);
   const PuzzleResult rHiero   = updateHieroSimonPuzzle(hiero, inp, out, diff, dtMs, !inTrans && stage == StageId::HIERO_SIMON);
@@ -246,6 +251,12 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
     out.coreDisplay.faultFlashMs = faultFlashMs;
     out.hapticCue = HapticEffect::STRIKE;
     out.soundCue = SoundEffect::STRIKE;
+    if (stage == StageId::MORSE) {
+      morse.segIdx = 0;
+      morse.segTimerMs = 0;
+      out.morseLedRgb = { 0, 0, 0 };
+      out.morseBtnLedRgb = { 0, 0, 0 };
+    }
   } else if (stageSolved) {
     if (stageIdx + 1 < stageCount) {
       stageIdx++;
