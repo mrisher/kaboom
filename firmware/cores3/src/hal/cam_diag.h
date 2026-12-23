@@ -15,8 +15,8 @@ public:
   void end();
   // Returns true when user taps EXIT on screen.
   bool tick(uint32_t dtMs);
-  // Blocking intro/unlock gate before game starts (returns true when authorized or bypassed).
-  bool runIntroUnlock();
+  // Blocking intro/unlock gate: live camera + reticle + digit 0-9 -> press matching Simon button (0=R,1=Y,2=B).
+  bool runIntroUnlock(int (*pollSimonBtnFn)());
 
   bool isActive() const { return active; }
   void toggleMirror();
@@ -34,6 +34,8 @@ private:
   bool authorized = false;
   bool prevTouch = false;
 
+  uint8_t  targetDigit = 0;
+  uint32_t wrongFlashMs = 0;
   uint32_t holdMs = 0;
   uint32_t authHoldMs = 0;
   uint32_t elapsedMs = 0;
@@ -45,19 +47,11 @@ private:
   uint8_t  sweepY = 0;
   uint8_t  centerLuma = 0;
   uint8_t  contrastScore = 0;
-  uint32_t inferUs = 0;
-  bool     hasFace = false;
-  bool     hasEyes = false;
-  int      faceCount = 0;
   uint8_t  prevSpeakerVol = 235;
-  // Smoothed face/eye coordinates (in 320x240 image space)
-  float    fx0 = 0, fy0 = 0, fx1 = 0, fy1 = 0;
-  float    elx = 0, ely = 0, erx = 0, ery = 0;
+  int (*pollBtnFn)() = nullptr;
   char     errMsg[64] = {};
 
-  void detectFaceAndEyes(const uint16_t* pixels, int w, int h, bool isSwapped);
   void powerOnCamera();
-  void analyzeReticle(const uint16_t* pixels, int w, int h, uint8_t& outLuma, uint8_t& outContrast);
 };
 
 } // namespace bomb

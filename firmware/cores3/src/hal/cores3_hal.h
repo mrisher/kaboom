@@ -67,6 +67,9 @@ public:
   void forceDisplayRedraw() { lastDisplayHash = 0xFFFFFFFFu; }
   void flushKeypadQueue();
   bool hasPatchMatrix() const { return hasPatchHw; }
+  // Lightweight Simon button edge poll (returns 0=R, 1=Y, 2=B, or -1=none)
+  int pollSimonButtonEdge();
+  void setSimonButtonLeds(bool r, bool y, bool b);
 
   // Bench bring-up & calibration helpers
   void runI2cScan();

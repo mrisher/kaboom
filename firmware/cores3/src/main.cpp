@@ -387,9 +387,11 @@ void setup() {
     delay(20);
   }
 
-  // Run biometric retinal scan intro/unlock gate when starting normal game mode
+  // Run live-camera biometric unlock gate (press Simon button matching digit 0-9)
   if (!diagMode) {
-    camDiag.runIntroUnlock();
+    hal.setSimonButtonLeds(true, true, true);
+    camDiag.runIntroUnlock([]() -> int { return hal.pollSimonButtonEdge(); });
+    hal.setSimonButtonLeds(false, false, false);
   }
 
   // Discard any phantom keypad bytes queued in the C6 FIFO during boot/upload

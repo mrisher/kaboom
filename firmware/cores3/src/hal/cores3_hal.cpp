@@ -458,6 +458,26 @@ void CoreS3HAL::pollEncoderFast() {
   }
 }
 
+int CoreS3HAL::pollSimonButtonEdge() {
+  if (btnExtIoAddr == 0) return -1;
+  uint8_t bits = extioReadAll(btnExtIoAddr);
+  int edge = -1;
+  for (int i = 0; i < 3; ++i) {
+    bool down = ((bits >> (i * 2)) & 1) == 0;
+    if (down && !prevSimonBtn[i] && edge < 0) edge = i;
+    prevSimonBtn[i] = down;
+  }
+  return edge;
+}
+
+void CoreS3HAL::setSimonButtonLeds(bool r, bool y, bool b) {
+  if (btnExtIoAddr == 0) return;
+  extioWrite(btnExtIoAddr, 1, r);
+  extioWrite(btnExtIoAddr, 3, y);
+  extioWrite(btnExtIoAddr, 5, b);
+  lastSimonLedMask = 0xFF; // Force game loop refresh
+}
+
 void CoreS3HAL::sampleInputs(BombInputs& inp, uint32_t dtMs) {
   M5.update();
 
@@ -706,6 +726,9 @@ void CoreS3HAL::writeBottomOled(const BottomOledState& st) {
       (st.featureMask & FEATURE_NET) ? '+' : '-');
     oled.drawStr(2, 34, line1);
     oled.drawStr(2, 52, line2);
+    Serial.printf("[OLED] %s (diff=%u) | %s | %s\n", st.modelLot, static_cast<unsigned>(st.difficulty), line1, line2);
+  } else {
+    Serial.println("[OLED] (hidden)");
   }
   oled.sendBuffer();
   Wire.setClock(100000);
@@ -805,15 +828,15 @@ void CoreS3HAL::playHaptic(HapticEffect eff) {
       M5.Speaker.tone(720, 10, 1, true);
       break;
     case HapticEffect::BUTTON_TAP:
-      wf = 10; hapticBlankMs = 80;
-      break;
+      // No haptic buzz on normal/correct button taps
+      return;
     case HapticEffect::RELAY_CLACK:
-      wf = 14; hapticBlankMs = 150;
+      // Keep audio clack on stage solve/defuse, but skip haptic motor buzz
       M5.Speaker.setChannelVolume(1, 180);
       M5.Speaker.setChannelVolume(2, 180);
       M5.Speaker.tone(190, 55, 1, true);
       M5.Speaker.tone(110, 75, 2, true);
-      break;
+      return;
     case HapticEffect::WARNING:
       wf = 47; hapticBlankMs = 180;
       M5.Speaker.setChannelVolume(1, 170);
