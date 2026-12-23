@@ -219,13 +219,6 @@ void CoreS3HAL::reprobeI2c() {
       Wire.write(val);
       Wire.endTransmission();
     };
-    auto drvRead = [](uint8_t reg) -> uint8_t {
-      Wire.beginTransmission(I2C_ADDR_HAPTIC);
-      Wire.write(reg);
-      Wire.endTransmission(false);
-      Wire.requestFrom(I2C_ADDR_HAPTIC, static_cast<uint8_t>(1));
-      return Wire.available() ? Wire.read() : 0xFF;
-    };
     drvReg(0x01, 0x00); // Wake from standby
     delay(2);
     drvReg(0x02, 0x00); // RTPIN: 0
@@ -239,18 +232,11 @@ void CoreS3HAL::reprobeI2c() {
     drvReg(0x1B, 0x92); // CONTROL1: drive_time tuned for ~212-220 Hz LRA
     drvReg(0x1C, 0xC5); // CONTROL2: bidir, shortest 150us BEMF sample dead-time
     drvReg(0x1D, 0x80); // CONTROL3: closed-loop LRA
-    drvReg(0x01, 0x07); // MODE: Auto-Calibration
-    drvReg(0x0C, 0x01); // GO!
-    uint32_t t0 = millis();
-    while ((drvRead(0x0C) & 0x01) && (millis() - t0) < 1500) delay(10);
-    const uint8_t st   = drvRead(0x00);
-    const uint8_t lraP = drvRead(0x22);
-    if (lraP >= 25 && lraP <= 90) drvLraPeriod = lraP;
-    drvReg(0x01, 0x00); // MODE: internal trigger
+    drvReg(0x01, 0x00); // MODE: internal trigger (skip boot auto-cal buzz; use measured drvLraPeriod=48)
     drvReg(0x03, 0x06); // LIBRARY: 6 (LRA ROM library)
     drvReg(0x04, 0x01); // WAVESEQ1: strong click
     drvReg(0x05, 0x00); // WAVESEQ2: end
-    Serial.printf("[HAL] DRV2605L LRA (Tier 2 Hot) initialized on Port A (STATUS=0x%02X LRA_PER=%u)\n", st, lraP);
+    Serial.printf("[HAL] DRV2605L LRA (Tier 2 Hot) initialized silently on Port A (LRA_PER=%u)\n", drvLraPeriod);
   }
   if (hasOled && !prevOled) {
     oled.setI2CAddress(static_cast<uint8_t>(I2C_ADDR_OLED << 1));

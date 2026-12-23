@@ -4,13 +4,16 @@
 #include <Arduino.h>
 #include "core/puzzles.h"
 #include "hal/cores3_hal.h"
+#include "hal/cam_diag.h"
 
 static bomb::GameEngine engine;
 static bomb::CoreS3HAL hal;
+static bomb::CamDiag camDiag;
 static bomb::BombInputs inp;
 static bomb::BombOutputs out;
 static uint32_t lastTickMs = 0;
 static bool diagMode = false;
+static bool camDiagMode = false;
 static bool prevGameTouch = false;
 
 // Secret 3-digit keypad admin codes (work anytime in normal mode, zero Voice PIN collisions!)
@@ -73,7 +76,8 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs) {
 static void printHelp() {
   Serial.println("\n=== VH96 HARDWARE BRING-UP & CALIBRATION COMMANDS (115200 baud) ===");
   Serial.println("  DIAG              Enter live hardware bring-up dashboard (also hold screen at boot)");
-  Serial.println("  EXIT              Exit DIAG mode and resume normal bomb game");
+  Serial.println("  CAMDIAG           Launch live GC0308 camera + retinal scan reticle test");
+  Serial.println("  EXIT              Exit DIAG/CAMDIAG mode and resume normal bomb game");
   Serial.println("  SCAN              Scan Port A I2C bus & auto-init newly plugged devices");
   Serial.println("  C6DIAG            Run full end-to-end test of ESP32-C6 daughterboard (0x30)");
   Serial.println("  SETIO2            Reprogram lone EXT.IO2 on 0x45 -> 0x46 (plug ONLY #2!)");
@@ -111,13 +115,27 @@ static void handleSerialDebug() {
   if (line == "HELP" || line == "?") {
     printHelp();
   } else if (line == "DIAG") {
+    if (camDiagMode) { camDiag.end(); camDiagMode = false; }
     diagMode = true;
     hal.diagEnter();
     Serial.println("[DIAG] Entered Hardware Bring-Up Mode (game paused). Type EXIT to resume.");
-  } else if (line == "EXIT") {
+  } else if (line == "CAMDIAG" || line == "CAM") {
     diagMode = false;
+    camDiagMode = true;
+    camDiag.begin();
+    Serial.println("[CAMDIAG] Live camera diagnostic active. Commands: M=mirror | S=scan | EXIT=resume.");
+  } else if (camDiagMode && (line == "M" || line == "MIRROR")) {
+    camDiag.toggleMirror();
+  } else if (camDiagMode && (line == "B" || line == "SWAP")) {
+    camDiag.toggleSwapBytes();
+  } else if (camDiagMode && (line == "S" || line == "SCAN")) {
+    camDiag.triggerForceScan();
+  } else if (line == "EXIT" || line == "CAMOFF") {
+    if (camDiagMode) { camDiag.end(); camDiagMode = false; }
+    diagMode = false;
+    hal.flushKeypadQueue();
     engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
-    Serial.println("[DIAG] Exited DIAG mode -> normal bomb game resumed.");
+    Serial.println("[DIAG] Exited diagnostic mode -> normal bomb game resumed.");
   } else if (line == "SCAN") {
     hal.runI2cScan();
   } else if (line == "SETIO2") {
@@ -246,6 +264,13 @@ static void handleSerialDebug() {
     else if (arg.length() > 0 && isDigit(arg[0]))                       s = constrain(arg.toInt(), 0, 8);
     if (s >= 0) {
       static constexpr const char* SNAMES[9] = { "PATCH", "SIMON", "SAFE", "LAB", "MORSE", "SLIDERS", "STROOP", "VOICE", "HIERO" };
+      if (camDiagMode) {
+        camDiag.end();
+        camDiagMode = false;
+        hal.flushKeypadQueue();
+        lastTickMs = millis();
+        Serial.println("[CAMDIAG] Exited CAMDIAG via STAGE command.");
+      }
       if (diagMode) {
         diagMode = false;
         hal.flushKeypadQueue();
@@ -362,6 +387,11 @@ void setup() {
     delay(20);
   }
 
+  // Run biometric retinal scan intro/unlock gate when starting normal game mode
+  if (!diagMode) {
+    camDiag.runIntroUnlock();
+  }
+
   // Discard any phantom keypad bytes queued in the C6 FIFO during boot/upload
   hal.flushKeypadQueue();
   // Seed from ESP32 hardware TRNG (`esp_random()`) with the selected boot difficulty!
@@ -389,7 +419,17 @@ void loop() {
       pending = bomb::TICK_MS;
     }
 
-    if (diagMode) {
+    if (camDiagMode) {
+      lastTickMs += pending;
+      if (camDiag.tick(pending)) {
+        camDiagMode = false;
+        hal.flushKeypadQueue();
+        engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
+        hal.forceDisplayRedraw();
+        lastTickMs = millis();
+        Serial.println("[CAMDIAG] Exited via screen button -> normal bomb game resumed.");
+      }
+    } else if (diagMode) {
       lastTickMs += pending;
       if (hal.diagTick(pending)) {
         diagMode = false;
@@ -429,9 +469,19 @@ void loop() {
       prevGameTouch = touched;
 
       if (!diagMode) {
+        static uint8_t s_prevStage = 255;
+        static uint8_t s_prevStrikes = 255;
         for (uint32_t s = 0; s < steps; ++s) {
           engine.tick(inp, out, bomb::TICK_MS);
           inp.clearEdges();
+          if (static_cast<uint8_t>(engine.stage) != s_prevStage || engine.strikes != s_prevStrikes) {
+            Serial.printf("[TRACE] Stage %u -> %u | Strikes %u -> %u | Fault='%s'\n",
+              s_prevStage, static_cast<uint8_t>(engine.stage),
+              s_prevStrikes, engine.strikes,
+              out.coreDisplay.faultText);
+            s_prevStage = static_cast<uint8_t>(engine.stage);
+            s_prevStrikes = engine.strikes;
+          }
           hal.applyImmediateCues(out);
         }
         hal.applyOutputs(out, stepMs);

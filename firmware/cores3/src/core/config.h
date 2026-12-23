@@ -119,9 +119,9 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.initialTimeMs      = 5u * 60u * 1000u;
       c.maxStrikes         = 5;
       c.strikeTimeMult     = 0.14f;
-      c.imuSafeRateDegS    = 20.0f;
-      c.imuHeatGainScale   = 6.5f;
-      c.imuHeatDecayPerS   = 16.0f;
+      c.imuSafeRateDegS    = 32.0f;
+      c.imuHeatGainScale   = 4.0f;
+      c.imuHeatDecayPerS   = 22.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 4;
       c.simonGlyphPool     = 6;
