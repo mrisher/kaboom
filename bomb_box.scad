@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, power_plunger, bottom_oled_dryfit, bottom_oled_dryfit_compare, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, power_plunger, bottom_oled_dryfit, bottom_oled_bay_dryfit, bottom_oled_dryfit_compare, clock_dryfit, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay, simon_dryfit]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -53,6 +53,7 @@ logo_font  = "Genos:style=Bold";
 // Column 1 (left-aligned at X = -91.05 mm): VH96 Logo -> 4-Digit Clock -> CoreS3 -> Safe Dial
 logo_pos      = [-92.0,  72.5]; // Upper-left: VH96 Genos Bold badge (halign="left" at X = -92.0)
 clock_pos     = [-75.725, 57.5]; // Below logo: 4-digit MM:SS display (104030003; left edge -91.05 flush w/ CoreS3 hole!)
+clock_peg_d    = 4.20;            // Side registration peg dia -> 20.0 - 4.20 = 15.80 mm inner gap (measured!)
 cores3_pos    = [-66.0,  11.5]; // Mid-left: M5Stack CoreS3 (50.1x50.0 R=3.0 window; left edge -91.05 mm)
 dial_pos      = [-66.0, -49.0]; // Bottom-left: Encoder (111020001) + Ø45mm 24-LED Ring (104030013)
 
@@ -60,10 +61,19 @@ dial_pos      = [-66.0, -49.0]; // Bottom-left: Encoder (111020001) + Ø45mm 24-
 led5_pos      = [ -8.0,  60.5]; // 5-LED Kitronik ZIP Stick (35129: 33.0x5.6 mm window, 12 mm daisy-chain gap)
 ledstick_pos  = [ 61.5,  60.5]; // 10-LED Grove Stick (104020131: 76.5x5.6 mm window matching 5-LED height)
 
-// Horizontal Simon R/Y/B Buttons (40x20 Grove PCBs, Grove end +X, Ø9.15 mm round cutouts)
-btn_red_pos   = [-12.8,  32.3]; // Simon Red LED button (111020044)
-btn_yel_pos   = [ 39.75, 32.3]; // Simon Yellow LED button (111020045)
-btn_blu_pos   = [ 92.3,  32.3]; // Simon Blue LED button (111020046)
+// Horizontal Simon R/Y/B Buttons (40x20 Grove PCBs rotated +28° CCW so the Grove plug
+// exits up-right, clearing the right wall).
+//   VERIFIED SWEEP (overlap checker): 35°+ COLLIDES (red plug vs 5-LED strip PCB & its
+//   clamp boss; yellow & blue plugs vs 10-LED stick PCB/nib); 32° barely passes; 28° is
+//   best-balanced (all margins >= ~1.2 mm, plug-vs-stick PCB ~5 mm, wall ~6.5 mm).
+//   Even 46 mm pitch; row raised +1.5 mm (Y 32.3 -> 33.8) so red's south M2 post clears the haptic PCB.
+//   Z-stack unchanged: PCB top face at -2.0, straight plug runs 11.2 mm wide x 6.2 mm tall (user measured).
+//   Cable routing: plugs exit up-right, cables hang into open box space below the PCB level.
+//   DO NOT raise the angle toward 35°+ — the verified limits above are hard.
+btn_red_pos   = [-12.0,  33.8]; // Simon Red LED button (111020044)
+btn_yel_pos   = [ 34.0,  33.8]; // Simon Yellow LED button (111020045)
+btn_blu_pos   = [ 80.0,  33.8]; // Simon Blue LED button (111020046)
+simon_ang     =  28.0;          // Simon board rotation deg (CCW, Grove end up-right); max ~32 verified
 
 // Column 2: FH206 Patch Panel (frame X=-19.5..+24.5, top=+4.0) -> Morse LED (left=-19.5) & TX (right=+24.5)
 patch_pos     = [  7.0, -11.0]; // Single FH206 2x6 dual-row female header (15.7x5.2 mm)
@@ -83,6 +93,18 @@ cores3_btnpwr_z_from_top = 8.5;  // mm below CoreS3 front glass (Z_world = box_h
 cores3_btnpwr_y = cores3_pos[1] + 27.0 - cores3_btnpwr_y_from_top;
 cores3_btnpwr_z = box_h - cores3_btnpwr_z_from_top;
 
+// CoreS3 Left-Side USB-C Cable Pass-Through Slot (through outer wall, below lid seam!)
+// User measured: cable middle 75 mm from faceplate rear edge, 12 mm below front glass.
+// BtnPWR calibration: same ruler reads 58 mm for the slot at model 61 mm -> -3 mm bias -> 78 mm -> Y = +8
+//   -> 15 mm wide slot centered +9 (span 1.5..16.5, clears internal plunger guide boss at 18.8..31.2!)
+cores3_usb_y = 9.0;           // Slot center Y (user-measured cable middle 75 mm from rear edge, calibrated)
+cores3_usb_z = box_h - 12.0;  // 38.0: 12 mm below CoreS3 front glass (fully below lid seam at 45.5 — no lid notch needed!)
+
+// Blue Simon cable now routes INSIDE the box (26° rotated board: plug exits up-right at
+// PCB level, cable drops after the ~10 mm overmold, ~3.5 mm clear of the right wall).
+// The old right-wall pass-through notch was removed — straight-stock-plug left-shift layouts
+// are geometrically impossible (2x 11.2 mm rigid overmolds force pitch >= 52.4 mm).
+
 // Bottom ("Back") Plate Corner OLED Position (104020249, 0.96" I2C OLED, standard 40x20 mm Grove PCB)
 bottom_oled_pos = [68, 56];          // Rear-right corner PCB center (clear of corner foot & M3 boss)
 bottom_oled_grove_dir = -1;          // -1 = Grove connector on -X (left, toward center I2C hubs)
@@ -91,11 +113,13 @@ bottom_oled_floor_t = 1.0;           // Thinned local bay floor (5 layers @ 0.20
 bottom_oled_win_offset = [-4.5, 0.0]; // Measured: 3 mm from Grove end (-20 -> -17) to 12 mm from other end (+20 -> +8) = 25 mm span, center -4.5 mm
 bottom_oled_win_w = 22.6;            // Option A: active-area window (21.74 mm lit pixels + margin)
 bottom_oled_win_h = 12.0;            // Option A: active-area window (11.18 mm lit pixels + margin; hides ribbon!)
+bottom_oled_peg_d = 4.13;            // Side registration peg dia -> 20.0 - 4.13 = 15.87 mm inner gap (measured!)
+bottom_oled_post_clip_y = 8.5;       // Clip inward face of Grove-side M2 posts at |Y| >= 8.5 mm to clear OLED glass edge
 
 // Front-Center Reed Switch Position (101020038, 20x20 mm PCB mounted flush to faceplate underside!)
-// X = +6.0 clears Morse LED (-5.3) by 1.3 mm & places horizontal CT10 capsule at Y = -76.7 on lid magnet lobe!
+// X = +6.0 clears Morse LED (-5.3) by 1.3 mm & places horizontal CT10 capsule at Y = -77.7 (0.2 mm from lid magnet lobe at -77.5!)
 reed_x = 0;                 // Lid reed magnet X (keep centered for already-printed lid!)
-reed_pos = [6.0, -71.0];    // Faceplate reed PCB center (Y = -81..-61, 1 mm clear of front wall & 2.2 mm below Morse TX)
+reed_pos = [6.0, -72.0];    // Faceplate reed PCB center (Y = -82.2..-61.8, 3.8 mm clear of front wall, 2.9 mm below Morse TX rail!)
 
 $fn = 64;
 
@@ -139,32 +163,46 @@ module grove_standoffs(pitch_x, pitch_y, h = 6) {
     }
 }
 
-module grove_40x20_mount(spacer_h = 1.5, grove_dir = 1) {
+module grove_40x20_mount(spacer_h = 1.5, grove_dir = 1, peg_d = 4.6, side_post_clip_y = 0) {
     // Verified 6-point Seeed 40x20 mm Grove PCB mount (Simon LED buttons & DRV2605L Haptic):
     //   grove_dir = +1: Grove end at +20 mm, far end at -20 mm
     //   grove_dir = -1: Grove end at -20 mm, far end at +20 mm
     //   3x hollow M2 screw posts (pilot holes subtracted in top_faceplate): [grove_dir*10, ±10] & [-grove_dir*20, 0]
-    //   3x Ø5 mm half-circle registration pegs: [-grove_dir*10, ±10] & [grove_dir*20, 0] (inward half-round)
-    pin_pts = [
+    //   3x half-circle registration pegs: [-grove_dir*10, ±10] & [grove_dir*20, 0] (inward half-round)
+    //   peg_d: registration peg diameter (default 4.6 mm -> 15.40 mm gap; OLED uses 4.13 mm -> 15.87 mm gap)
+    //   side_post_clip_y: if > 0, clips inward face of the two side M2 posts at |Y| = side_post_clip_y
+    side_pts = [
         [ grove_dir * 10.0,  10.0],
-        [ grove_dir * 10.0, -10.0],
-        [-grove_dir * 20.0,   0.0]
+        [ grove_dir * 10.0, -10.0]
     ];
+    far_pt = [-grove_dir * 20.0, 0.0];
     if (spacer_h > 0) {
-        for (p = pin_pts) {
-            translate([p[0], p[1], -spacer_h])
-                cylinder(h = spacer_h + 0.3, d = 5.2, $fn = 24);
+        for (p = side_pts) {
+            if (side_post_clip_y > 0) {
+                sy = sign(p[1]);
+                intersection() {
+                    translate([p[0], p[1], -spacer_h])
+                        cylinder(h = spacer_h + 0.3, d = 5.2, $fn = 24);
+                    translate([p[0], sy * (side_post_clip_y + 4.0), -spacer_h/2 + 0.15])
+                        cube([8.0, 8.0, spacer_h + 1.0], center = true);
+                }
+            } else {
+                translate([p[0], p[1], -spacer_h])
+                    cylinder(h = spacer_h + 0.3, d = 5.2, $fn = 24);
+            }
         }
+        translate([far_pt[0], far_pt[1], -spacer_h])
+            cylinder(h = spacer_h + 0.3, d = 5.2, $fn = 24);
     }
-    // Side Ø5 mm registration half-circle pegs (Ø4.6 mm, 30 mm from Grove end; extends 2.2 mm past spacer_h to fully engage 1.6 mm PCB!)
+    // Side registration half-circle pegs (30 mm from Grove end; extends 2.2 mm past spacer_h to fully engage 1.6 mm PCB!)
     for (sy = [-1, 1]) {
         translate([-grove_dir * 10.0, sy * 10.0, -(spacer_h + 2.2)])
-            cylinder(h = spacer_h + 2.5, d = 4.6, $fn = 24);
+            cylinder(h = spacer_h + 2.5, d = peg_d, $fn = 24);
     }
-    // Grove-end Ø5 mm registration half-circle peg (clipped flush to ±20.0 mm outer edge; extends +0.3 into plate!)
+    // Grove-end registration half-circle peg (clipped flush to ±20.0 mm outer edge; extends +0.3 into plate!)
     intersection() {
         translate([grove_dir * 20.0, 0, -(spacer_h + 1.8)])
-            cylinder(h = spacer_h + 2.1, d = 4.6, $fn = 24);
+            cylinder(h = spacer_h + 2.1, d = peg_d, $fn = 24);
         translate([0, 0, -4.0])
             cube([40.0, 20.0, 12.0], center = true);
     }
@@ -545,9 +583,9 @@ module faceplate_cutouts() {
         rounded_rect(50.1, 50.0, plate_t * 3, 3.0);
     }
 
-    // 2. 4-Digit Clock (104030003; widened slightly from 30.4x14.4 -> 30.8x14.6 mm for cleaner drop-in fit)
+    // 2. 4-Digit Clock (104030003; widened 30.4x14.4 -> 30.8x14.6 -> 31.2x15.0 mm after dry-fit too tight)
     translate(clock_pos)
-        cube([30.8 + tol, 14.6 + tol, plate_t * 3], center = true);
+        cube([31.2 + tol, 15.0 + tol, plate_t * 3], center = true);
 
     // 3a. 5-LED RGB Strip (Kitronik 35129: 34.3x10.25 mm PCB, 5.0 mm LEDs -> 33.0x5.6 mm window)
     translate(led5_pos)
@@ -601,14 +639,16 @@ module faceplate_cutouts() {
     // 6. 3x Horizontal Simon LED Buttons (111020044/45/46, Ø7.0 cap / Ø8.5 bezel, 15x12 mm wider switch base!)
     // Verified from official Seeed Eagle .brd (Grove - Red LED Button.brd):
     //   40x20 PCB spans [-20.635..+19.365] around switch U2(0,0) -> switch is offset 0.635 mm (25 mil) AWAY from Grove end!
-    //   With grove_dir = +1 (Grove at +X), switch sits at X = -0.635 mm, Y = 0.000 mm relative to 40x20 PCB center!
+    //   With grove_dir = +1 rotated +simon_ang, switch sits at board-rel X = -0.635 along the board axis!
     // Underside 15.85x12.85 mm pocket recessed 2.0 mm deep (leaves 1.0 mm front bezel) so button pops +2.5 mm proud (+1.0 mm pressed)!
     for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
-        translate([b[0] - 0.635, b[1], 0]) {
-            cylinder(h = plate_t * 3, d = 8.9 + tol, center = true);
-            translate([0, 0, -plate_t/2 + 0.95])
-                cube([15.6 + tol, 12.6 + tol, 2.1], center = true);
-        }
+        translate([b[0], b[1], 0])
+            rotate([0, 0, simon_ang])
+                translate([-0.635, 0, 0]) {
+                    cylinder(h = plate_t * 3, d = 8.9 + tol, center = true);
+                    translate([0, 0, -plate_t/2 + 0.95])
+                        cube([15.6 + tol, 12.6 + tol, 2.1], center = true);
+                }
     }
 
     // 7. Morse 8mm RGB LED (104020048, verified Ø9.15 mm collar -> Ø9.40 mm clearance bore)
@@ -701,7 +741,7 @@ module top_faceplate() {
             // 4-Digit Clock mount (104030003: 40x20 Grove PCB, Grove on right/+X, 7.0 mm display -> 4.0 mm standoffs = flush front!)
             // Display is 2.8 mm from Grove end / 7.2 mm other end -> PCB center shifted -2.2 mm X; NO cage!
             translate([clock_pos[0] - 2.2, clock_pos[1], 0])
-                grove_40x20_mount(spacer_h = 4.0, grove_dir = 1);
+                grove_40x20_mount(spacer_h = 4.0, grove_dir = 1, peg_d = clock_peg_d);
 
             // 5-LED Strip mount (Kitronik 35129: 34.3x10.25 mm PCB shifted +1.125 mm Y -> Y = 56.5..66.75; NO cage!)
             // Keeps 2x Ø1.7 mm top locating pins + adds 2x 1.6 mm M2 clamp bosses along bottom edge (reuses extra 7x12.5 mm clamp tabs!)
@@ -716,13 +756,14 @@ module top_faceplate() {
             }
 
             // 10-LED Stick mount (104020131: 80x10 mm PCB, rear Grove plug at left/-X end; NO cage!)
-            // 2x staggered 1.6 mm M2 clamp bosses (top-left clear of Grove plug, bottom-right) + right-end alignment stop nib!
+            // 2x staggered 1.6 mm M2 clamp bosses (top-left clear of Grove plug, top-right) + right-end alignment stop nib!
+            // (top-right moved from the bottom/south edge to clear blue Simon's 26°-rotated plug route)
             translate([ledstick_pos[0], ledstick_pos[1], 0]) {
                 // Top-left clamp boss (X_rel = -16 -> 24 mm from left edge, clear of rear Grove plug!)
                 translate([-16.0,  (10.0/2 + 3.5), -1.6])
                     cylinder(h = 1.9, d = 5.8, $fn = 24);
-                // Bottom-right clamp boss (X_rel = +22 -> 18 mm from right edge)
-                translate([ 22.0, -(10.0/2 + 3.5), -1.6])
+                // Top-right clamp boss (X_rel = +22 -> 18 mm from right edge; moved from south edge!)
+                translate([ 22.0,  (10.0/2 + 3.5), -1.6])
                     cylinder(h = 1.9, d = 5.8, $fn = 24);
                 // Right-end alignment stop nib (butts cleanly against right PCB edge at +40.2 mm)
                 translate([40.0 + tol/2 + 1.1, 0, -1.0])
@@ -734,7 +775,8 @@ module top_faceplate() {
             // Buttons sit +2.5 mm proud unpressed / +1.0 mm pressed; Ø4.6 mm pegs extend 2.2 mm past posts to engage PCB!
             for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
                 translate([b[0], b[1], 0])
-                    grove_40x20_mount(spacer_h = 2.0, grove_dir = 1);
+                    rotate([0, 0, simon_ang])
+                        grove_40x20_mount(spacer_h = 2.0, grove_dir = 1);
             }
 
             // 24-LED Circular Ring (Ø45 mm PCB) concentric underside cradle with cable exit gap
@@ -818,7 +860,8 @@ module top_faceplate() {
         // 1) Simon 3x LED Buttons (2.0 mm post + 1.6 mm blind = 3.6 mm thread -> M2x5 mm screws exact!)
         for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos]) {
             translate([b[0], b[1], 0])
-                grove_40x20_pilots(spacer_h = 2.0, grove_dir = 1, blind_in_plate = 1.6);
+                rotate([0, 0, simon_ang])
+                    grove_40x20_pilots(spacer_h = 2.0, grove_dir = 1, blind_in_plate = 1.6);
         }
         // 2) Morse TX 2x M2 screw posts at 20 mm centers (1.8 mm post + 1.6 mm blind = 3.4 mm thread -> M2x5 mm screws exact!)
         for (sx = [-1, 1]) {
@@ -850,7 +893,7 @@ module top_faceplate() {
         // 8) 10-LED Stick 2x staggered M2 clamp bosses (1.6 mm boss + 1.6 mm blind = 3.2 mm thread -> M2x5 w/ 2.2 mm tabs or M2x6 w/ 3.2 mm tabs!)
         translate([ledstick_pos[0] - 16.0, ledstick_pos[1] + (10.0/2 + 3.5), -1.8])
             cylinder(h = 3.4, d = 1.9, $fn = 24);
-        translate([ledstick_pos[0] + 22.0, ledstick_pos[1] - (10.0/2 + 3.5), -1.8])
+        translate([ledstick_pos[0] + 22.0, ledstick_pos[1] + (10.0/2 + 3.5), -1.8])
             cylinder(h = 3.4, d = 1.9, $fn = 24);
         // 9) Front-Center Reed Switch 2x left/right M2 screw ears at [±10, 0] (flush PCB at Z = 0 -> 2.1 mm blind thread, M2x3 or M2x4 w/ washer!)
         for (sx = [-1, 1]) {
@@ -966,6 +1009,13 @@ module bottom_box() {
                 linear_extrude(height = wall_t + 2.0, center = true)
                     offset(r = 1.2) square([5.0 - 2.4, 7.2 - 2.4], center = true);
 
+        // CoreS3 left-side USB-C cable pass-through slot (15 mm Y x 7 mm Z through outer wall;
+        //   Z = 34.5..41.5 sits fully below the lid seam at 45.5 so the printed lid needs no notch!)
+        translate([-box_w/2 + wall_t/2, cores3_usb_y, cores3_usb_z])
+            rotate([0, 90, 0])
+                linear_extrude(height = wall_t + 2.0, center = true)
+                    offset(r = 1.2) square([7.0 - 2.4, 15.0 - 2.4], center = true);
+
         // Bottom OLED standard 40x20 Grove PCB M2 pilot holes (stop at Z = 1.0 mm bay floor -> 1.0 mm solid skin!)
         translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
             mirror([0, 0, 1])
@@ -1012,12 +1062,12 @@ module bottom_box() {
         }
     }
 
-    // Bottom OLED standard 40x20 mm Grove PCB mount (no cage! 3x M2 posts + 3x Ø4.6 mm registration pegs)
+    // Bottom OLED standard 40x20 mm Grove PCB mount (no cage! 3x M2 posts + 3x Ø4.13 mm registration pegs -> 15.87 mm gap)
     // Own difference() after cavity cut so posts rise cleanly from bay floor Z=1.0 AND pilots drill 2.0 mm deep (to Z=1.0)!
     translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
         mirror([0, 0, 1])
             difference() {
-                grove_40x20_mount(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir);
+                grove_40x20_mount(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, peg_d = bottom_oled_peg_d, side_post_clip_y = bottom_oled_post_clip_y);
                 grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.2);
             }
 }
@@ -1474,8 +1524,101 @@ module diffuser_inserts() {
 }
 
 // ============================================================================
-// --- NON-PRINTING GHOST ANNOTATIONS (% = Preview Only, Ignored on F6/STL) ---
+// --- SIMON 28° DRY-FIT PANEL (full-thickness: rotated boards, plugs, neighbors,
+//     CoreS3 / plunger / USB alignment rig with debossed expect-markers) ---
 // ============================================================================
+module simon_dryfit() {
+    // EXPLICIT dry-fit rig in PRINT coordinates (bed at z=0, cosmetic face up at 0.6;
+    //   print x = local x, print y = -local y, print z = 3 - local z). No top_faceplate()
+    //   clipping: every feature is written directly -> no stray pieces, no floating slivers.
+    // All wall/boss openings are U-shaped to the bed: zero bridges, zero cantilevers.
+    // Tests: 3x 28-rotated Simon islands (bores, posts, pegs, M2), plug clearances vs
+    //   stick rail/5-LED pads/wall bands, plunger drop-in, USB-C plug pass, crosshairs.
+    skin_t = 0.6;   // cosmetic skin on the bed (z 0..0.6)
+    r28 = -28;      // board rotation: print Y mirrors local -> CCW 28 becomes CW
+    // ---- skin slab ----
+    difference() {
+        translate([0.0, -24.75, skin_t/2])
+            cube([236.0, 65.5, skin_t], center = true);       // print Y -57.5..8 (mirror of local)              // X -118..118, Y -8..57.5
+        union() {
+            // CoreS3 window (rounded, through)
+            translate([-66.0, -11.5, -0.05])
+                rounded_rect(50.1 + tol, 50.0 + tol, 1.2, 3.0);
+            // Simon bores (bezel 8.9+tol) rotated r28, switch offset 0.635 along board +X' (print keeps x)
+            for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos])
+                translate([b[0], -b[1], -0.05])
+                    rotate([0, 0, r28])
+                        translate([-0.635, 0, 0])
+                            cylinder(h = 1.2, d = 8.9 + tol, $fn = 48);
+            // M2 through-pilots
+            for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos])
+                translate([b[0], -b[1], -0.05])
+                    rotate([0, 0, r28])
+                        for (p = [[10, 10], [10, -10], [-20, 0]])
+                            translate([p[0], p[1], 0]) cylinder(h = 1.2, d = 1.9, $fn = 24);
+            // PWR / USB crosshair markers (0.55 deep)
+            translate([-93.8, -25.0, 0.325]) { cube([7.0, 0.8, 0.55], center = true); cube([0.8, 7.0, 0.55], center = true); }
+            translate([-93.8, -9.0, 0.325]) { cube([7.0, 0.8, 0.55], center = true); cube([0.8, 6.0, 0.55], center = true); }
+        }
+    }
+    // ---- Simon islands: posts (board top plane at print z 5.0) + pegs + pilots ----
+    for (b = [btn_red_pos, btn_yel_pos, btn_blu_pos])
+        translate([b[0], -b[1], 0]) rotate([0, 0, r28]) {
+            for (p = [[10, 10], [10, -10], [-20, 0]]) {
+                translate([p[0], p[1], 0]) cylinder(h = 5.05, d = 5.2, $fn = 24);
+                translate([p[0], p[1], 0]) cylinder(h = 5.05, d = 1.9, $fn = 24);
+            }
+            for (q = [[-10, 10], [-10, -10]]) {
+                translate([q[0], q[1], 0]) cylinder(h = 7.2, d = 4.6, $fn = 24);
+            }
+            // grove-end half-round peg, clipped to board footprint (z to board underside -1.6-0.2)
+            intersection() {
+                translate([20.0, 0, 0]) cylinder(h = 7.2, d = 4.6, $fn = 24);
+                translate([0, 0, 3.6]) cube([40.2, 20.2, 7.2], center = true);
+            }
+        }
+    // ---- CoreS3 cradle ring (seats module; glass rim = skin plane) ----
+    translate([-66.0, -11.5, 0])
+        difference() {
+            rounded_rect(54.1 + tol + 4.0, 54.0 + tol + 4.0, 9.05, 6.2);
+            translate([0, 0, 0.2]) rounded_rect(54.1 + tol, 54.0 + tol, 9.05, 4.2);
+        }
+    // ---- 5-LED clamp pads (red plug clearance reference) ----
+    translate([-17.0, -53.0, 0]) cylinder(h = 2.7, d = 5.8, $fn = 24);
+    translate([1.0, -53.0, 0]) cylinder(h = 2.7, d = 5.8, $fn = 24);
+    // ---- keypad cradle north wall (real wall at print Y -9.7, 7.05 tall) ----
+    translate([72.0, -9.7, 3.525]) cube([64.45, 2.0, 7.05], center = true);
+    // ---- North-edge rail: stand-in for the 10-LED stick PCB underside ----
+    translate([61.5, -56.5, 2.3]) cube([80.2, 2.0, 4.6], center = true);
+
+    // ---- East: right box-wall band replica with blue plug pass-through (U open to bed) ----
+    difference() {
+        translate([116.25, -12.1, 4.6]) cube([4.5, 65.2, 9.2], center = true);
+        translate([116.0, -9.0, 9.25])
+            rotate([0, 90, 0]) linear_extrude(height = 6.0, center = true)
+                offset(r = 1.2) square([16.1, 13.2], center = true);
+    }
+    // ---- West: left box-wall band replica with REAL BtnPWR + USB-C U-openings ----
+    difference() {
+        translate([-116.25, -12.1, 9.75]) cube([4.0, 65.2, 19.5], center = true);
+        union() {
+            translate([-116.0, -25.0, 7.25])
+                rotate([0, 90, 0]) linear_extrude(height = 6.0, center = true)
+                    offset(r = 1.2) square([12.1, 4.8], center = true);
+            translate([-116.0, -9.0, 9.25])
+                rotate([0, 90, 0]) linear_extrude(height = 6.0, center = true)
+                    offset(r = 1.2) square([16.1, 13.2], center = true);
+        }
+    }
+    // ---- BtnPWR plunger guide boss (plunger drops in from the cosmetic side) ----
+    difference() {
+        translate([-109.0, -25.0, 8.125]) cube([10.0, 12.4, 16.25], center = true);
+        translate([-109.0, -25.0, 8.05])
+            rotate([0, 90, 0]) linear_extrude(height = 12.0, center = true)
+                offset(r = 1.2) square([13.7, 4.8], center = true);
+    }
+}
+
 module label_tag(pos, label_str, z_lift = 8, sz = 3.4) {
     translate([pos[0], pos[1], z_lift])
         color("cyan")
@@ -1502,10 +1645,13 @@ module ghost_mockups(z_base) {
     translate([ledstick_pos[0], ledstick_pos[1], z_base])
         color("#2ecc71", 0.65) cube([72.0, 10.0, 2.0], center = true);
 
-    // Simon 3x Horizontal LED Buttons
-    translate([btn_red_pos[0], btn_red_pos[1], z_base + 3]) color("red", 0.75) cube([13, 13, 6], center = true);
-    translate([btn_yel_pos[0], btn_yel_pos[1], z_base + 3]) color("yellow", 0.75) cube([13, 13, 6], center = true);
-    translate([btn_blu_pos[0], btn_blu_pos[1], z_base + 3]) color("dodgerblue", 0.75) cube([13, 13, 6], center = true);
+    // Simon 3x Horizontal LED Buttons (26°-rotated 40x20 PCBs)
+    translate([btn_red_pos[0], btn_red_pos[1], z_base + 3])
+        rotate([0, 0, simon_ang]) color("red", 0.75) cube([13, 13, 6], center = true);
+    translate([btn_yel_pos[0], btn_yel_pos[1], z_base + 3])
+        rotate([0, 0, simon_ang]) color("yellow", 0.75) cube([13, 13, 6], center = true);
+    translate([btn_blu_pos[0], btn_blu_pos[1], z_base + 3])
+        rotate([0, 0, simon_ang]) color("dodgerblue", 0.75) cube([13, 13, 6], center = true);
 
     // FH206 2x6 Patch Header
     translate([patch_pos[0], patch_pos[1], z_base + 1])
@@ -1617,6 +1763,35 @@ if (part == "assembly") {
             translate([bottom_oled_grove_dir * 23.2, 0])
                 polygon([[0, 0], [bottom_oled_grove_dir * -2.0, 2.2], [bottom_oled_grove_dir * -2.0, -2.2]]);
         }
+} else if (part == "bottom_oled_bay_dryfit") {
+    // Exact 3D dry-fit coupon cropped directly from bottom_box() around the OLED bay:
+    //   50 x 32 mm footprint, flat exterior face at Z = 0 (prints support-free!).
+    //   Matches the exact 1.0 mm bay floor, 22.6 x 12.0 mm active-area window,
+    //   45° exterior chamfered bezel (z = 0..0.4 mm), and 40x20 Grove M2 posts + pegs.
+    intersection() {
+        translate([-bottom_oled_pos[0], -bottom_oled_pos[1], 0])
+            bottom_box();
+        translate([0, 0, -0.5])
+            rounded_rect(50.0, 32.0, 10.0, 2.5);
+    }
+} else if (part == "clock_dryfit") {
+    // Exact 3D dry-fit coupon matching top_faceplate() 4-Digit Clock (104030003) mount & window:
+    //   52 x 32 mm footprint, flipped face-down (flat cosmetic face at Z = 0, prints support-free!).
+    //   PCB center at origin (so Grove end is +X); window shifted +2.2 mm X (31.2 + tol x 15.0 + tol).
+    //   Uses the exact grove_40x20_mount(spacer_h = 4.0, grove_dir = 1) posts & Ø4.6 mm registration pegs.
+    translate([0, 0, plate_t]) rotate([180, 0, 0]) {
+        difference() {
+            union() {
+                rounded_rect(52.0, 32.0, plate_t, 2.5);
+                grove_40x20_mount(spacer_h = 4.0, grove_dir = 1, peg_d = clock_peg_d);
+            }
+            // Clock viewing window (shifted +2.2 mm X from PCB center)
+            translate([2.2, 0, plate_t/2])
+                cube([31.2 + tol, 15.0 + tol, plate_t * 3], center = true);
+            // 3x M2 screw pilot holes (4.0 mm post + 1.6 mm blind into plate)
+            grove_40x20_pilots(spacer_h = 4.0, grove_dir = 1, blind_in_plate = 1.6);
+        }
+    }
 } else if (part == "bottom_oled_dryfit_compare") {
     // Side-by-side 1-layer (0.20 mm) OLED dry-fit coupons:
     //   Left  (X = -29, 1 notch on +X edge): 22.6 x 12.0 mm (Option A active-area estimate)
@@ -1693,25 +1868,45 @@ if (part == "assembly") {
 } else if (part == "faceplate_dryfit_0.6mm") {
     // 0.6 mm (3-layer) thin dry-fit sheet + 0.8 mm spacer pads + 1.4 mm locating pins & cradle walls
     // + 4x Ø2.8 mm raised center marker pins on the CoreS3 DinBase 30x62 mm ear stubs!
-    linear_extrude(height = 0.6)
-        projection(cut = true)
-            translate([0, 0, -1.5])
-                translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
-    translate([0, 0, 0.6])
-        linear_extrude(height = 0.8)
-            projection(cut = true)
-                translate([0, 0, -3.5])
-                    translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
-    translate([0, 0, 1.4])
-        linear_extrude(height = 1.4)
-            projection(cut = true)
-                translate([0, 0, -4.6])
-                    translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+    // + etched port-position lines at the plunger axis & USB cable axis (west edge)
+    difference() {
+        union() {
+            linear_extrude(height = 0.6)
+                projection(cut = true)
+                    translate([0, 0, -1.5])
+                        translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+            translate([0, 0, 0.6])
+                linear_extrude(height = 0.8)
+                    projection(cut = true)
+                        translate([0, 0, -3.5])
+                            translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+            translate([0, 0, 1.4])
+                linear_extrude(height = 1.4)
+                    projection(cut = true)
+                        translate([0, 0, -4.6])
+                            translate([0, 0, plate_t]) rotate([180, 0, 0]) top_faceplate();
+        }
+        // Etched port-position lines: projected onto the plate plane (dryfit frame: y = -local y;
+        //   ports pass through the LEFT WALL at x = -114, so the axis lines run from the west edge
+        //   to the CoreS3 edge). Cut 0.18 mm into the printed top face (marker-pen catchable).
+        translate([0, 0, 0.42])
+            linear_extrude(height = 0.2) {
+                // BtnPWR plunger axis (local Y = +25.0, slot span 21.4..28.6)
+                translate([-103.35, -25.0]) square([21.3, 0.8], center = true);
+                translate([-114.0, -25.0]) square([0.8, 8.8], center = true);
+                // USB cable axis (local Y = +9.0, slot span 1.5..16.5)
+                translate([-103.35, -9.0]) square([21.3, 0.8], center = true);
+                translate([-114.0, -9.0]) square([0.8, 16.6], center = true);
+            }
+    }
     // 4x Ø2.8 mm center marker pins on CoreS3 DinBase ear stubs (note Y flipped by rotate([180,0,0]))
     for (sx = [-1, 1], sy = [-1, 1]) {
         translate([cores3_pos[0] + sx * 15.0, -(cores3_pos[1] + sy * 31.0), 2.6])
             cylinder(h = 2.0, d = 2.8);
     }
+} else if (part == "simon_dryfit") {
+    // v4 module is ALREADY in print coordinates (bed at z=0, cosmetic face up at 0.6)
+    simon_dryfit();
 } else if (part == "logo_test_preview") {
     color("#4a5568") logo_test_base();
     color("#f8fafc") logo_test_inlay();
