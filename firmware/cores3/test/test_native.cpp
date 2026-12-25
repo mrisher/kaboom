@@ -45,12 +45,14 @@ static void testInvariants300Seeds() {
       uint32_t seed = 0x12345678u + i * 0x01010101u + static_cast<uint32_t>(d) * 7919u;
       BombConfig cfg = generateBombConfig(seed, diff);
 
-      // 0. Simon glyph pool size (6 for EASY/NORMAL, 16 for HARD)
+      // 0. Simon glyph pool size (0..5 for EASY, 16..35 for NORMAL, 16..55 for HARD)
       if (diff == DifficultyId::HARD) {
-        check(cfg.simonGlyphId < 16, "HARD simon glyph in 0..15");
-        if (cfg.simonGlyphId >= 6) sawExtendedGlyph = true;
+        check(cfg.simonGlyphId >= 16 && cfg.simonGlyphId < 56, "HARD simon glyph in 16..55");
+        if (cfg.simonGlyphId >= 36) sawExtendedGlyph = true;
+      } else if (diff == DifficultyId::NORMAL) {
+        check(cfg.simonGlyphId >= 16 && cfg.simonGlyphId < 36, "NORMAL simon glyph in 16..35");
       } else {
-        check(cfg.simonGlyphId < 6, "EASY/NORMAL simon glyph in 0..5");
+        check(cfg.simonGlyphId < 6, "EASY simon glyph in 0..5");
       }
 
       // 0b. Shortwave Numbers Station targetChan in 4..20 & valid 4-digit PIN

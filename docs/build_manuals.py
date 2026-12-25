@@ -216,6 +216,20 @@ CSS = """
     font-size: 6.2pt;
   }
   .keymap-compact th { font-size: 5.9pt; }
+  .keymap-dual {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0;
+  }
+  .keymap-dual th, .keymap-dual td {
+    border: 1px solid #999;
+    text-align: center;
+    padding: 0.5px 2px;
+    font-size: 6.4pt;
+    line-height: 1.08;
+    white-space: nowrap;
+  }
+  .keymap-dual thead td { background: #f3f4f6; }
   .keymap th, .keymap td { white-space: nowrap; }
 
   .spec-table td { padding: 4px 7px; font-size: 8.8pt; }
@@ -310,9 +324,20 @@ def load_glyph_svg(filename: str, size: int = 38) -> str:
     return s
 
 
-def keymap_table(mapping, compact=False):
+def keymap_table(mapping, compact=False, dual=None):
     """'LED / Press' key-translation table for one emblem, LED & Press as rows."""
     cls = " keymap-compact" if compact else " keymap"
+    if dual is not None:
+        headers = ("R", "Y", "B", "R+Y", "R+B", "Y+B")
+        abbr = {"RED": "R", "YELLOW": "Y", "BLUE": "B"}
+        values = tuple(abbr.get(c, c) for c in mapping) + tuple(abbr.get(c, c) for c in dual)
+        cells = "".join(f"<td>{led}</td>" for led in headers)
+        cells2 = "".join(f"<td><b>{press}</b></td>" for press in values)
+        return (
+            '<table class="keymap-dual">'
+            f"<thead><tr>{cells}</tr></thead>"
+            f"<tbody><tr>{cells2}</tr></tbody></table>"
+        )
     cells = "".join(f"<td>{led}</td>" for led in ("RED", "YELLOW", "BLUE"))
     cells2 = "".join(f"<td><b>{press}</b></td>" for press in mapping)
     return (
@@ -322,7 +347,7 @@ def keymap_table(mapping, compact=False):
     )
 
 
-# All 16 glyphs (0..5 EASY/NORMAL, 0..15 HARD) — exact mirror of config.h & config.js.
+# All 36 glyphs (0..5 EASY, 0..15 HARD, 16..35 NORMAL) — exact mirror of config.h.
 # Each entry: (svg file, name, norm map, invert map) where a map gives the key
 # to press for a flashed (RED, YELLOW, BLUE) light.
 GLYPHS = [
@@ -342,6 +367,48 @@ GLYPHS = [
     ("glyph_13_bolt.svg",     "BOLT",      ("BLUE",   "RED",   "YELLOW"), ("YELLOW", "RED",    "BLUE")),
     ("glyph_14_compass.svg",  "COMPASS",   ("RED",    "BLUE",  "YELLOW"), ("YELLOW", "BLUE",   "RED")),
     ("glyph_15_tuning.svg",   "TUNING",    ("YELLOW", "RED",   "BLUE"),   ("RED",    "BLUE",   "YELLOW")),
+    # NORMAL pool (20 glyphs from game-icons abstract set, indices 16..35)
+    ("glyph_16_abstract_019.svg", "ABS-019", ("BLUE",   "RED",    "YELLOW"), ("YELLOW", "BLUE",   "RED")),
+    ("glyph_17_abstract_008.svg", "ABS-008", ("YELLOW", "BLUE",   "RED"),    ("BLUE",   "YELLOW", "RED")),
+    ("glyph_18_abstract_009.svg", "ABS-009", ("BLUE",   "YELLOW", "RED"),    ("RED",    "BLUE",   "YELLOW")),
+    ("glyph_19_abstract_042.svg", "ABS-042", ("RED",    "BLUE",   "YELLOW"), ("YELLOW", "RED",    "BLUE")),
+    ("glyph_20_abstract_041.svg", "ABS-041", ("YELLOW", "RED",    "BLUE"),   ("BLUE",   "RED",    "YELLOW")),
+    ("glyph_21_abstract_030.svg", "ABS-030", ("RED",    "YELLOW", "BLUE"),   ("BLUE",   "RED",    "YELLOW")),
+    ("glyph_22_abstract_031.svg", "ABS-031", ("YELLOW", "BLUE",   "RED"),    ("RED",    "BLUE",   "YELLOW")),
+    ("glyph_23_abstract_033.svg", "ABS-033", ("RED",    "BLUE",   "YELLOW"), ("BLUE",   "YELLOW", "RED")),
+    ("glyph_24_abstract_034.svg", "ABS-034", ("BLUE",   "RED",    "YELLOW"), ("RED",    "YELLOW", "BLUE")),
+    ("glyph_25_abstract_023.svg", "ABS-023", ("YELLOW", "RED",    "BLUE"),   ("BLUE",   "RED",    "YELLOW")),
+    ("glyph_26_abstract_024.svg", "ABS-024", ("BLUE",   "YELLOW", "RED"),    ("YELLOW", "BLUE",   "RED")),
+    ("glyph_27_abstract_010.svg", "ABS-010", ("RED",    "YELLOW", "BLUE"),   ("YELLOW", "RED",    "BLUE")),
+    ("glyph_28_abstract_016.svg", "ABS-016", ("YELLOW", "BLUE",   "RED"),    ("BLUE",   "YELLOW", "RED")),
+    ("glyph_29_abstract_083.svg", "ABS-083", ("BLUE",   "RED",    "YELLOW"), ("YELLOW", "RED",    "BLUE")),
+    ("glyph_30_abstract_058.svg", "ABS-058", ("RED",    "BLUE",   "YELLOW"), ("YELLOW", "BLUE",   "RED")),
+    ("glyph_31_abstract_043.svg", "ABS-043", ("YELLOW", "RED",    "BLUE"),   ("RED",    "BLUE",   "YELLOW")),
+    ("glyph_32_abstract_001.svg", "ABS-001", ("BLUE",   "YELLOW", "RED"),    ("RED",    "YELLOW", "BLUE")),
+    ("glyph_33_abstract_003.svg", "ABS-003", ("RED",    "YELLOW", "BLUE"),   ("BLUE",   "YELLOW", "RED")),
+    ("glyph_34_abstract_053.svg", "ABS-053", ("YELLOW", "BLUE",   "RED"),    ("RED",    "YELLOW", "BLUE")),
+    ("glyph_35_abstract_095.svg", "ABS-095", ("BLUE",   "RED",    "YELLOW"), ("YELLOW", "BLUE",   "RED")),
+    # HARD extension pool (20 glyphs, combined with NORMAL for HARD pool: 16..55)
+    ("glyph_36_clover.svg", "CLOVER", ("YELLOW", "BLUE", "RED"), ("RED", "YELLOW", "BLUE")),
+    ("glyph_37_clover_spiked.svg", "CLOVER_SPIKE", ("YELLOW", "RED", "BLUE"), ("RED", "BLUE", "YELLOW")),
+    ("glyph_38_convergence_target.svg", "CONVERGENCE_", ("YELLOW", "RED", "BLUE"), ("BLUE", "YELLOW", "RED")),
+    ("glyph_39_contract.svg", "CONTRACT", ("YELLOW", "BLUE", "RED"), ("BLUE", "RED", "YELLOW")),
+    ("glyph_40_death_juice.svg", "DEATH_JUICE", ("RED", "BLUE", "YELLOW"), ("BLUE", "YELLOW", "RED")),
+    ("glyph_41_death_skull.svg", "DEATH_SKULL", ("BLUE", "RED", "YELLOW"), ("RED", "BLUE", "YELLOW")),
+    ("glyph_42_diamonds_smile.svg", "DIAMONDS_SMI", ("BLUE", "YELLOW", "RED"), ("YELLOW", "RED", "BLUE")),
+    ("glyph_43_devil_mask.svg", "DEVIL_MASK", ("YELLOW", "BLUE", "RED"), ("RED", "YELLOW", "BLUE")),
+    ("glyph_44_dead_head.svg", "DEAD_HEAD", ("YELLOW", "BLUE", "RED"), ("RED", "BLUE", "YELLOW")),
+    ("glyph_45_diablo_skull.svg", "DIABLO_SKULL", ("BLUE", "YELLOW", "RED"), ("YELLOW", "BLUE", "RED")),
+    ("glyph_46_desert_skull.svg", "DESERT_SKULL", ("YELLOW", "RED", "BLUE"), ("RED", "BLUE", "YELLOW")),
+    ("glyph_47_dripping_blade.svg", "DRIPPING_BLA", ("RED", "YELLOW", "BLUE"), ("RED", "BLUE", "YELLOW")),
+    ("glyph_48_dripping_goo.svg", "DRIPPING_GOO", ("BLUE", "RED", "YELLOW"), ("YELLOW", "RED", "BLUE")),
+    ("glyph_49_dripping_honey.svg", "DRIPPING_HON", ("RED", "YELLOW", "BLUE"), ("YELLOW", "BLUE", "RED")),
+    ("glyph_50_dripping_knife.svg", "DRIPPING_KNI", ("RED", "BLUE", "YELLOW"), ("YELLOW", "BLUE", "RED")),
+    ("glyph_51_dripping_star.svg", "DRIPPING_STA", ("YELLOW", "RED", "BLUE"), ("RED", "BLUE", "YELLOW")),
+    ("glyph_52_dripping_stone.svg", "DRIPPING_STO", ("BLUE", "YELLOW", "RED"), ("BLUE", "RED", "YELLOW")),
+    ("glyph_53_droplets.svg", "DROPLETS", ("RED", "YELLOW", "BLUE"), ("YELLOW", "BLUE", "RED")),
+    ("glyph_54_fireflake.svg", "FIREFLAKE", ("BLUE", "RED", "YELLOW"), ("BLUE", "YELLOW", "RED")),
+    ("glyph_55_flower_emblem.svg", "FLOWER_EMBLE", ("RED", "BLUE", "YELLOW"), ("BLUE", "RED", "YELLOW")),
 ]
 
 MORSE_ROWS = [
@@ -408,6 +475,7 @@ EDITIONS = [
         "nitro_speed": "&lt; 25°/s",
         "patch_errata": False,
         "simon_rounds": 3,
+        "simon_start": 0,
         "simon_pool": 6,
         "simon_invert": False,
         "dial_stops": 2,
@@ -441,7 +509,8 @@ EDITIONS = [
         "nitro_speed": "&lt; 20°/s",
         "patch_errata": True,
         "simon_rounds": 4,
-        "simon_pool": 6,
+        "simon_start": 16,
+        "simon_pool": 20,
         "simon_invert": True,
         "dial_stops": 3,
         "dial_hold": "0.85s",
@@ -474,7 +543,8 @@ EDITIONS = [
         "nitro_speed": "&lt; 18°/s",
         "patch_errata": True,
         "simon_rounds": 6,
-        "simon_pool": 16,
+        "simon_start": 16,
+        "simon_pool": 40,
         "simon_invert": True,
         "dial_stops": 3,
         "dial_hold": "0.85s",
@@ -571,7 +641,61 @@ def render_patch_section(ed):
 
 
 def render_simon_section(ed):
-    pool = GLYPHS[:ed["simon_pool"]]
+    start = ed.get("simon_start", 0)
+    pool = GLYPHS[start:start + ed["simon_pool"]]
+    dual_norm = ("BLUE", "YELLOW", "RED")      # R+Y -> B, R+B -> Y, Y+B -> R
+    dual_inv  = ("RED", "BLUE", "YELLOW")      # R+Y -> R, R+B -> B, Y+B -> Y
+
+    if ed["simon_pool"] == 40:
+        # HARD edition: 40 combined glyphs (20 NORMAL + 20 HARD), no name column.
+        # 3-column x 14-row grid with R/Y/B per phase so all 40 glyphs + Dial fit on Page 2.
+        intro = (
+            "<i>When it starts:</i> the screen shows a cyan schematic emblem and the phase status. "
+            "The three glowing keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) blink a pattern that grows by one flash every round &mdash; write the colors down in order. "
+            "The <b>Fault Bar</b> decides which column to use: an <b>even</b> count (0, 2) &rarr; <b>N</b> (NORM); an <b>odd</b> count (1) &rarr; <b>I</b> (INV). "
+            "Find the screen's emblem below: its key table tells you which key to press for each flashing color:"
+        )
+        rows = []
+        abbr_map = {"RED": "R", "YELLOW": "Y", "BLUE": "B"}
+        def mini_ryb(m):
+            vals = "".join(f"<td><b>{abbr_map.get(c, c)}</b></td>" for c in m)
+            return (
+                '<table class="keymap-dual"><thead><tr><td>R</td><td>Y</td><td>B</td></tr></thead>'
+                f'<tbody><tr>{vals}</tr></tbody></table>'
+            )
+        ncols = 3
+        nrows = (len(pool) + ncols - 1) // ncols
+        for r in range(nrows):
+            cells = []
+            for c in range(ncols):
+                idx = c * nrows + r
+                bl = "border-left:2px solid #111;" if c > 0 else ""
+                if idx < len(pool):
+                    g = pool[idx]
+                    svg = load_glyph_svg(g[0], 24)
+                    cells.append(
+                        f"<td style='{bl}padding:2px'>{svg}</td>"
+                        f"<td style='padding:1px 2px'>{mini_ryb(g[2])}</td>"
+                        f"<td style='padding:1px 2px'>{mini_ryb(g[3])}</td>"
+                    )
+                else:
+                    cells.append(f"<td style='{bl}padding:2px'></td><td style='padding:1px 2px'></td><td style='padding:1px 2px'></td>")
+            rows.append("<tr>" + "".join(cells) + "</tr>")
+        return f"""
+  <h2>The Flashing-Lights Puzzle &mdash; Three-Phase Channel Handshake (40-Emblem Registry)</h2>
+  <p style="margin:2px 0 4px;font-size:8.4pt">{intro}</p>
+  <table class="compact" style="font-size:7.2pt">
+    <thead>
+      <tr>
+        <th style="width:30px;padding:1px 2px">Sym</th><th style="padding:1px 2px">NORM (0,2)</th><th style="padding:1px 2px">INV (1)</th>
+        <th style="width:30px;border-left:2px solid #111;padding:1px 2px">Sym</th><th style="padding:1px 2px">NORM (0,2)</th><th style="padding:1px 2px">INV (1)</th>
+        <th style="width:30px;border-left:2px solid #111;padding:1px 2px">Sym</th><th style="padding:1px 2px">NORM (0,2)</th><th style="padding:1px 2px">INV (1)</th>
+      </tr>
+    </thead>
+    <tbody>{''.join(rows)}</tbody>
+  </table>
+"""
+
     if ed["simon_pool"] == 16:
         # Compact 2-column 16-emblem layout so HARD Page 2 fits cleanly on 1 page!
         intro = (
@@ -584,12 +708,12 @@ def render_simon_section(ed):
         for i in range(8):
             g1 = pool[i]
             g2 = pool[i + 8]
-            svg1 = load_glyph_svg(g1[0], 20)
-            svg2 = load_glyph_svg(g2[0], 20)
+            svg1 = load_glyph_svg(g1[0], 26)
+            svg2 = load_glyph_svg(g2[0], 26)
             rows.append(
                 f"<tr>"
-                f"<td>{svg1}</td><td class='left'><b>{g1[1]}</b></td><td>{keymap_table(g1[2], True)}</td><td>{keymap_table(g1[3], True)}</td>"
-                f"<td style='border-left:2px solid #111'>{svg2}</td><td class='left'><b>{g2[1]}</b></td><td>{keymap_table(g2[2], True)}</td><td>{keymap_table(g2[3], True)}</td>"
+                f"<td>{svg1}</td><td>{keymap_table(g1[2], True)}</td><td>{keymap_table(g1[3], True)}</td>"
+                f"<td style='border-left:2px solid #111'>{svg2}</td><td>{keymap_table(g2[2], True)}</td><td>{keymap_table(g2[3], True)}</td>"
                 f"</tr>"
             )
         return f"""
@@ -598,12 +722,72 @@ def render_simon_section(ed):
   <table class="compact">
     <thead>
       <tr>
-        <th style="width:34px">Sym</th><th class="left">Name</th><th>NORM (0,2)</th><th>INV (1)</th>
-        <th style="width:34px;border-left:2px solid #111">Sym</th><th class="left">Name</th><th>NORM (0,2)</th><th>INV (1)</th>
+        <th style="width:40px">Sym</th><th>NORM (0,2)</th><th>INV (1)</th>
+        <th style="width:40px;border-left:2px solid #111">Sym</th><th>NORM (0,2)</th><th>INV (1)</th>
       </tr>
     </thead>
     <tbody>{''.join(rows)}</tbody>
   </table>
+"""
+
+    if ed["simon_pool"] == 20 and ed["simon_invert"]:
+        # NORMAL edition: 20 glyphs, no name column, per-glyph randomized dual combinations
+        # in one table, compact 2-column layout so all 20 emblems fit cleanly on Page 2.
+        normal_dual_maps = {
+            16: (("RED", "YELLOW", "BLUE"), ("BLUE", "RED", "YELLOW")),
+            17: (("YELLOW", "BLUE", "RED"), ("BLUE", "YELLOW", "RED")),
+            18: (("BLUE", "RED", "YELLOW"), ("YELLOW", "RED", "BLUE")),
+            19: (("RED", "YELLOW", "BLUE"), ("YELLOW", "BLUE", "RED")),
+            20: (("BLUE", "YELLOW", "RED"), ("BLUE", "RED", "YELLOW")),
+            21: (("RED", "BLUE", "YELLOW"), ("RED", "YELLOW", "BLUE")),
+            22: (("BLUE", "RED", "YELLOW"), ("RED", "YELLOW", "BLUE")),
+            23: (("RED", "BLUE", "YELLOW"), ("RED", "YELLOW", "BLUE")),
+            24: (("RED", "BLUE", "YELLOW"), ("YELLOW", "BLUE", "RED")),
+            25: (("YELLOW", "RED", "BLUE"), ("BLUE", "YELLOW", "RED")),
+            26: (("RED", "BLUE", "YELLOW"), ("BLUE", "YELLOW", "RED")),
+            27: (("BLUE", "RED", "YELLOW"), ("RED", "BLUE", "YELLOW")),
+            28: (("BLUE", "YELLOW", "RED"), ("RED", "BLUE", "YELLOW")),
+            29: (("YELLOW", "BLUE", "RED"), ("YELLOW", "RED", "BLUE")),
+            30: (("RED", "BLUE", "YELLOW"), ("YELLOW", "RED", "BLUE")),
+            31: (("YELLOW", "BLUE", "RED"), ("BLUE", "YELLOW", "RED")),
+            32: (("BLUE", "RED", "YELLOW"), ("BLUE", "YELLOW", "RED")),
+            33: (("RED", "YELLOW", "BLUE"), ("YELLOW", "RED", "BLUE")),
+            34: (("YELLOW", "RED", "BLUE"), ("BLUE", "YELLOW", "RED")),
+            35: (("RED", "YELLOW", "BLUE"), ("YELLOW", "RED", "BLUE")),
+        }
+        intro = (
+            "<i>When it starts:</i> the screen shows a cyan schematic emblem and the phase status. "
+            "The three glowing keys (<b>R</b>ed, <b>Y</b>ellow, <b>B</b>lue) blink a pattern that grows by one flash every round &mdash; write the colors down in order. "
+            "The <b>Fault Bar</b> decides which column to use: an <b>even</b> count (0, 2, 4) &rarr; <code>NORMAL</code>; an <b>odd</b> count (1, 3) &rarr; <code>INVERTED</code>. "
+            "Find the emblem below and press the key shown for each single or simultaneous flash:"
+        )
+        rows = []
+        for i in range(10):
+            g1 = pool[i]
+            g2 = pool[i + 10]
+            d1n, d1i = normal_dual_maps.get(start + i, (dual_norm, dual_inv))
+            d2n, d2i = normal_dual_maps.get(start + i + 10, (dual_norm, dual_inv))
+            svg1 = load_glyph_svg(g1[0], 26)
+            svg2 = load_glyph_svg(g2[0], 26)
+            rows.append(
+                f"<tr>"
+                f"<td style='padding:2px'>{svg1}</td><td style='padding:2px'>{keymap_table(g1[2], True, d1n)}</td><td style='padding:2px'>{keymap_table(g1[3], True, d1i)}</td>"
+                f"<td style='border-left:2px solid #111;padding:2px'>{svg2}</td><td style='padding:2px'>{keymap_table(g2[2], True, d2n)}</td><td style='padding:2px'>{keymap_table(g2[3], True, d2i)}</td>"
+                f"</tr>"
+            )
+        return f"""
+  <h2>The Flashing-Lights Puzzle &mdash; Three-Phase Channel Handshake</h2>
+  <p style="margin:2px 0 4px">{intro}</p>
+  <table class="compact" style="font-size:7.6pt">
+    <thead>
+      <tr>
+        <th style="width:28px;padding:2px">Sym</th><th style="padding:2px"><code>NORMAL</code> (0,2,4)</th><th style="padding:2px"><code>INVERTED</code> (1,3)</th>
+        <th style="width:28px;border-left:2px solid #111;padding:2px">Sym</th><th style="padding:2px"><code>NORMAL</code> (0,2,4)</th><th style="padding:2px"><code>INVERTED</code> (1,3)</th>
+      </tr>
+    </thead>
+    <tbody>{''.join(rows)}</tbody>
+  </table>
+  <p class="small-note" style="margin:4px 0 2px"><b>Note:</b> If the word <b><code>TALLY</code></b> appears on screen, count how many times the color in the <b>first column, 2nd row</b> appears during the 10 flashes and enter that digit (<b>0&ndash;9</b>) on the keypad.</p>
 """
 
     if not ed["simon_invert"]:
@@ -615,13 +799,12 @@ def render_simon_section(ed):
         thead = """
       <tr>
         <th style="width:62px">Emblem</th>
-        <th class="left" style="width:190px">Identifier</th>
         <th>Key Table</th>
       </tr>
         """
         rows = "\n".join(
-            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b></td><td>{keymap_table(nmap)}</td></tr>'
-            for fn, name, nmap, _ in pool
+            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td>{keymap_table(nmap)}</td></tr>'
+            for fn, _, nmap, _ in pool
         )
     else:
         intro = (
@@ -633,42 +816,14 @@ def render_simon_section(ed):
         thead = """
       <tr>
         <th style="width:58px">Emblem</th>
-        <th class="left" style="width:160px">Identifier</th>
         <th><code>PHASE: NORMAL</code><br/>(Even Faults: 0, 2, 4)</th>
         <th><code>PHASE: INVERTED</code><br/>(Odd Faults: 1, 3)</th>
       </tr>
         """
         rows = "\n".join(
-            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td class="left"><b>{name}</b></td><td>{keymap_table(nmap)}</td><td>{keymap_table(imap)}</td></tr>'
-            for fn, name, nmap, imap in pool
+            f'<tr><td>{load_glyph_svg(fn, 36)}</td><td>{keymap_table(nmap)}</td><td>{keymap_table(imap)}</td></tr>'
+            for fn, _, nmap, imap in pool
         )
-
-    extra_normal = ""
-    if ed["simon_invert"] and ed["simon_pool"] == 6:
-        tally_colors = [("RED", "YELLOW"), ("YELLOW", "BLUE"), ("BLUE", "RED"),
-                        ("RED", "BLUE"), ("YELLOW", "RED"), ("BLUE", "YELLOW")]
-        tally_rows = "\n".join(
-            f'<tr><td>{load_glyph_svg(pool[i][0], 28)}</td><td class="left"><b>{pool[i][1]}</b></td>'
-            f'<td><b>{tally_colors[i][0]}</b></td><td><b>{tally_colors[i][1]}</b></td></tr>'
-            for i in range(6)
-        )
-        extra_normal = f"""
-  <h3>Dual-LED Flashes &amp; 10-Flash <code>TALLY</code> Mode</h3>
-  <p><b>Dual-LED flashes:</b> If two buttons flash at the exact same time during a sequence, press the single button shown below:</p>
-  <table>
-    <thead><tr><th>Simultaneous Flash</th><th><code>PHASE: NORMAL</code> (Even Faults)</th><th><code>PHASE: INVERTED</code> (Odd Faults)</th></tr></thead>
-    <tbody>
-      <tr><td><b>R + Y</b></td><td><b>BLUE</b></td><td><b>RED</b></td></tr>
-      <tr><td><b>R + B</b></td><td><b>YELLOW</b></td><td><b>BLUE</b></td></tr>
-      <tr><td><b>Y + B</b></td><td><b>RED</b></td><td><b>YELLOW</b></td></tr>
-    </tbody>
-  </table>
-  <p><b>10-Flash <code>TALLY</code>:</b> If the screen displays <b><code>TALLY</code></b>, the buttons blink a sequence of 10 random single colors. Count how many times the emblem&rsquo;s target color appears and enter that digit (<b>0&ndash;9</b>) on the keypad. Use the <b>Fault Bar</b> to pick the column (even faults = <code>PHASE: NORMAL</code>, odd faults = <code>PHASE: INVERTED</code>):</p>
-  <table class="compact">
-    <thead><tr><th style="width:46px">Emblem</th><th class="left">Identifier</th><th>Count (<code>PHASE: NORMAL</code><br/>Even Faults: 0, 2, 4)</th><th>Count (<code>PHASE: INVERTED</code><br/>Odd Faults: 1, 3)</th></tr></thead>
-    <tbody>{tally_rows}</tbody>
-  </table>
-"""
 
     return f"""
   <h2>The Flashing-Lights Puzzle &mdash; Three-Phase Channel Handshake</h2>
@@ -677,7 +832,6 @@ def render_simon_section(ed):
     <thead>{thead}</thead>
     <tbody>{rows}</tbody>
   </table>
-  {extra_normal}
 """
 
 
@@ -701,7 +855,7 @@ def render_dial_section(ed):
         )
         errata = ""
     else:
-        tbl_cls = ' class="compact"' if ed["simon_pool"] == 16 else ""
+        tbl_cls = ' class="compact"' if ed["simon_pool"] in (16, 20, 40) else ""
         body = f"""
   <table{tbl_cls}>
     <thead><tr><th>Word</th><th>Dial Action</th><th>Word</th><th>Dial Action</th></tr></thead>

@@ -84,8 +84,8 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   cfg.patch.mustLeaveProbe = mustLeave;
   cfg.patch.shuntBridge = shuntBr;
 
-  // 4. Three-Phase Channel Handshake (Simon: 6 glyphs EASY/NORMAL, 16 on HARD)
-  cfg.simonGlyphId = static_cast<uint8_t>(rng.range(0, diff.simonGlyphPool));
+  // 4. Three-Phase Channel Handshake (Simon: 0..5 EASY, 16..35 NORMAL, 0..15 HARD)
+  cfg.simonGlyphId = static_cast<uint8_t>(diff.simonGlyphStart + rng.range(0, diff.simonGlyphPool));
   cfg.simonSeqLen = diff.simonRounds;
   for (uint8_t i = 0; i < diff.simonRounds; ++i) {
     cfg.simonSequence[i] = static_cast<uint8_t>(rng.range(0, 3));
@@ -372,17 +372,6 @@ PuzzleResult updatePatchPuzzle(PatchState& st, const BombInputs& inp, BombOutput
 // ============================================================================
 namespace {
 
-// 10-Flash Tally color lookup per NORMAL emblem (glyphId 0..5): {normalColor, invertedColor}
-// 0=RED, 1=YELLOW, 2=BLUE (matches docs/build_manuals.py)
-constexpr uint8_t SIMON_TALLY_COLOR[6][2] = {
-  { 0, 1 }, // Emblem 0: R / Y
-  { 1, 2 }, // Emblem 1: Y / B
-  { 2, 0 }, // Emblem 2: B / R
-  { 0, 2 }, // Emblem 3: R / B
-  { 1, 0 }, // Emblem 4: Y / R
-  { 2, 1 }, // Emblem 5: B / Y
-};
-
 uint32_t simonNextRand(uint32_t& s) {
   s ^= s << 13;
   s ^= s >> 17;
@@ -393,7 +382,7 @@ uint32_t simonNextRand(uint32_t& s) {
 } // namespace
 
 uint8_t translateSimonColor(uint8_t flashColor, uint8_t glyphId, uint8_t strikes, bool allowInversion) {
-  const SimonGlyphDef& g = SIMON_GLYPHS[glyphId % 16];
+  const SimonGlyphDef& g = SIMON_GLYPHS[glyphId % 56];
   const bool inv = allowInversion && ((strikes % 2) == 1);
   return inv ? g.inverted[flashColor % 3] : g.normal[flashColor % 3];
 }
@@ -404,15 +393,13 @@ uint8_t translateSimonMask(uint8_t ledMask, uint8_t glyphId, uint8_t strikes, bo
   if (ledMask == 1) return translateSimonColor(0, glyphId, strikes, allowInversion);
   if (ledMask == 2) return translateSimonColor(1, glyphId, strikes, allowInversion);
   if (ledMask == 4) return translateSimonColor(2, glyphId, strikes, allowInversion);
-  // Dual LED simultaneous flashes: missing color on NORMAL, shifted CW on INVERTED
-  //   R+Y (3) -> missing B (2); inverted -> R (0)
-  //   R+B (5) -> missing Y (1); inverted -> B (2)
-  //   Y+B (6) -> missing R (0); inverted -> Y (1)
-  uint8_t missing = 0;
-  if (ledMask == 3)      missing = 2;
-  else if (ledMask == 5) missing = 1;
-  else                   missing = 0;
-  return inv ? static_cast<uint8_t>((missing + 1) % 3) : missing;
+  // Dual LED simultaneous flashes: per-glyph mapping for { R+Y (3), R+B (5), Y+B (6) }
+  const SimonGlyphDef& g = SIMON_GLYPHS[glyphId % 56];
+  uint8_t dualIdx = 2;
+  if (ledMask == 3)      dualIdx = 0; // R+Y
+  else if (ledMask == 5) dualIdx = 1; // R+B
+  else                   dualIdx = 2; // Y+B
+  return inv ? g.invertedDual[dualIdx] : g.normalDual[dualIdx];
 }
 
 SimonState createSimonState(const BombConfig& cfg) {
@@ -433,8 +420,10 @@ SimonState createSimonState(const BombConfig& cfg) {
         st.sequence[i] = c;
         st.sequenceMask[i] = static_cast<uint8_t>(1u << c);
       }
-      const uint8_t cN = SIMON_TALLY_COLOR[st.glyphId % 6][0];
-      const uint8_t cI = SIMON_TALLY_COLOR[st.glyphId % 6][1];
+      // TALLY mode counts the first column, 2nd row color (RED column -> press color)
+      const SimonGlyphDef& tg = SIMON_GLYPHS[st.glyphId % 56];
+      const uint8_t cN = tg.normal[0];
+      const uint8_t cI = tg.inverted[0];
       auto countColor = [&](uint8_t col) -> uint8_t {
         uint8_t cnt = 0;
         for (uint8_t i = 0; i < 10; ++i) if (st.sequence[i] == col) cnt++;

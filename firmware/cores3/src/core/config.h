@@ -36,7 +36,8 @@ struct DifficultyConfig {
   PatchLevel  patchLevel        = PatchLevel::FULL_ERRATA;
 
   uint8_t     simonRounds       = 4;
-  uint8_t     simonGlyphPool    = 6;    // 6 on EASY/NORMAL, 16 on HARD
+  uint8_t     simonGlyphStart   = 0;    // 0 on EASY/HARD, 16 on NORMAL
+  uint8_t     simonGlyphPool    = 6;    // 6 on EASY, 20 on NORMAL, 16 on HARD
   bool        simonInvertPhase  = true;
   uint32_t    simonFlashOnMs    = 420;
   uint32_t    simonFlashGapMs   = 220;
@@ -124,7 +125,8 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.imuHeatDecayPerS   = 22.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 4;
-      c.simonGlyphPool     = 6;
+      c.simonGlyphStart    = 16;
+      c.simonGlyphPool     = 20;
       c.simonInvertPhase   = true;
       c.simonFlashOnMs     = 420;
       c.simonFlashGapMs    = 220;
@@ -155,7 +157,8 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.imuHeatDecayPerS   = 13.0f;
       c.patchLevel         = PatchLevel::FULL_ERRATA;
       c.simonRounds        = 6;
-      c.simonGlyphPool     = 16;
+      c.simonGlyphStart    = 16;
+      c.simonGlyphPool     = 40;
       c.simonInvertPhase   = true;
       c.simonFlashOnMs     = 320;
       c.simonFlashGapMs    = 180;
@@ -270,27 +273,71 @@ struct SimonGlyphDef {
   const char* code;
   uint8_t normal[3];
   uint8_t inverted[3];
+  uint8_t normalDual[3];   // For simultaneous flashes: { R+Y, R+B, Y+B }
+  uint8_t invertedDual[3]; // For simultaneous flashes when PHASE: INVERTED
 };
 
-constexpr SimonGlyphDef SIMON_GLYPHS[16] = {
-  // Core 6 glyphs (EASY / NORMAL / HARD)
-  {  0, "RETICLE",   { 2, 0, 1 }, { 1, 2, 0 } },
-  {  1, "PRISM",     { 1, 2, 0 }, { 2, 1, 0 } },
-  {  2, "TRIDENT",   { 2, 1, 0 }, { 0, 2, 1 } },
-  {  3, "HOURGLASS", { 0, 2, 1 }, { 1, 0, 2 } },
-  {  4, "COIL",      { 1, 0, 2 }, { 2, 0, 1 } },
-  {  5, "ORBIT",     { 0, 1, 2 }, { 2, 0, 1 } },
+constexpr SimonGlyphDef SIMON_GLYPHS[56] = {
+  // Core 6 glyphs (EASY: 0..5, HARD: 0..15)
+  {  0, "RETICLE",   { 2, 0, 1 }, { 1, 2, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  1, "PRISM",     { 1, 2, 0 }, { 2, 1, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  2, "TRIDENT",   { 2, 1, 0 }, { 0, 2, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  3, "HOURGLASS", { 0, 2, 1 }, { 1, 0, 2 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  4, "COIL",      { 1, 0, 2 }, { 2, 0, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  5, "ORBIT",     { 0, 1, 2 }, { 2, 0, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
   // 10 Extended glyphs (HARD pool: 0..15)
-  {  6, "ANVIL",     { 1, 2, 0 }, { 0, 2, 1 } },
-  {  7, "RADAR",     { 0, 2, 1 }, { 2, 1, 0 } },
-  {  8, "SHIELD",    { 2, 0, 1 }, { 0, 1, 2 } },
-  {  9, "CROWN",     { 1, 0, 2 }, { 2, 0, 1 } },
-  { 10, "ANCHOR",    { 2, 1, 0 }, { 1, 2, 0 } },
-  { 11, "EYE",       { 0, 1, 2 }, { 1, 0, 2 } },
-  { 12, "KEYHOLE",   { 1, 2, 0 }, { 2, 1, 0 } },
-  { 13, "BOLT",      { 2, 0, 1 }, { 1, 0, 2 } },
-  { 14, "COMPASS",   { 0, 2, 1 }, { 1, 2, 0 } },
-  { 15, "TUNING",    { 1, 0, 2 }, { 0, 2, 1 } },
+  {  6, "ANVIL",     { 1, 2, 0 }, { 0, 2, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  7, "RADAR",     { 0, 2, 1 }, { 2, 1, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  8, "SHIELD",    { 2, 0, 1 }, { 0, 1, 2 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  {  9, "CROWN",     { 1, 0, 2 }, { 2, 0, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 10, "ANCHOR",    { 2, 1, 0 }, { 1, 2, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 11, "EYE",       { 0, 1, 2 }, { 1, 0, 2 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 12, "KEYHOLE",   { 1, 2, 0 }, { 2, 1, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 13, "BOLT",      { 2, 0, 1 }, { 1, 0, 2 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 14, "COMPASS",   { 0, 2, 1 }, { 1, 2, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 15, "TUNING",    { 1, 0, 2 }, { 0, 2, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  // 20 NORMAL glyphs (game-icons abstract set, pool: 16..35) with per-glyph randomized dual mappings
+  { 16, "ABS-019",   { 2, 0, 1 }, { 1, 2, 0 }, { 0, 1, 2 }, { 2, 0, 1 } },
+  { 17, "ABS-008",   { 1, 2, 0 }, { 2, 1, 0 }, { 1, 2, 0 }, { 2, 1, 0 } },
+  { 18, "ABS-009",   { 2, 1, 0 }, { 0, 2, 1 }, { 2, 0, 1 }, { 1, 0, 2 } },
+  { 19, "ABS-042",   { 0, 2, 1 }, { 1, 0, 2 }, { 0, 1, 2 }, { 1, 2, 0 } },
+  { 20, "ABS-041",   { 1, 0, 2 }, { 2, 0, 1 }, { 2, 1, 0 }, { 2, 0, 1 } },
+  { 21, "ABS-030",   { 0, 1, 2 }, { 2, 0, 1 }, { 0, 2, 1 }, { 0, 1, 2 } },
+  { 22, "ABS-031",   { 1, 2, 0 }, { 0, 2, 1 }, { 2, 0, 1 }, { 0, 1, 2 } },
+  { 23, "ABS-033",   { 0, 2, 1 }, { 2, 1, 0 }, { 0, 2, 1 }, { 0, 1, 2 } },
+  { 24, "ABS-034",   { 2, 0, 1 }, { 0, 1, 2 }, { 0, 2, 1 }, { 1, 2, 0 } },
+  { 25, "ABS-023",   { 1, 0, 2 }, { 2, 0, 1 }, { 1, 0, 2 }, { 2, 1, 0 } },
+  { 26, "ABS-024",   { 2, 1, 0 }, { 1, 2, 0 }, { 0, 2, 1 }, { 2, 1, 0 } },
+  { 27, "ABS-010",   { 0, 1, 2 }, { 1, 0, 2 }, { 2, 0, 1 }, { 0, 2, 1 } },
+  { 28, "ABS-016",   { 1, 2, 0 }, { 2, 1, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 29, "ABS-083",   { 2, 0, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 1, 0, 2 } },
+  { 30, "ABS-058",   { 0, 2, 1 }, { 1, 2, 0 }, { 0, 2, 1 }, { 1, 0, 2 } },
+  { 31, "ABS-043",   { 1, 0, 2 }, { 0, 2, 1 }, { 1, 2, 0 }, { 2, 1, 0 } },
+  { 32, "ABS-001",   { 2, 1, 0 }, { 0, 1, 2 }, { 2, 0, 1 }, { 2, 1, 0 } },
+  { 33, "ABS-003",   { 0, 1, 2 }, { 2, 1, 0 }, { 0, 1, 2 }, { 1, 0, 2 } },
+  { 34, "ABS-053",   { 1, 2, 0 }, { 0, 1, 2 }, { 1, 0, 2 }, { 2, 1, 0 } },
+  { 35, "ABS-095",   { 2, 0, 1 }, { 1, 2, 0 }, { 0, 1, 2 }, { 1, 0, 2 } },
+  // 20 HARD extension glyphs (combined with NORMAL for HARD pool: 16..55)
+  { 36, "CLOVER",       { 1, 2, 0 }, { 0, 1, 2 }, { 1, 0, 2 }, { 0, 2, 1 } },
+  { 37, "CLOVER_SPIKE", { 1, 0, 2 }, { 0, 2, 1 }, { 2, 1, 0 }, { 0, 1, 2 } },
+  { 38, "CONVERGENCE_", { 1, 0, 2 }, { 2, 1, 0 }, { 1, 0, 2 }, { 0, 1, 2 } },
+  { 39, "CONTRACT",     { 1, 2, 0 }, { 2, 0, 1 }, { 1, 2, 0 }, { 0, 1, 2 } },
+  { 40, "DEATH_JUICE",  { 0, 2, 1 }, { 2, 1, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
+  { 41, "DEATH_SKULL",  { 2, 0, 1 }, { 0, 2, 1 }, { 1, 0, 2 }, { 2, 0, 1 } },
+  { 42, "DIAMONDS_SMI", { 2, 1, 0 }, { 1, 0, 2 }, { 1, 2, 0 }, { 0, 2, 1 } },
+  { 43, "DEVIL_MASK",   { 1, 2, 0 }, { 0, 1, 2 }, { 2, 0, 1 }, { 0, 2, 1 } },
+  { 44, "DEAD_HEAD",    { 1, 2, 0 }, { 0, 2, 1 }, { 2, 0, 1 }, { 1, 0, 2 } },
+  { 45, "DIABLO_SKULL", { 2, 1, 0 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } },
+  { 46, "DESERT_SKULL", { 1, 0, 2 }, { 0, 2, 1 }, { 0, 1, 2 }, { 2, 0, 1 } },
+  { 47, "DRIPPING_BLA", { 0, 1, 2 }, { 0, 2, 1 }, { 2, 1, 0 }, { 1, 0, 2 } },
+  { 48, "DRIPPING_GOO", { 2, 0, 1 }, { 1, 0, 2 }, { 0, 2, 1 }, { 2, 1, 0 } },
+  { 49, "DRIPPING_HON", { 0, 1, 2 }, { 1, 2, 0 }, { 2, 1, 0 }, { 1, 0, 2 } },
+  { 50, "DRIPPING_KNI", { 0, 2, 1 }, { 1, 2, 0 }, { 1, 2, 0 }, { 1, 0, 2 } },
+  { 51, "DRIPPING_STA", { 1, 0, 2 }, { 0, 2, 1 }, { 0, 2, 1 }, { 0, 1, 2 } },
+  { 52, "DRIPPING_STO", { 2, 1, 0 }, { 2, 0, 1 }, { 1, 0, 2 }, { 2, 1, 0 } },
+  { 53, "DROPLETS",     { 0, 1, 2 }, { 1, 2, 0 }, { 1, 2, 0 }, { 2, 1, 0 } },
+  { 54, "FIREFLAKE",    { 2, 0, 1 }, { 2, 1, 0 }, { 2, 1, 0 }, { 1, 0, 2 } },
+  { 55, "FLOWER_EMBLE", { 0, 2, 1 }, { 2, 0, 1 }, { 1, 0, 2 }, { 0, 2, 1 } },
 };
 
 // Optional Shortwave Numbers Station Table (16 alphabetical 3-word phrases -> 4-digit code)

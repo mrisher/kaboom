@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VH-96 Glyph Picker (game-icons)</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c222b;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --ok: #3fb950;
+    --warn: #d29922;
+    --danger: #f85149;
+    --icon-color: #38bdf8;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(13, 17, 23, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+
+  .header-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    justify-content: space-between;
+  }
+
+  .title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .subtitle a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .subtitle a:hover { text-decoration: underline; }
+
+  .status-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .count-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .count-badge.exact {
+    border-color: var(--ok);
+    color: var(--ok);
+    background: rgba(63, 185, 80, 0.12);
+  }
+  .count-badge.over {
+    border-color: var(--warn);
+    color: var(--warn);
+    background: rgba(210, 153, 34, 0.12);
+  }
+
+  .save-status {
+    font-size: 12px;
+    color: var(--muted);
+    min-width: 96px;
+    text-align: right;
+  }
+  .save-status.saved { color: var(--ok); }
+  .save-status.saving { color: var(--accent); }
+  .save-status.error { color: var(--danger); }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  input[type="search"] {
+    flex: 1 1 240px;
+    max-width: 380px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  input[type="search"]:focus {
+    border-color: var(--accent);
+  }
+
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .segmented button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 11px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .segmented button:not(:last-child) {
+    border-right: 1px solid var(--border);
+  }
+  .segmented button.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  button.btn {
+    padding: 6px 11px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.btn:hover { background: var(--panel-2); }
+  button.btn.danger:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .color-swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .swatch.active { border-color: #fff; }
+
+  .selected-tray {
+    margin: 12px 20px 0;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .tray-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .set-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .set-controls select,
+  .set-controls input[type="text"] {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+  }
+  .set-controls input[type="text"] {
+    width: 150px;
+  }
+  .set-controls select:focus,
+  .set-controls input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+  .set-controls label {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .set-controls button.btn {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .tray-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tray-empty {
+    font-size: 13px;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text);
+  }
+  .chip svg {
+    width: 18px;
+    height: 18px;
+    color: var(--icon-color);
+    flex-shrink: 0;
+  }
+  .chip button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+  .chip button:hover { color: var(--danger); }
+
+  main {
+    padding: 14px 20px 40px;
+  }
+
+  .results-info {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    gap: 10px;
+  }
+
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.12s, background 0.12s, transform 0.08s;
+  }
+  .card:hover {
+    border-color: #475569;
+    background: var(--panel-2);
+  }
+  .card:active {
+    transform: scale(0.98);
+  }
+  .card.selected {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .card input[type="checkbox"] {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .card svg {
+    width: 52px;
+    height: 52px;
+    color: var(--icon-color);
+  }
+
+  .card-name {
+    font-size: 11px;
+    line-height: 1.25;
+    color: var(--text);
+    text-align: center;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  .load-more-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 20px 0 8px;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .config-path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="title-group">
+      <h1>VH-96 Glyph Picker</h1>
+      <span class="subtitle">
+        <a href="https://allsvgicons.com/pack/game-icons/" target="_blank" rel="noopener">game-icons</a>
+        (CC BY 3.0)
+      </span>
+    </div>
+    <div class="status-group">
+      <span id="countBadge" class="count-badge">0 selected</span>
+      <span id="saveStatus" class="save-status">Loading...</span>
+    </div>
+  </div>
+  <div class="controls">
+    <input id="searchInput" type="search" placeholder="Search icons (e.g. shield, bolt, eye, skull, crown)..." autocomplete="off">
+    <div class="segmented" role="group" aria-label="Filter icons">
+      <button type="button" data-filter="all" class="active">All</button>
+      <button type="button" data-filter="selected">Selected</button>
+      <button type="button" data-filter="unselected">Unselected</button>
+    </div>
+    <div class="color-swatches" title="Preview color">
+      <span>Color:</span>
+      <button type="button" class="swatch active" data-color="#38bdf8" style="background:#38bdf8" title="Cyan (CoreS3)"></button>
+      <button type="button" class="swatch" data-color="#e6edf3" style="background:#e6edf3" title="White"></button>
+      <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b" title="Amber"></button>
+      <button type="button" class="swatch" data-color="#4ade80" style="background:#4ade80" title="Green"></button>
+    </div>
+    <button type="button" id="reloadBtn" class="btn" title="Reload selection from config file">Reload</button>
+    <button type="button" id="clearBtn" class="btn danger" title="Clear all selections">Clear</button>
+  </div>
+</header>
+
+<section class="selected-tray">
+  <div class="tray-header">
+    <div class="set-controls">
+      <label for="setSelect">Set:</label>
+      <select id="setSelect" title="Switch saved set"></select>
+      <label for="setLabelInput">Label:</label>
+      <input id="setLabelInput" type="text" placeholder="e.g. Normal, Hard" aria-label="Current set label">
+      <button type="button" id="newSetBtn" class="btn" title="Create a new empty labeled set">+ New set</button>
+      <button type="button" id="deleteSetBtn" class="btn danger" title="Delete current set">Delete set</button>
+    </div>
+    <span id="configPath" class="config-path">glyph_selection.json</span>
+  </div>
+  <div id="trayChips" class="tray-chips">
+    <span class="tray-empty">No glyphs selected yet. Click any icon below to add it.</span>
+  </div>
+</section>
+
+<main>
+  <div id="resultsInfo" class="results-info"></div>
+  <div id="grid" class="grid">
+    <div class="loading">Loading 4,000+ game icons...</div>
+  </div>
+  <div id="loadMoreWrap" class="load-more-wrap" style="display:none;">
+    <button type="button" id="loadMoreBtn" class="btn">Load more</button>
+  </div>
+</main>
+
+<script>
+(() => {
+  const PAGE_SIZE = 200;
+
+  let allIconNames = [];
+  let iconData = {};
+  let defaultWidth = 512;
+  let defaultHeight = 512;
+
+  let config = {
+    source: "game-icons",
+    sourceUrl: "https://allsvgicons.com/pack/game-icons/",
+    activeSet: "Default",
+    sets: [{ label: "Default", selected: [] }],
+  };
+  let selectedSet = new Set();
+  let filterMode = "all";
+  let searchQuery = "";
+  let filteredNames = [];
+  let renderedCount = 0;
+  let saveQueue = Promise.resolve();
+
+  const elGrid = document.getElementById("grid");
+  const elResultsInfo = document.getElementById("resultsInfo");
+  const elLoadMoreWrap = document.getElementById("loadMoreWrap");
+  const elLoadMoreBtn = document.getElementById("loadMoreBtn");
+  const elSearch = document.getElementById("searchInput");
+  const elCountBadge = document.getElementById("countBadge");
+  const elSaveStatus = document.getElementById("saveStatus");
+  const elTrayChips = document.getElementById("trayChips");
+  const elConfigPath = document.getElementById("configPath");
+  const elReloadBtn = document.getElementById("reloadBtn");
+  const elClearBtn = document.getElementById("clearBtn");
+  const elSetSelect = document.getElementById("setSelect");
+  const elSetLabelInput = document.getElementById("setLabelInput");
+  const elNewSetBtn = document.getElementById("newSetBtn");
+  const elDeleteSetBtn = document.getElementById("deleteSetBtn");
+
+  function getActiveSet() {
+    let found = config.sets.find((s) => s.label === config.activeSet);
+    if (!found) {
+      if (config.sets.length === 0) {
+        config.sets.push({ label: "Default", selected: [] });
+      }
+      found = config.sets[0];
+      config.activeSet = found.label;
+    }
+    return found;
+  }
+
+  function syncSelectedSet() {
+    selectedSet = new Set(getActiveSet().selected);
+  }
+
+  function renderSetControls() {
+    const active = getActiveSet();
+    elSetSelect.innerHTML = "";
+    for (const s of config.sets) {
+      const opt = document.createElement("option");
+      opt.value = s.label;
+      opt.textContent = `${s.label} (${s.selected.length})`;
+      if (s.label === active.label) opt.selected = true;
+      elSetSelect.appendChild(opt);
+    }
+    if (document.activeElement !== elSetLabelInput) {
+      elSetLabelInput.value = active.label;
+    }
+    elDeleteSetBtn.disabled = config.sets.length <= 1;
+  }
+
+  function setStatus(text, kind = "") {
+    elSaveStatus.textContent = text;
+    elSaveStatus.className = "save-status" + (kind ? " " + kind : "");
+  }
+
+  function svgMarkup(name) {
+    const entry = iconData[name];
+    if (!entry) return "";
+    const w = entry.width || defaultWidth;
+    const h = entry.height || defaultHeight;
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${entry.body}</svg>`;
+  }
+
+  function updateCountBadge() {
+    const n = getActiveSet().selected.length;
+    elCountBadge.textContent = `${n} selected`;
+    elCountBadge.className = "count-badge" + (n > 0 ? " exact" : "");
+  }
+
+  function renderTray() {
+    const active = getActiveSet();
+    updateCountBadge();
+    renderSetControls();
+    if (active.selected.length === 0) {
+      elTrayChips.innerHTML = `<span class="tray-empty">No glyphs in "${active.label}" yet. Click any icon below to add it.</span>`;
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    active.selected.forEach((name) => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = `${svgMarkup(name)}<span>${name}</span><button type="button" title="Remove ${name}" aria-label="Remove ${name}">×</button>`;
+      chip.querySelector("button").addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleIcon(name);
+      });
+      frag.appendChild(chip);
+    });
+    elTrayChips.innerHTML = "";
+    elTrayChips.appendChild(frag);
+  }
+
+  function computeFiltered() {
+    const q = searchQuery.trim().toLowerCase();
+    const terms = q ? q.split(/[\s-]+/).filter(Boolean) : [];
+
+    filteredNames = allIconNames.filter((name) => {
+      if (filterMode === "selected" && !selectedSet.has(name)) return false;
+      if (filterMode === "unselected" && selectedSet.has(name)) return false;
+      if (terms.length > 0) {
+        for (const t of terms) {
+          if (!name.includes(t)) return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function createCard(name) {
+    const isSel = selectedSet.has(name);
+
+    const card = document.createElement("div");
+    card.className = "card" + (isSel ? " selected" : "");
+    card.dataset.name = name;
+
+    card.innerHTML = `
+      <input type="checkbox" ${isSel ? "checked" : ""} aria-label="Select ${name}">
+      ${svgMarkup(name)}
+      <div class="card-name">${name}</div>
+    `;
+
+    card.addEventListener("click", () => toggleIcon(name));
+    return card;
+  }
+
+  function updateVisibleCardState(name) {
+    const card = elGrid.querySelector(`.card[data-name="${CSS.escape(name)}"]`);
+    if (!card) return;
+    const isSel = selectedSet.has(name);
+    card.classList.toggle("selected", isSel);
+    const cb = card.querySelector('input[type="checkbox"]');
+    if (cb) cb.checked = isSel;
+  }
+
+  function renderGridReset() {
+    computeFiltered();
+    elGrid.innerHTML = "";
+    renderedCount = 0;
+    if (filteredNames.length === 0) {
+      elResultsInfo.textContent = "No matching icons.";
+      elLoadMoreWrap.style.display = "none";
+      return;
+    }
+    renderMore();
+  }
+
+  function renderMore() {
+    const next = filteredNames.slice(renderedCount, renderedCount + PAGE_SIZE);
+    const frag = document.createDocumentFragment();
+    for (const name of next) {
+      frag.appendChild(createCard(name));
+    }
+    elGrid.appendChild(frag);
+    renderedCount += next.length;
+
+    const total = filteredNames.length;
+    elResultsInfo.textContent = `Showing ${renderedCount.toLocaleString()} of ${total.toLocaleString()} icons`;
+    elLoadMoreWrap.style.display = renderedCount < total ? "flex" : "none";
+  }
+
+  function persistConfig() {
+    setStatus("Saving...", "saving");
+    const body = JSON.stringify({
+      source: config.source,
+      sourceUrl: config.sourceUrl,
+      activeSet: config.activeSet,
+      sets: config.sets,
+    });
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const res = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const saved = await res.json();
+        if (saved._configPath) elConfigPath.textContent = saved._configPath;
+        setStatus("Saved", "saved");
+      } catch (err) {
+        console.error(err);
+        setStatus("Save failed", "error");
+      }
+    });
+  }
+
+  function toggleIcon(name) {
+    const active = getActiveSet();
+    if (selectedSet.has(name)) {
+      selectedSet.delete(name);
+      active.selected = active.selected.filter((n) => n !== name);
+    } else {
+      selectedSet.add(name);
+      active.selected.push(name);
+    }
+    renderTray();
+    if (filterMode === "all") {
+      updateVisibleCardState(name);
+    } else {
+      renderGridReset();
+    }
+    persistConfig();
+  }
+
+  async function loadConfig() {
+    setStatus("Loading...", "");
+    const res = await fetch("/api/config", { cache: "no-store" });
+    if (!res.ok) throw new Error(`Config load failed: ${res.status}`);
+    const data = await res.json();
+    config = {
+      source: data.source || "game-icons",
+      sourceUrl: data.sourceUrl || "https://allsvgicons.com/pack/game-icons/",
+      activeSet: data.activeSet || "Default",
+      sets: Array.isArray(data.sets) && data.sets.length > 0
+        ? data.sets
+        : [{ label: "Default", selected: [] }],
+    };
+    syncSelectedSet();
+    if (data._configPath) elConfigPath.textContent = data._configPath;
+    setStatus("Saved", "saved");
+  }
+
+  function uniqueLabel(base) {
+    const existing = new Set(config.sets.map((s) => s.label));
+    if (!existing.has(base)) return base;
+    let i = 2;
+    while (existing.has(`${base} (${i})`)) i++;
+    return `${base} (${i})`;
+  }
+
+  function renameActiveSet(newLabelRaw) {
+    const active = getActiveSet();
+    const cleaned = newLabelRaw.trim();
+    if (!cleaned || cleaned === active.label) {
+      elSetLabelInput.value = active.label;
+      return;
+    }
+    const existing = config.sets.find((s) => s !== active && s.label === cleaned);
+    const finalLabel = existing ? uniqueLabel(cleaned) : cleaned;
+    active.label = finalLabel;
+    config.activeSet = finalLabel;
+    elSetLabelInput.value = finalLabel;
+    renderSetControls();
+    persistConfig();
+  }
+
+  async function init() {
+    try {
+      const [, iconsRes] = await Promise.all([
+        loadConfig(),
+        fetch("/api/icons"),
+      ]);
+      if (!iconsRes.ok) throw new Error(`Icons load failed: ${iconsRes.status}`);
+      const iconsJson = await iconsRes.json();
+      iconData = iconsJson.icons || {};
+      defaultWidth = iconsJson.width || 512;
+      defaultHeight = iconsJson.height || 512;
+      allIconNames = Object.keys(iconData).sort();
+
+      renderTray();
+      renderGridReset();
+    } catch (err) {
+      console.error(err);
+      elGrid.innerHTML = `<div class="loading" style="color:var(--danger)">Failed to load icons: ${err.message}</div>`;
+      setStatus("Error", "error");
+    }
+  }
+
+  // Event listeners
+  let searchTimer = null;
+  elSearch.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchQuery = elSearch.value;
+      renderGridReset();
+    }, 90);
+  });
+
+  document.querySelectorAll("[data-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-filter]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      filterMode = btn.dataset.filter;
+      renderGridReset();
+    });
+  });
+
+  document.querySelectorAll(".swatch").forEach((sw) => {
+    sw.addEventListener("click", () => {
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+      sw.classList.add("active");
+      document.documentElement.style.setProperty("--icon-color", sw.dataset.color);
+    });
+  });
+
+  elLoadMoreBtn.addEventListener("click", renderMore);
+
+  elReloadBtn.addEventListener("click", async () => {
+    try {
+      await loadConfig();
+      renderTray();
+      renderGridReset();
+    } catch (err) {
+      console.error(err);
+      setStatus("Reload failed", "error");
+    }
+  });
+
+  elSetSelect.addEventListener("change", () => {
+    config.activeSet = elSetSelect.value;
+    syncSelectedSet();
+    renderTray();
+    renderGridReset();
+    persistConfig();
+  });
+
+  elSetLabelInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      elSetLabelInput.blur();
+    }
+  });
+  elSetLabelInput.addEventListener("blur", () => {
+    renameActiveSet(elSetLabelInput.value);
+  });
+
+  elNewSetBtn.addEventListener("click", () => {
+    const label = uniqueLabel(prompt("Label for the new set:", "Hard") || "Set");
+    config.sets.push({ label, selected: [] });
+    config.activeSet = label;
+    syncSelectedSet();
+    renderTray();
+    renderGridReset();
+    persistConfig();
+  });
+
+  elDeleteSetBtn.addEventListener("click", () => {
+    if (config.sets.length <= 1) return;
+    const active = getActiveSet();
+    if (!confirm(`Delete set "${active.label}" (${active.selected.length} glyphs)?`)) return;
+    config.sets = config.sets.filter((s) => s !== active);
+    config.activeSet = config.sets[0].label;
+    syncSelectedSet();
+    renderTray();
+    renderGridReset();
+    persistConfig();
+  });
+
+  elClearBtn.addEventListener("click", () => {
+    const active = getActiveSet();
+    if (active.selected.length === 0) return;
+    if (!confirm(`Clear all ${active.selected.length} selected glyphs from "${active.label}"?`)) return;
+    active.selected = [];
+    selectedSet.clear();
+    renderTray();
+    renderGridReset();
+    persistConfig();
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

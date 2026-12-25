@@ -1,0 +1,57 @@
+{
+  "source": "game-icons",
+  "sourceUrl": "https://allsvgicons.com/pack/game-icons/",
+  "activeSet": "Hard",
+  "sets": [
+    {
+      "label": "Normal",
+      "selected": [
+        "abstract-019",
+        "abstract-008",
+        "abstract-009",
+        "abstract-042",
+        "abstract-041",
+        "abstract-030",
+        "abstract-031",
+        "abstract-033",
+        "abstract-034",
+        "abstract-023",
+        "abstract-024",
+        "abstract-010",
+        "abstract-016",
+        "abstract-083",
+        "abstract-058",
+        "abstract-043",
+        "abstract-001",
+        "abstract-003",
+        "abstract-053",
+        "abstract-095"
+      ]
+    },
+    {
+      "label": "Hard",
+      "selected": [
+        "clover",
+        "clover-spiked",
+        "convergence-target",
+        "contract",
+        "death-juice",
+        "death-skull",
+        "diamonds-smile",
+        "devil-mask",
+        "dead-head",
+        "diablo-skull",
+        "desert-skull",
+        "dripping-blade",
+        "dripping-goo",
+        "dripping-honey",
+        "dripping-knife",
+        "dripping-star",
+        "dripping-stone",
+        "droplets",
+        "fireflake",
+        "flower-emblem"
+      ]
+    }
+  ]
+}

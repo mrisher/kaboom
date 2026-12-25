@@ -15,3 +15,6 @@ __pycache__/
 # PlatformIO build artifacts & local agent worktrees
 .pio/
 .claude/
+
+# Downloaded icon pack cache for local glyph picker
+tools/glyph_picker/cache/
