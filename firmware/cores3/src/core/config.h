@@ -11,7 +11,7 @@ namespace bomb {
 
 constexpr uint32_t TICK_MS = 20; // 50 Hz fixed simulation loop
 
-enum class DifficultyId : uint8_t { EASY = 0, NORMAL = 1, HARD = 2 };
+enum class DifficultyId : uint8_t { TUTORIAL = 0, NORMAL = 1, HARD = 2 };
 
 // Semantic difficulty levels (readable presets instead of raw boolean flags)
 enum class PatchLevel  : uint8_t { BASIC, FULL_ERRATA };
@@ -36,8 +36,8 @@ struct DifficultyConfig {
   PatchLevel  patchLevel        = PatchLevel::FULL_ERRATA;
 
   uint8_t     simonRounds       = 4;
-  uint8_t     simonGlyphStart   = 0;    // 0 on EASY/HARD, 16 on NORMAL
-  uint8_t     simonGlyphPool    = 6;    // 6 on EASY, 20 on NORMAL, 16 on HARD
+  uint8_t     simonGlyphStart   = 0;    // 0 on TUTORIAL/HARD, 16 on NORMAL
+  uint8_t     simonGlyphPool    = 6;    // 6 on TUTORIAL, 20 on NORMAL, 16 on HARD
   bool        simonInvertPhase  = true;
   uint32_t    simonFlashOnMs    = 420;
   uint32_t    simonFlashGapMs   = 220;
@@ -83,9 +83,9 @@ struct DifficultyConfig {
 constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
   DifficultyConfig c{};
   switch (id) {
-    case DifficultyId::EASY:
+    case DifficultyId::TUTORIAL:
       c.id                 = 0;
-      c.name               = "EASY";
+      c.name               = "TUTORIAL";
       c.initialTimeMs      = 7u * 60u * 1000u;
       c.maxStrikes         = 5;
       c.strikeTimeMult     = 0.08f;
@@ -182,7 +182,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
 }
 
 constexpr DifficultyConfig DIFFICULTY_PROFILES[3] = {
-  makeDifficultyProfile(DifficultyId::EASY),
+  makeDifficultyProfile(DifficultyId::TUTORIAL),
   makeDifficultyProfile(DifficultyId::NORMAL),
   makeDifficultyProfile(DifficultyId::HARD),
 };
@@ -278,7 +278,7 @@ struct SimonGlyphDef {
 };
 
 constexpr SimonGlyphDef SIMON_GLYPHS[56] = {
-  // Core 6 glyphs (EASY: 0..5, HARD: 0..15)
+  // Core 6 glyphs (TUTORIAL: 0..5, HARD: 0..15)
   {  0, "RETICLE",   { 2, 0, 1 }, { 1, 2, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
   {  1, "PRISM",     { 1, 2, 0 }, { 2, 1, 0 }, { 2, 1, 0 }, { 0, 2, 1 } },
   {  2, "TRIDENT",   { 2, 1, 0 }, { 0, 2, 1 }, { 2, 1, 0 }, { 0, 2, 1 } },
@@ -372,7 +372,7 @@ struct SafeWordDef {
   uint8_t val;
 };
 
-constexpr SafeWordDef SAFE_WORDS_EASY[8] = {
+constexpr SafeWordDef SAFE_WORDS_TUTORIAL[8] = {
   { "ALPHA",  1, false,  6 }, { "BRAVO", -1, false, 18 },
   { "DELTA",  1, false, 12 }, { "ECHO",  -1, false,  3 },
   { "KILO",   1, false, 21 }, { "LIMA",  -1, false,  9 },
@@ -391,7 +391,7 @@ struct MorseWordDef {
   const char* reply;
   const char* pattern;    // Display spaced dots/dashes (transmitted code shown under word on screen)
   const char* rawDots;    // Concatenated match string
-  char        easyLetter; // Unique single-letter beacon for EASY mode
+  char        easyLetter; // Unique single-letter beacon for TUTORIAL mode
 };
 
 constexpr MorseWordDef MORSE_GRID_WORDS[9] = {
@@ -592,7 +592,7 @@ struct BottomOledState {
   char modelLot[12] = {};
   uint8_t featureMask = 0;
   uint32_t barcodeBits = 0;
-  uint8_t difficulty = 1; // 0=EASY, 1=NORMAL, 2=HARD (rendered as 1/2/3 subtle dots in corner)
+  uint8_t difficulty = 1; // 0=TUTORIAL, 1=NORMAL, 2=HARD (rendered as 1/2/3 subtle dots in corner)
   bool visible = false;
 };
 
@@ -635,6 +635,7 @@ struct CoreDisplayState {
   StroopBox stroopBoxes[4] = {};
   uint8_t stroopRound = 0;
   uint8_t stroopTotalRounds = 4;
+  uint8_t stroopCornerMask = 0; // 0x01 = UL (swap word<->Color), 0x02 = UR (mirror slots)
 
   // Shortwave Numbers Station (Optional NATO Voice Tuner)
   uint8_t voiceTunedChan = 0;      // 0..23 -> 4.10 .. 8.70 MHz

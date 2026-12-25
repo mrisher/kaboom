@@ -110,9 +110,9 @@ bottom_oled_pos = [68, 56];          // Rear-right corner PCB center (clear of c
 bottom_oled_grove_dir = -1;          // -1 = Grove connector on -X (left, toward center I2C hubs)
 bottom_oled_spacer_h = 2.0;          // Standoff height above OLED bay floor (matches ~2 mm OLED glass height)
 bottom_oled_floor_t = 1.0;           // Thinned local bay floor (5 layers @ 0.20 mm) so glass starts at Z = 1.0 mm!
-bottom_oled_win_offset = [-4.5, 1.0]; // X: -4.5 (Grove-side glass); Y: +1.0 -> -5.5 (cropped 1 mm south) to +7.5 (+1.5 mm north)
+bottom_oled_win_offset = [-4.5, 2.5]; // X: -4.5 (Grove-side glass); Y: +2.5 -> -4.5 (cropped 1 mm south/blue) to +9.5 (+2.0 mm north/yellow)
 bottom_oled_win_w = 22.6;            // Option A: active-area window (21.74 mm lit pixels + margin)
-bottom_oled_win_h = 13.0;            // 12.5 + 1.5 north - 1.0 south = 13.0 mm
+bottom_oled_win_h = 14.0;            // 13.0 + 2.0 north (yellow) - 1.0 south (blue) = 14.0 mm
 bottom_oled_peg_d = 4.13;            // Side registration peg dia -> 20.0 - 4.13 = 15.87 mm inner gap (measured!)
 bottom_oled_post_clip_y = 8.5;       // Clip inward face of south Grove-side M2 post at Y = -8.5 mm to clear OLED glass edge
 bottom_oled_skip_north_post = true;  // Remove north Grove-side M2 post completely (overlaps OLED screen/ribbon!)

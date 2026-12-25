@@ -295,7 +295,7 @@ void CoreS3Display::render(const CoreDisplayState& d) {
       canvas.setTextSize(1.8);
       canvas.drawString(T_LABELS[cIdx], rx + SLIDER_TRACK_W / 2, 34);
 
-      // Track body & 5 numbered zones (shifted per track on EASY/NORMAL so exact digit appears!)
+      // Track body & 5 numbered zones (shifted per track on TUTORIAL/NORMAL so exact digit appears!)
       canvas.fillRect(rx, SLIDER_TOP_Y, SLIDER_TRACK_W, TRACK_H, COL_DARKBOX);
       for (int z = 0; z < SLIDER_ZONES; ++z) {
         const int zy = SLIDER_TOP_Y + z * ZONE_H;
@@ -400,6 +400,13 @@ void CoreS3Display::render(const CoreDisplayState& d) {
 
     canvas.fillRect(18, 20, 266, 102, COL_DARKBOX);
     canvas.drawRect(18, 20, 266, 102, COL_SLATE);
+    // Shaded ~1 cm upper corner triangles (bit 0 = UL swap word<->Color, bit 1 = UR mirror slots)
+    if (d.stroopCornerMask & 0x01u) {
+      canvas.fillTriangle(18, 20, 18 + 42, 20, 18, 20 + 42, COL_SLATE);
+    }
+    if (d.stroopCornerMask & 0x02u) {
+      canvas.fillTriangle(284, 20, 284 - 42, 20, 284, 20 + 42, COL_SLATE);
+    }
     canvas.setTextDatum(MC_DATUM);
     canvas.setTextColor(inkCol);
     canvas.setTextSize(5);

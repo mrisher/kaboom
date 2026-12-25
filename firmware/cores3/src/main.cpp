@@ -19,7 +19,7 @@ static bool prevGameTouch = false;
 // Secret 3-digit keypad admin codes (work anytime in normal mode, zero Voice PIN collisions!)
 //   000 -> Enter DIAG mode
 //   911 -> Restart (fresh seed, keep difficulty)
-//   111 -> Switch to EASY & restart
+//   111 -> Switch to TUTORIAL & restart
 //   222 -> Switch to NORMAL & restart
 //   333 -> Switch to HARD & restart
 static char adminKeyBuf[3] = { 0, 0, 0 };
@@ -55,7 +55,7 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs, bool allowOnly911 = f
   bomb::DifficultyId newDiff = static_cast<bomb::DifficultyId>(engine.config.difficulty.id);
   const char* msg = "RESTARTING";
   uint16_t toneHz = 880;
-  if (is111)      { newDiff = bomb::DifficultyId::EASY;   msg = "DIFF: EASY";   toneHz = 660; }
+  if (is111)      { newDiff = bomb::DifficultyId::TUTORIAL; msg = "DIFF: TUTORIAL"; toneHz = 660; }
   else if (is222) { newDiff = bomb::DifficultyId::NORMAL; msg = "DIFF: NORMAL"; toneHz = 880; }
   else if (is333) { newDiff = bomb::DifficultyId::HARD;   msg = "DIFF: HARD";   toneHz = 1100; }
 
@@ -312,8 +312,8 @@ void setup() {
   hal.begin();
   // Skip Stage 1 (PATCH) automatically while FH206 jumper matrix hardware is not wired
   engine.skipPatchStage = !hal.hasPatchMatrix();
-  // Default boot difficulty is EASY (can override on boot screen, keypad 111/222/333, or serial DIFF)
-  bomb::DifficultyId selectedDiff = bomb::DifficultyId::EASY;
+  // Default boot difficulty is TUTORIAL (can override on boot screen, keypad 111/222/333, or serial DIFF)
+  bomb::DifficultyId selectedDiff = bomb::DifficultyId::TUTORIAL;
 
   // Stay dark until the lid is opened (reed switch released)
   if (hal.isLidClosed()) {
@@ -333,7 +333,7 @@ void setup() {
     }
   }
 
-  // Post-boot Difficulty & DIAG selector (3.0s countdown, defaults to EASY if untouched)
+  // Post-boot Difficulty & DIAG selector (3.0s countdown, defaults to TUTORIAL if untouched)
   auto drawBootScreen = [&](bomb::DifficultyId sel) {
     M5.Display.fillScreen(0x0041);
     M5.Display.setTextDatum(MC_DATUM);
@@ -348,8 +348,8 @@ void setup() {
     M5.Display.setTextSize(1.8);
     M5.Display.drawString("DIAG", 160, 73);
 
-    // 3x Difficulty buttons (EASY / NORMAL / HARD)
-    static constexpr const char* LABELS[3] = { "EASY", "NORMAL", "HARD" };
+    // 3x Difficulty buttons (TUTORIAL / NORMAL / HARD)
+    static constexpr const char* LABELS[3] = { "TUTORIAL", "NORMAL", "HARD" };
     static constexpr uint16_t COLORS[3]    = { 0x25E8, 0xFD02, 0xF228 };
     for (int i = 0; i < 3; ++i) {
       const int bx = 14 + i * 100;

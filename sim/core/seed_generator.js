@@ -101,7 +101,7 @@
       shuntBridge,
     };
 
-    // 4. Stage 2 — Simon (6 glyphs on EASY/NORMAL, 16 glyphs on HARD)
+    // 4. Stage 2 — Simon (6 glyphs on TUTORIAL/NORMAL, 16 glyphs on HARD)
     const simonGlyphId = rng.range(0, diff.simonGlyphPool || 6);
     const simonSequence = [];
     for (let i = 0; i < diff.simonMaxStage; i++) {
@@ -109,7 +109,7 @@
     }
 
     // 5. Stage 3 — Safe Cracker (Words + Absolute / Relative Delta)
-    const wordPool = diff.safeUseHomophones ? BombSim.SAFE_WORDS_HOMOPHONE : BombSim.SAFE_WORDS_EASY;
+    const wordPool = diff.safeUseHomophones ? BombSim.SAFE_WORDS_HOMOPHONE : BombSim.SAFE_WORDS_TUTORIAL;
     const pickedSafeWords = shuffleWithRng(wordPool, rng).slice(0, diff.safeTumblers);
     const safeSteps = pickedSafeWords.map(entry => {
       let dir = entry.dir;

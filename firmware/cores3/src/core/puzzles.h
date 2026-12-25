@@ -39,6 +39,7 @@ struct StroopRoundConfig {
   uint8_t wordColorId;
   const char* wordText;
   uint8_t inkColorId;
+  uint8_t cornerMask; // 0x01 = upper-left (swap word <-> Color), 0x02 = upper-right (mirror slots)
   StroopBox boxes[4];
 };
 

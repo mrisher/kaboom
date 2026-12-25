@@ -84,7 +84,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   cfg.patch.mustLeaveProbe = mustLeave;
   cfg.patch.shuntBridge = shuntBr;
 
-  // 4. Three-Phase Channel Handshake (Simon: 0..5 EASY, 16..35 NORMAL, 0..15 HARD)
+  // 4. Three-Phase Channel Handshake (Simon: 0..5 TUTORIAL, 16..35 NORMAL, 0..15 HARD)
   cfg.simonGlyphId = static_cast<uint8_t>(diff.simonGlyphStart + rng.range(0, diff.simonGlyphPool));
   cfg.simonSeqLen = diff.simonRounds;
   for (uint8_t i = 0; i < diff.simonRounds; ++i) {
@@ -105,7 +105,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
     }
   } else {
     SafeWordDef pool[8];
-    for (int i = 0; i < 8; ++i) pool[i] = SAFE_WORDS_EASY[i];
+    for (int i = 0; i < 8; ++i) pool[i] = SAFE_WORDS_TUTORIAL[i];
     shuffleArray(pool, 8, rng);
     for (uint8_t i = 0; i < diff.dialStops; ++i) {
       SafeWordDef e = pool[i];
@@ -171,6 +171,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
     sr.wordColorId = wordCid;
     sr.wordText = STROOP_COLORS[wordCid].name;
     sr.inkColorId = inkCid;
+    sr.cornerMask = (diff.id == static_cast<uint8_t>(DifficultyId::TUTORIAL)) ? 0u : static_cast<uint8_t>(rng.range(0, 4));
     for (int i = 0; i < 4; ++i) sr.boxes[i] = { keys[i], cols[i] };
   }
 
@@ -205,7 +206,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   }
 
   // 10. Ping-Pong Sliders
-  // EASY: exact base digit (0..9) on a shifted 5-zone window (no adjustments, no wrap).
+  // TUTORIAL: exact base digit (0..9) on a shifted 5-zone window (no adjustments, no wrap).
   // NORMAL: base digit + a single flag adjustment per track on a shifted 5-zone window (no wrap).
   // HARD: wrapped 1..5 with full bottom OLED flag shifts.
   {
@@ -458,7 +459,7 @@ SimonState createSimonState(const BombConfig& cfg) {
     return st;
   }
 
-  st.stage = (cfg.difficulty.id == 2) ? 3 : 1; // EASY 1-2-3, HARD 3-4-5-6
+  st.stage = (cfg.difficulty.id == 2) ? 3 : 1; // TUTORIAL 1-2-3, HARD 3-4-5-6
   st.maxStage = cfg.simonSeqLen;
   for (uint8_t i = 0; i < cfg.simonSeqLen; ++i) {
     st.sequence[i] = cfg.simonSequence[i];
@@ -697,7 +698,7 @@ MorseState createMorseState(const BombConfig& cfg) {
   st.cfg = cfg.morse;
   st.diff = cfg.difficulty;
 
-  // EASY blinks a single unique letter; NORMAL/HARD blink the full 3-letter word
+  // TUTORIAL blinks a single unique letter; NORMAL/HARD blink the full 3-letter word
   char singleBuf[2] = { cfg.morse.grid[cfg.morse.beaconIdx].easyLetter, '\0' };
   const char* word = (cfg.difficulty.id == 0) ? singleBuf : cfg.morse.beaconWord;
   const size_t wlen = std::strlen(word);
@@ -790,7 +791,7 @@ PuzzleResult updateMorsePuzzle(MorseState& st, const BombInputs& inp, BombOutput
 // STAGE 5 — STROOP OVERRIDE TEST (12-Key Capacitive Keypad)
 // ============================================================================
 StroopExpected computeStroopExpected(const StroopRoundConfig& round, bool parOn, bool parMirrorsSlots) {
-  const uint8_t W = round.wordColorId;
+  const uint8_t W = round.wordColorId; // 0=RED, 1=BLUE, 2=GREEN, 3=YELLOW
   const uint8_t I = round.inkColorId;
 
   auto byColor = [&](uint8_t cid) -> StroopExpected {
@@ -804,11 +805,38 @@ StroopExpected computeStroopExpected(const StroopRoundConfig& round, bool parOn,
     return { s, round.boxes[s].key };
   };
 
-  if (W == I) return bySlot(3);
-  if (W == 0) return (I == 3) ? bySlot(0) : byColor(I);
-  if (I == 1) return bySlot(2);
-  if (I == 2) return byColor(W);
-  return bySlot(1);
+  switch (round.cornerMask & 0x03u) {
+    case 1: { // Upper-Left corner shaded: 4x4 lookup grid (Row = Word, Col = Ink Color -> Slot 1..4)
+      static constexpr uint8_t GRID[4][4] = {
+        { 1, 3, 0, 2 }, // RED:    2, 4, 1, 3
+        { 2, 0, 3, 1 }, // BLUE:   3, 1, 4, 2
+        { 3, 1, 2, 0 }, // GREEN:  4, 2, 3, 1
+        { 0, 2, 1, 3 }, // YELLOW: 1, 3, 2, 4
+      };
+      return bySlot(GRID[W & 3u][I & 3u]);
+    }
+    case 2: { // Upper-Right corner shaded: ignore word & ink boxes, press leftmost remaining box
+      for (uint8_t i = 0; i < 4; ++i) {
+        const uint8_t c = round.boxes[i].colorId;
+        if (c != W && c != I) return bySlot(i);
+      }
+      return bySlot(0);
+    }
+    case 3: { // Both upper corners shaded: check key in ink-colored box (odd->press it, even->Slot 2, symbol->Slot 3)
+      const StroopExpected inkBox = byColor(I);
+      const char k = inkBox.key;
+      if (k >= '0' && k <= '9') {
+        return (((k - '0') & 1) != 0) ? inkBox : bySlot(1);
+      }
+      return bySlot(2);
+    }
+    default: // No shaded corner: classic 5-rule list
+      if (W == I) return bySlot(3);
+      if (W == 0) return (I == 3) ? bySlot(0) : byColor(I);
+      if (I == 1) return bySlot(2);
+      if (I == 2) return byColor(W);
+      return bySlot(1);
+  }
 }
 
 KeypadState createKeypadState(const BombConfig& cfg) {
@@ -829,6 +857,7 @@ PuzzleResult updateKeypadPuzzle(KeypadState& st, const BombInputs& inp, BombOutp
   for (int i = 0; i < 4; ++i) out.coreDisplay.stroopBoxes[i] = cur.boxes[i];
   out.coreDisplay.stroopRound = st.roundIdx;
   out.coreDisplay.stroopTotalRounds = st.roundCount;
+  out.coreDisplay.stroopCornerMask = cur.cornerMask;
 
   if (!active || st.solved || inp.keypadKeyPressed == 0) return {};
 

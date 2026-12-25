@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
 #include <cassert>
 
 #include "../src/core/puzzles.h"
@@ -35,8 +36,8 @@ static void stepEngine(GameEngine& eng, BombInputs& inp, BombOutputs& out, uint3
 }
 
 static void testInvariants300Seeds() {
-  std::printf("=== Suite 1: 300-Seed Invariants (EASY / NORMAL / HARD) ===\n");
-  const DifficultyId diffs[3] = { DifficultyId::EASY, DifficultyId::NORMAL, DifficultyId::HARD };
+  std::printf("=== Suite 1: 300-Seed Invariants (TUTORIAL / NORMAL / HARD) ===\n");
+  const DifficultyId diffs[3] = { DifficultyId::TUTORIAL, DifficultyId::NORMAL, DifficultyId::HARD };
 
   for (int d = 0; d < 3; ++d) {
     DifficultyId diff = diffs[d];
@@ -45,14 +46,14 @@ static void testInvariants300Seeds() {
       uint32_t seed = 0x12345678u + i * 0x01010101u + static_cast<uint32_t>(d) * 7919u;
       BombConfig cfg = generateBombConfig(seed, diff);
 
-      // 0. Simon glyph pool size (0..5 for EASY, 16..35 for NORMAL, 16..55 for HARD)
+      // 0. Simon glyph pool size (0..5 for TUTORIAL, 16..35 for NORMAL, 16..55 for HARD)
       if (diff == DifficultyId::HARD) {
         check(cfg.simonGlyphId >= 16 && cfg.simonGlyphId < 56, "HARD simon glyph in 16..55");
         if (cfg.simonGlyphId >= 36) sawExtendedGlyph = true;
       } else if (diff == DifficultyId::NORMAL) {
         check(cfg.simonGlyphId >= 16 && cfg.simonGlyphId < 36, "NORMAL simon glyph in 16..35");
       } else {
-        check(cfg.simonGlyphId < 6, "EASY simon glyph in 0..5");
+        check(cfg.simonGlyphId < 6, "TUTORIAL simon glyph in 0..5");
       }
 
       // 0b. Shortwave Numbers Station targetChan in 4..20 & valid 4-digit PIN
@@ -85,8 +86,8 @@ static void testInvariants300Seeds() {
         check(bRow + cfg.morse.beaconColor.dRow == tRow, "HARD morse target row matches non-wrapping shift");
         check(bCol + cfg.morse.beaconColor.dCol == tCol, "HARD morse target col matches non-wrapping shift");
       } else {
-        check(cfg.morse.shiftDist == 0, "EASY/NORMAL morse shiftDist == 0");
-        check(cfg.morse.beaconIdx == cfg.morse.targetIdx, "EASY/NORMAL morse target == beacon");
+        check(cfg.morse.shiftDist == 0, "TUTORIAL/NORMAL morse shiftDist == 0");
+        check(cfg.morse.beaconIdx == cfg.morse.targetIdx, "TUTORIAL/NORMAL morse target == beacon");
       }
 
       // 3. Stroop rounds: 4 distinct box colors & 4 distinct keys
@@ -110,7 +111,7 @@ static void testInvariants300Seeds() {
 }
 
 static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) {
-  std::printf("=== Suite 2 (%s): Full 5-Stage Defusal (seed=0x%08X) ===\n", label, seed);
+  std::printf("=== Suite 2 (%s): Full %s Defusal (seed=0x%08X) ===\n", label, "All-Stage", seed);
   GameEngine eng;
   BombInputs inp;
   BombOutputs out;
@@ -122,185 +123,196 @@ static void runFullDefusal(uint32_t seed, DifficultyId diff, const char* label) 
   inp.lidClosed = false;
   stepEngine(eng, inp, out, 20);
   check(eng.phase == GamePhase::RUNNING, "lid open starts RUNNING");
-  check(eng.stage == StageId::PATCH, "starts at Stage 1 PATCH");
-  for (int t = 0; t < 20; ++t) stepEngine(eng, inp, out, 20);
+  check(eng.stage == eng.stageOrder[0], "starts at shuffled stageOrder[0]");
 
-  // --- Stage 1: Patchbay ---
-  const PatchConfig& p = eng.config.patch;
-  inp.patchBridges[0] = p.probeBridge;
-  inp.patchBridgeCount = 1;
-  inp.hasPatchAdded = true;
-  inp.patchAdded = p.probeBridge;
-  stepEngine(eng, inp, out, 20);
-  check(eng.patch.probed, "probe #1 detected");
+  for (uint8_t step = 0; step < eng.stageCount && eng.phase == GamePhase::RUNNING; ++step) {
+    // Let any stage transition settle
+    for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
+    const StageId cur = eng.stage;
+    check(cur == eng.stageOrder[step], "stage matches shuffled stageOrder[step]");
 
-  if (!p.mustLeaveProbe) {
-    inp.patchBridgeCount = 0;
-    inp.hasPatchRemoved = true;
-    inp.patchRemoved = p.probeBridge;
-    stepEngine(eng, inp, out, 20);
-  }
-
-  inp.patchBridges[inp.patchBridgeCount++] = p.shuntBridge;
-  inp.hasPatchAdded = true;
-  inp.patchAdded = p.shuntBridge;
-  stepEngine(eng, inp, out, 20);
-  check(eng.stage == StageId::SIMON, "Stage 1 PATCH solved -> SIMON");
-
-  // Let stage transition complete
-  for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
-
-  // --- Stage 2: Simon ---
-  for (uint8_t round = 1; round <= eng.config.simonSeqLen; ++round) {
-    for (uint8_t i = 0; i < round; ++i) {
-      uint8_t flashCol = eng.config.simonSequence[i];
-      uint8_t pressCol = translateSimonColor(flashCol, eng.config.simonGlyphId,
-                                             eng.strikes, eng.config.difficulty.simonInvertPhase);
-      inp.simonBtnPressed[pressCol] = true;
+    if (cur == StageId::PATCH) {
+      const PatchConfig& p = eng.config.patch;
+      inp.patchBridges[0] = p.probeBridge;
+      inp.patchBridgeCount = 1;
+      inp.hasPatchAdded = true;
+      inp.patchAdded = p.probeBridge;
       stepEngine(eng, inp, out, 20);
-    }
-    stepEngine(eng, inp, out, 20);
-  }
-  check(eng.stage == StageId::SAFE, "Stage 2 SIMON solved -> SAFE");
-  for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
+      check(eng.patch.probed, "probe #1 detected");
 
-  // --- Stage 3: Safe Cracker (with overshoot-recovery check on step 0) ---
-  for (uint8_t s = 0; s < eng.config.safeStepCount; ++s) {
-    const SafeWordDef& sw = eng.config.safeSteps[s];
-    uint8_t target = currentSafeTargetPos(eng.safe);
-    int8_t dir = sw.dir;
-
-    // On step 0, test overshooting by 2 clicks and backing up 3 clicks, then approaching in dir
-    if (s == 0) {
+      if (!p.mustLeaveProbe) {
+        inp.patchBridgeCount = 0;
+        inp.hasPatchRemoved = true;
+        inp.patchRemoved = p.probeBridge;
+        stepEngine(eng, inp, out, 20);
+      }
+      inp.patchBridges[inp.patchBridgeCount++] = p.shuntBridge;
+      inp.hasPatchAdded = true;
+      inp.patchAdded = p.shuntBridge;
+      stepEngine(eng, inp, out, 20);
+      check(eng.patch.solved, "PATCH solved");
+    } else if (cur == StageId::SIMON) {
+      while (!eng.simon.solved && eng.strikes < 3) {
+        const uint8_t round = eng.simon.stage;
+        for (uint8_t i = 0; i < round && !eng.simon.solved; ++i) {
+          uint8_t flashCol = eng.config.simonSequence[i];
+          uint8_t pressCol = translateSimonColor(flashCol, eng.config.simonGlyphId,
+                                                 eng.strikes, eng.config.difficulty.simonInvertPhase);
+          inp.simonBtnPressed[pressCol] = true;
+          stepEngine(eng, inp, out, 20);
+        }
+        stepEngine(eng, inp, out, 20);
+      }
+      check(eng.simon.solved, "SIMON solved");
+    } else if (cur == StageId::SAFE) {
+      for (uint8_t s = 0; s < eng.config.safeStepCount; ++s) {
+        const SafeWordDef& sw = eng.config.safeSteps[s];
+        uint8_t target = currentSafeTargetPos(eng.safe);
+        int8_t dir = sw.dir;
+        if (s == 0) {
+          int guard = 0;
+          while (eng.safe.pos != target && guard++ < 40) {
+            inp.encoderDelta = dir;
+            stepEngine(eng, inp, out, 20);
+          }
+          for (int k = 0; k < 2; ++k) { inp.encoderDelta = dir; stepEngine(eng, inp, out, 20); }
+          for (int k = 0; k < 3; ++k) { inp.encoderDelta = -dir; stepEngine(eng, inp, out, 20); }
+          inp.encoderDelta = dir;
+          stepEngine(eng, inp, out, 20);
+          check(eng.safe.pos == target, "safe overshoot recovery landed on target");
+        } else {
+          int steps = 0;
+          do { inp.encoderDelta = dir; stepEngine(eng, inp, out, 20); steps++; }
+          while (eng.safe.pos != target && steps < 30);
+        }
+        uint32_t waited = 0;
+        while (waited < eng.config.difficulty.dialHoldMs + 100 && eng.stage == StageId::SAFE && eng.safe.step == s) {
+          stepEngine(eng, inp, out, 20);
+          waited += 20;
+        }
+      }
+      check(eng.safe.solved, "SAFE solved");
+    } else if (cur == StageId::LABYRINTH) {
+      const uint8_t targetHole = currentLabTargetHole(eng.config, eng.strikes);
+      const LabHoleDef& h = LAB_HOLES[(targetHole - 1) % 9];
+      eng.lab.x = h.x;
+      eng.lab.y = h.y;
+      eng.lab.vx = 0.0f;
+      eng.lab.vy = 0.0f;
+      for (int t = 0; t < 40 && !eng.lab.solved; ++t) stepEngine(eng, inp, out, 20);
+      check(eng.lab.solved, "LABYRINTH solved");
+    } else if (cur == StageId::MORSE) {
+      const char* rawDots = eng.config.morse.targetRawDots;
+      size_t len = std::strlen(rawDots);
+      for (size_t i = 0; i < len; ++i) {
+        if (rawDots[i] == '.') {
+          if (i == 0) {
+            inp.morseQuickTap = true;
+            stepEngine(eng, inp, out, 20);
+          } else {
+            inp.morseBtnDown = true;
+            stepEngine(eng, inp, out, 60);
+            inp.morseBtnDown = false;
+            stepEngine(eng, inp, out, 20);
+          }
+        } else {
+          inp.morseBtnDown = true;
+          stepEngine(eng, inp, out, eng.config.difficulty.morseTxDashMs + 100);
+          inp.morseBtnDown = false;
+          stepEngine(eng, inp, out, 20);
+        }
+        stepEngine(eng, inp, out, 100);
+      }
+      for (uint32_t w = 0; w < eng.config.difficulty.morseSubmitPauseMs + 200; w += 20) {
+        stepEngine(eng, inp, out, 20);
+        if (eng.morse.solved) break;
+      }
+      check(eng.morse.solved, "MORSE solved");
+    } else if (cur == StageId::SLIDERS) {
+      for (int t = 0; t < 3; ++t) {
+        int guard = 0;
+        while (!eng.sliders.locked[t] && guard++ < 600) {
+          constexpr float MARKER_HALF = 5.0f;
+          constexpr float TRAVEL_PX = static_cast<float>(SLIDER_BOT_Y - SLIDER_TOP_Y) - MARKER_HALF * 2.0f;
+          const float y = static_cast<float>(SLIDER_TOP_Y) + MARKER_HALF + eng.sliders.posNorm[t] * TRAVEL_PX;
+          const float zoneH = static_cast<float>(SLIDER_BOT_Y - SLIDER_TOP_Y) / static_cast<float>(SLIDER_ZONES);
+          int zone = static_cast<int>(std::ceil((y - static_cast<float>(SLIDER_TOP_Y)) / zoneH));
+          if (zone < 1) zone = 1;
+          if (zone > SLIDER_ZONES) zone = SLIDER_ZONES;
+          if (static_cast<uint8_t>(zone) == eng.sliders.targets[t]) {
+            inp.simonBtnPressed[eng.sliders.btnOrder[t] % 3] = true;
+          }
+          stepEngine(eng, inp, out, 20);
+        }
+      }
+      check(eng.sliders.solved, "SLIDERS solved");
+    } else if (cur == StageId::KEYPAD) {
+      bool parOn = (eng.config.featureMask & FEATURE_PAR) != 0;
+      for (uint8_t r = 0; r < eng.config.stroopRoundCount; ++r) {
+        StroopExpected exp = computeStroopExpected(eng.config.stroopRounds[r], parOn,
+                                                   eng.config.difficulty.stroopParMirrorsSlots());
+        inp.keypadKeyPressed = exp.key;
+        stepEngine(eng, inp, out, 20);
+      }
+      check(eng.keypad.solved, "KEYPAD (STROOP) solved");
+    } else if (cur == StageId::HIERO_SIMON) {
+      const HieroSetDef& hset = HIERO_SETS[eng.hiero.setId % 3];
+      const bool useB = eng.hiero.useSerMap && eng.hiero.serOn;
+      while (!eng.hiero.solved && eng.strikes == 0) {
+        const uint8_t seqPos = eng.hiero.reverseOrder
+          ? static_cast<uint8_t>(eng.hiero.stage - 1 - eng.hiero.inputIdx)
+          : eng.hiero.inputIdx;
+        const uint8_t flashedInSet = eng.hiero.sequence[seqPos] & 0x03;
+        const uint8_t expectedInSet = useB ? hset.mapB[flashedInSet] : hset.mapA[flashedInSet];
+        int tile = 0;
+        for (int i = 0; i < 4; ++i) {
+          if ((eng.hiero.tileOrder[i] & 0x03) == expectedInSet) { tile = i; break; }
+        }
+        inp.coreTouchTapped = true;
+        inp.coreTouchX = ((tile % 2) == 0) ? 80 : 240;
+        inp.coreTouchY = ((tile / 2) == 0) ? 90 : 185;
+        stepEngine(eng, inp, out, 20);
+      }
+      check(eng.hiero.solved, "HIERO_SIMON solved");
+    } else if (cur == StageId::VOICE_PIN) {
+      bool spokeOffFreq = false;
+      for (int t = 0; t < 40; ++t) {
+        eng.tick(inp, out, 20);
+        if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeOffFreq = true;
+        inp.clearEdges();
+      }
+      check(!spokeOffFreq, "VOICE_PIN silent off-frequency");
       int guard = 0;
-      while (eng.safe.pos != target && guard++ < 40) {
-        inp.encoderDelta = dir;
+      bool gotSquelch = false;
+      while (eng.voicePin.tunedChan != eng.config.voicePin.targetChan && guard++ < 30) {
+        inp.encoderDelta = 1;
+        eng.tick(inp, out, 20);
+        if (out.voiceSpeakChar == '!') gotSquelch = true;
+        inp.clearEdges();
+      }
+      check(eng.voicePin.tunedChan == eng.config.voicePin.targetChan, "tuned rotary encoder to targetChan");
+      check(gotSquelch, "carrier lock triggered squelch cue");
+      bool gotChime = false, spokeWord = false;
+      for (int t = 0; t < 90; ++t) {
+        eng.tick(inp, out, 20);
+        if (out.voiceSpeakChar == '~') gotChime = true;
+        if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeWord = true;
+        inp.clearEdges();
+      }
+      check(gotChime, "locked station played interval chime");
+      check(spokeWord, "locked station spoke NATO word");
+      inp.keypadKeyPressed = '9';
+      stepEngine(eng, inp, out, 20);
+      inp.keypadKeyPressed = '*';
+      stepEngine(eng, inp, out, 20);
+      check(eng.voicePin.enteredLen == 0, "VOICE_PIN '*' clears typed digits");
+      inp.keypadKeyPressed = '#';
+      stepEngine(eng, inp, out, 20);
+      for (int i = 0; i < 4; ++i) {
+        inp.keypadKeyPressed = eng.config.voicePin.expectedPin[i];
         stepEngine(eng, inp, out, 20);
       }
-      // Overshoot by 2
-      for (int k = 0; k < 2; ++k) {
-        inp.encoderDelta = dir;
-        stepEngine(eng, inp, out, 20);
-      }
-      // Back up by 3 (opposite dir)
-      for (int k = 0; k < 3; ++k) {
-        inp.encoderDelta = -dir;
-        stepEngine(eng, inp, out, 20);
-      }
-      // Approach target again in required dir (1 click)
-      inp.encoderDelta = dir;
-      stepEngine(eng, inp, out, 20);
-      check(eng.safe.pos == target, "safe overshoot recovery landed on target");
-    } else {
-      // Ensure at least 1 move in required direction
-      int steps = 0;
-      do {
-        inp.encoderDelta = dir;
-        stepEngine(eng, inp, out, 20);
-        steps++;
-      } while (eng.safe.pos != target && steps < 30);
-    }
-
-    // Hold on target until locked
-    uint32_t waited = 0;
-    while (waited < eng.config.difficulty.dialHoldMs + 100 && eng.stage == StageId::SAFE && eng.safe.step == s) {
-      stepEngine(eng, inp, out, 20);
-      waited += 20;
-    }
-  }
-  check(eng.stage == StageId::MORSE, "Stage 3 SAFE solved -> MORSE");
-  for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
-
-  // --- Stage 4: Morse ---
-  const char* rawDots = eng.config.morse.targetRawDots;
-  size_t len = std::strlen(rawDots);
-  for (size_t i = 0; i < len; ++i) {
-    if (rawDots[i] == '.') {
-      if (i == 0) {
-        // Test quick-tap latch path on first dot
-        inp.morseQuickTap = true;
-        stepEngine(eng, inp, out, 20);
-      } else {
-        inp.morseBtnDown = true;
-        stepEngine(eng, inp, out, 60);
-        inp.morseBtnDown = false;
-        stepEngine(eng, inp, out, 20);
-      }
-    } else {
-      inp.morseBtnDown = true;
-      stepEngine(eng, inp, out, eng.config.difficulty.morseTxDashMs + 100);
-      inp.morseBtnDown = false;
-      stepEngine(eng, inp, out, 20);
-    }
-    // Brief inter-symbol gap (short enough not to submit yet)
-    stepEngine(eng, inp, out, 100);
-  }
-  // Wait for submit gap
-  for (uint32_t w = 0; w < eng.config.difficulty.morseSubmitPauseMs + 200; w += 20) {
-    stepEngine(eng, inp, out, 20);
-    if (eng.stage == StageId::KEYPAD) break;
-  }
-  check(eng.stage == StageId::KEYPAD, "Stage 4 MORSE solved -> KEYPAD");
-  for (int t = 0; t < 40; ++t) stepEngine(eng, inp, out, 20);
-
-  // --- Stage 5: Stroop Override ---
-  bool parOn = (eng.config.featureMask & FEATURE_PAR) != 0;
-  for (uint8_t r = 0; r < eng.config.stroopRoundCount; ++r) {
-    StroopExpected exp = computeStroopExpected(eng.config.stroopRounds[r], parOn,
-                                               eng.config.difficulty.stroopParMirrorsSlots());
-    inp.keypadKeyPressed = exp.key;
-    stepEngine(eng, inp, out, 20);
-  }
-
-  // --- Optional Stage 6: Shortwave Numbers Station Tuner ---
-  if (eng.config.voicePin.enabled) {
-    check(eng.stage == StageId::VOICE_PIN, "Stage 5 KEYPAD solved -> VOICE_PIN");
-    for (int t = 0; t < 30; ++t) stepEngine(eng, inp, out, 20);
-
-    // Before tuning (at chan 0, dist >= 4), should be static only (no voice words!)
-    bool spokeOffFreq = false;
-    for (int t = 0; t < 40; ++t) {
-      eng.tick(inp, out, 20);
-      if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeOffFreq = true;
-      inp.clearEdges();
-    }
-    check(!spokeOffFreq, "VOICE_PIN silent off-frequency");
-
-    // Tune rotary encoder to targetChan and verify lock + chime + NATO word!
-    int guard = 0;
-    bool gotSquelch = false;
-    while (eng.voicePin.tunedChan != eng.config.voicePin.targetChan && guard++ < 30) {
-      inp.encoderDelta = 1;
-      eng.tick(inp, out, 20);
-      if (out.voiceSpeakChar == '!') gotSquelch = true;
-      inp.clearEdges();
-    }
-    check(eng.voicePin.tunedChan == eng.config.voicePin.targetChan, "tuned rotary encoder to targetChan");
-    check(gotSquelch, "carrier lock triggered squelch cue");
-
-    bool gotChime = false;
-    bool spokeWord = false;
-    for (int t = 0; t < 90; ++t) {
-      eng.tick(inp, out, 20);
-      if (out.voiceSpeakChar == '~') gotChime = true;
-      if (out.voiceSpeakChar >= 'A' && out.voiceSpeakChar <= 'Z') spokeWord = true;
-      inp.clearEdges();
-    }
-    check(gotChime, "locked station played interval chime");
-    check(spokeWord, "locked station spoke NATO word");
-
-    // Test '*' clear + '#' replay before entering exact 4-digit code
-    inp.keypadKeyPressed = '9';
-    stepEngine(eng, inp, out, 20);
-    inp.keypadKeyPressed = '*';
-    stepEngine(eng, inp, out, 20);
-    check(eng.voicePin.enteredLen == 0, "VOICE_PIN '*' clears typed digits");
-    inp.keypadKeyPressed = '#';
-    stepEngine(eng, inp, out, 20);
-
-    for (int i = 0; i < 4; ++i) {
-      inp.keypadKeyPressed = eng.config.voicePin.expectedPin[i];
-      stepEngine(eng, inp, out, 20);
+      check(eng.voicePin.solved, "VOICE_PIN solved");
     }
   }
   check(eng.phase == GamePhase::DEFUSED, "Final stage solved -> DEFUSED");
@@ -384,16 +396,50 @@ static void testBootFaultWhenWiresPresent() {
   check(eng.strikes == 0, "clearing leftover wire triggers 0 strikes");
 }
 
+static void testDifficultyEnumsAndStroopVariants() {
+  std::printf("=== Suite 3c: Difficulty Enums & STROOP Corner Variants ===\n");
+  // Ensure enum numeric values stay stable across rename to TUTORIAL
+  check(static_cast<uint8_t>(DifficultyId::TUTORIAL) == 0, "DifficultyId::TUTORIAL == 0");
+  check(static_cast<uint8_t>(DifficultyId::NORMAL) == 1, "DifficultyId::NORMAL == 1");
+  check(static_cast<uint8_t>(DifficultyId::HARD) == 2, "DifficultyId::HARD == 2");
+  check(std::strcmp(makeDifficultyProfile(DifficultyId::TUTORIAL).name, "TUTORIAL") == 0, "TUTORIAL display name is TUTORIAL");
+  check(std::strcmp(makeDifficultyProfile(DifficultyId::NORMAL).name, "NORMAL") == 0, "NORMAL display name is NORMAL");
+  check(std::strcmp(makeDifficultyProfile(DifficultyId::HARD).name, "HARD") == 0, "HARD display name is HARD");
+
+  // TUTORIAL never emits corner shading
+  BombConfig easyCfg = generateBombConfig(0x10101010u, DifficultyId::TUTORIAL);
+  bool easyAllZero = true;
+  for (uint8_t r = 0; r < easyCfg.stroopRoundCount; ++r) {
+    if (easyCfg.stroopRounds[r].cornerMask != 0) easyAllZero = false;
+  }
+  check(easyAllZero, "TUTORIAL STROOP cornerMask is always 0");
+
+  // UL (1): 4x4 lookup grid (RED word, BLUE ink -> Slot 4 = index 3)
+  StroopRoundConfig ul = { 0, "RED", 1, 1, { {'7', 0}, {'4', 1}, {'2', 2}, {'9', 3} } };
+  check(computeStroopExpected(ul, false, false).slotIdx == 3, "STROOP UL grid (RED/BLUE) -> Slot 4");
+  // UR (2): missing color leftmost (RED word, BLUE ink -> GREEN=2 at slot 2 is leftmost missing)
+  StroopRoundConfig ur = { 0, "RED", 1, 2, { {'7', 0}, {'4', 1}, {'2', 2}, {'9', 3} } };
+  check(computeStroopExpected(ur, false, false).slotIdx == 2, "STROOP UR missing leftmost -> Slot 3");
+  // Both (3): ink box key check (odd -> press it, even -> Slot 2, symbol -> Slot 3)
+  StroopRoundConfig bOdd = { 0, "RED", 1, 3, { {'7', 0}, {'4', 2}, {'2', 3}, {'5', 1} } };
+  check(computeStroopExpected(bOdd, false, false).slotIdx == 3, "STROOP Both odd ink key -> ink box");
+  StroopRoundConfig bEven = { 0, "RED", 1, 3, { {'7', 0}, {'4', 1}, {'2', 2}, {'9', 3} } };
+  check(computeStroopExpected(bEven, false, false).slotIdx == 1, "STROOP Both even ink key -> Slot 2");
+  StroopRoundConfig bSym = { 0, "RED", 1, 3, { {'7', 0}, {'*', 1}, {'2', 2}, {'9', 3} } };
+  check(computeStroopExpected(bSym, false, false).slotIdx == 2, "STROOP Both symbol ink key -> Slot 3");
+}
+
 int main() {
   testInvariants300Seeds();
-  runFullDefusal(0x10101010u, DifficultyId::EASY,   "EASY");
-  runFullDefusal(0xCAFEBABEu, DifficultyId::NORMAL, "NORMAL");
-  runFullDefusal(0xDEADBEEFu, DifficultyId::HARD,   "HARD");
+  runFullDefusal(0x10101010u, DifficultyId::TUTORIAL, "TUTORIAL");
+  runFullDefusal(0xCAFEBABEu, DifficultyId::NORMAL,   "NORMAL");
+  runFullDefusal(0xDEADBEEFu, DifficultyId::HARD,     "HARD");
   testHardStrikeCapAndImu();
   testBootFaultWhenWiresPresent();
+  testDifficultyEnumsAndStroopVariants();
 
   std::printf("\n=== Suite 4: Bit-Exact JS/C++ Parity Vectors ===\n");
-  dumpParitySummary(0x10101010u, DifficultyId::EASY,   "EASY");
+  dumpParitySummary(0x10101010u, DifficultyId::TUTORIAL, "TUTORIAL");
   dumpParitySummary(0xCAFEBABEu, DifficultyId::NORMAL, "NORMAL");
   dumpParitySummary(0xDEADBEEFu, DifficultyId::HARD,   "HARD");
 

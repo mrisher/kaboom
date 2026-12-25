@@ -18,7 +18,7 @@
       ${diff.simonStrikeInversion ? `<td>${fmtMap(g.inverted)}</td>` : ''}
     </tr>`).join('');
 
-    const safePool = diff.safeUseHomophones ? BombSim.SAFE_WORDS_HOMOPHONE : BombSim.SAFE_WORDS_EASY;
+    const safePool = diff.safeUseHomophones ? BombSim.SAFE_WORDS_HOMOPHONE : BombSim.SAFE_WORDS_TUTORIAL;
     const safeRows = safePool.map(w => {
       const dir = w.dir > 0 ? 'CW' : 'CCW';
       const action = w.mode === 'ABS' ? `${dir} <b>to ${w.val}</b>` : `${dir} <b>${w.val} clicks</b>`;
@@ -92,7 +92,7 @@
       <div class="manual-section">
         <h4>Stage 4 — Tilt Labyrinth (Gravity Conduit)</h4>
         <p>The CoreS3 shows a 9-hole labyrinth on Course letter <b>A–D</b> (<code>MK2</code>=A · <code>MK3</code>=B · <code>MK4</code>=C · <code>MK5</code>=D). The Defuser tilts the bomb to roll the ball into the <b>target hole</b> and lets it settle (<b>must drop in slowly!</b>). Wrong hole = strike.</p>
-        <p><b>Target rule:</b> base hole from the course table below, then add each <b>on-flag</b> shift <span style="white-space:nowrap">(${labFlags})</span>. Wrap past hole 9 back to 1.${diff.labUseFlags ? '' : ' <i>(EASY: flags are ignored — base hole only.)</i>'}</p>
+        <p><b>Target rule:</b> base hole from the course table below, then add each <b>on-flag</b> shift <span style="white-space:nowrap">(${labFlags})</span>. Wrap past hole 9 back to 1.${diff.labUseFlags ? '' : ' <i>(TUTORIAL: flags are ignored — base hole only.)</i>'}</p>
         <table class="mini-table">
           <thead><tr><th>Course</th><th>Base Hole</th></tr></thead>
           <tbody>${baseRows}</tbody>

@@ -4,7 +4,7 @@
 //   Stage 1 (PATCH):  Live Multimeter Scope (AWAITING PROBE -> 4 waveforms!)
 //   Stage 2 (SIMON):  Steady cyan schematic glyph + PHASE NORMAL/INVERTED
 //   Stage 3 (SAFE):   Bold capitalized homophone word (NO POS HUD!)
-//   Stage 4 (MORSE):  3x3 Word Grid (dots on EASY, 2-letter on NORMAL, word on HARD)
+//   Stage 4 (MORSE):  3x3 Word Grid (dots on TUTORIAL, 2-letter on NORMAL, word on HARD)
 //   Stage 5 (KEYPAD): KTaNE Memory (big top digit 1..4 + 4 shuffled key boxes)
 // ============================================================================
 (function (root) {
@@ -449,7 +449,7 @@
           ctx.fillText(item.word, x + cellW / 2, wordY);
 
           if (d.morseShowRawDots) {
-            // EASY mode: show raw dots & dashes directly in the grid cell!
+            // TUTORIAL mode: show raw dots & dashes directly in the grid cell!
             const pretty = item.pattern.replace(/\./g, '·').replace(/-/g, '−');
             ctx.fillStyle = '#38bdf8';
             ctx.font = 'bold 16px Menlo, monospace';

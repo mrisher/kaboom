@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/test_engine.js — Multi-Difficulty End-to-End Verification Suite
-// Tests EASY, NORMAL, and HARD across all 7 redesigned stages + 300-seed checks.
+// Tests TUTORIAL, NORMAL, and HARD across all 7 redesigned stages + 300-seed checks.
 // Run with: node sim/test_engine.js
 // ============================================================================
 'use strict';
@@ -483,7 +483,7 @@ function testSliderMechanics() {
 
 testPatchCollisionFreedom300Seeds();
 testLabyrinthBoardsStatic();
-testFullDefusalAtDifficulty(BombSim.DifficultyId.EASY,   0x10101010);
+testFullDefusalAtDifficulty(BombSim.DifficultyId.TUTORIAL, 0x10101010);
 testFullDefusalAtDifficulty(BombSim.DifficultyId.NORMAL, 0xCAFEBABE);
 testFullDefusalAtDifficulty(BombSim.DifficultyId.HARD,   0xDEADBEEF);
 testLabyrinthMechanics();

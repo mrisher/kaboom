@@ -670,6 +670,7 @@ void CoreS3HAL::applyOutputs(const BombOutputs& out, uint32_t dtMs) {
   mix(static_cast<uint32_t>(d.safeHoldProgress * 100.0f));
   mix(d.stroopRound);
   mix(d.stroopInkId);
+  mix(d.stroopCornerMask);
   mix(d.voiceTunedChan);
   mix(d.voiceLocked ? 1u : 0u);
   mix(d.voiceSpeaking ? 1u : 0u);
@@ -730,6 +731,51 @@ void CoreS3HAL::applyOutputs(const BombOutputs& out, uint32_t dtMs) {
   if (hasOled) writeBottomOled(out.bottomOled);
 }
 
+// Bottom 0.96" OLED visible crop region (top half of yellow band y=0..7 occluded by printed bezel)
+constexpr int OLED_VIS_X = 0;
+constexpr int OLED_VIS_Y = 8;
+constexpr int OLED_VIS_W = 128;
+constexpr int OLED_VIS_H = 56; // y = 8..63 visible (lower half of yellow y=8..15 + full blue y=16..63)
+
+static void drawBottomOledLayout(U8G2& disp, const char* modelLot, uint8_t featureMask, uint8_t difficulty, bool showFrame) {
+  disp.clearBuffer();
+  if (showFrame) {
+    // Frame only the blue zone (y=16..63) so the yellow feature tags (y=9..15) have maximum unobstructed space
+    disp.drawFrame(OLED_VIS_X, 16, OLED_VIS_W, 48);
+  }
+  // Yellow lower half (y = 8..15): fixed-slot 5x7 feature tags; shown only when active
+  disp.setFont(u8g2_font_5x7_tr);
+  static constexpr struct { uint8_t bit; const char* label; int x; } TAGS[4] = {
+    { FEATURE_SER, "SER",  12 },
+    { FEATURE_PAR, "PAR",  42 },
+    { FEATURE_USB, "USB",  72 },
+    { FEATURE_NET, "NET", 102 },
+  };
+  for (const auto& t : TAGS) {
+    if (featureMask & t.bit) {
+      disp.drawStr(t.x, 15, t.label);
+    }
+  }
+
+  // Blue full height (y = 16..63): large centered serial/model number
+  disp.setFont(u8g2_font_logisoso24_tr);
+  int mw = disp.getStrWidth(modelLot);
+  int my = 50;
+  if (mw > 122) {
+    disp.setFont(u8g2_font_10x20_tr);
+    mw = disp.getStrWidth(modelLot);
+    my = 47;
+  }
+  disp.drawStr((128 - mw) / 2, my, modelLot);
+
+  // Subtle 1/2/3-dot difficulty tier along bottom-right of blue zone
+  const uint8_t dots = (difficulty <= 2) ? static_cast<uint8_t>(difficulty + 1) : 2;
+  for (uint8_t k = 0; k < dots; ++k) {
+    disp.drawDisc(122 - k * 7, 59, 2);
+  }
+  disp.sendBuffer();
+}
+
 void CoreS3HAL::writeBottomOled(const BottomOledState& st) {
   if (st.visible == lastOledVis && st.featureMask == lastOledMask &&
       st.difficulty == lastOledDiff &&
@@ -741,31 +787,19 @@ void CoreS3HAL::writeBottomOled(const BottomOledState& st) {
   lastOledDiff = st.difficulty;
   std::strncpy(lastOledModel, st.modelLot, sizeof(lastOledModel) - 1);
 
-  oled.clearBuffer();
   if (st.visible) {
-    // Yellow top band (y = 0..15): Model & Lot + subtle 1/2/3-dot difficulty tier on top-right
-    oled.setFont(u8g2_font_7x14B_tr);
-    oled.drawStr(2, 13, st.modelLot);
-    const uint8_t dots = (st.difficulty <= 2) ? static_cast<uint8_t>(st.difficulty + 1) : 2;
-    for (uint8_t k = 0; k < dots; ++k) {
-      oled.drawDisc(122 - k * 7, 8, 2);
-    }
-    // Blue lower band (y = 16..63): Enabled/Disabled features
-    oled.setFont(u8g2_font_6x12_tr);
-    char line1[24], line2[24];
-    std::snprintf(line1, sizeof(line1), "SER%c   PAR%c",
+    drawBottomOledLayout(oled, st.modelLot, st.featureMask, st.difficulty, false);
+    Serial.printf("[OLED] %s (diff=%u) | SER%c PAR%c USB%c NET%c\n",
+      st.modelLot, static_cast<unsigned>(st.difficulty),
       (st.featureMask & FEATURE_SER) ? '+' : '-',
-      (st.featureMask & FEATURE_PAR) ? '+' : '-');
-    std::snprintf(line2, sizeof(line2), "USB%c   NET%c",
+      (st.featureMask & FEATURE_PAR) ? '+' : '-',
       (st.featureMask & FEATURE_USB) ? '+' : '-',
       (st.featureMask & FEATURE_NET) ? '+' : '-');
-    oled.drawStr(2, 34, line1);
-    oled.drawStr(2, 52, line2);
-    Serial.printf("[OLED] %s (diff=%u) | %s | %s\n", st.modelLot, static_cast<unsigned>(st.difficulty), line1, line2);
   } else {
+    oled.clearBuffer();
+    oled.sendBuffer();
     Serial.println("[OLED] (hidden)");
   }
-  oled.sendBuffer();
   Wire.setClock(100000);
 }
 
@@ -1256,21 +1290,12 @@ void CoreS3HAL::diagTestOled() {
     std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "NO OLED AT 0x3C");
     return;
   }
-  oled.clearBuffer();
-  // Full perimeter border + center crosshair so you can visually center glass in bottom window!
-  oled.drawFrame(0, 0, 128, 64);
-  oled.drawFrame(2, 2, 124, 60);
-  oled.drawHLine(0, 32, 128);
-  oled.drawVLine(64, 0, 64);
-  oled.setFont(u8g2_font_7x14B_tr);
-  oled.drawStr(14, 14, "VH96 OLED OK");
-  oled.setFont(u8g2_font_6x12_tr);
-  oled.drawStr(16, 48, "CENTER IN WINDOW");
-  oled.sendBuffer();
+  // Render sample live layout (yellow feature tags y=9..15 + large blue serial) inside 128x56 crop border
+  drawBottomOledLayout(oled, "MK4-27", static_cast<uint8_t>(FEATURE_SER | FEATURE_USB), 1, true);
   Wire.setClock(100000);
   lastOledMask = 0xFF;
-  std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "OLED ALIGN PATTERN SENT");
-  Serial.println("[DIAG] Bottom OLED: drew border + crosshair alignment pattern.");
+  std::snprintf(diagState.statusMsg, sizeof(diagState.statusMsg), "OLED LAYOUT PREVIEW SENT");
+  Serial.println("[DIAG] Bottom OLED: drew MK4-27 layout preview inside 128x56 (y=8..63) border.");
 }
 
 void CoreS3HAL::diagBuzz(uint8_t waveformId) {

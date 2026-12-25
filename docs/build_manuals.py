@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generate three self-contained, zero-clutter editions of the VH96 Ordnance
-Neutralization Manual (EASY, NORMAL, HARD) in docs/, written in plain,
+Neutralization Manual (TUTORIAL, NORMAL, HARD) in docs/, written in plain,
 full-sentence language for young players (12-15). In-world names are kept but
 jargon is avoided: wires are introduced as "wire 1 / wire 2" and every
 connection is described with the word "connect" (never "bridge", "shunt", or
@@ -347,7 +347,7 @@ def keymap_table(mapping, compact=False, dual=None):
     )
 
 
-# All 36 glyphs (0..5 EASY, 0..15 HARD, 16..35 NORMAL) — exact mirror of config.h.
+# All 36 glyphs (0..5 TUTORIAL, 0..15 HARD, 16..35 NORMAL) — exact mirror of config.h.
 # Each entry: (svg file, name, norm map, invert map) where a map gives the key
 # to press for a flashed (RED, YELLOW, BLUE) light.
 GLYPHS = [
@@ -463,12 +463,12 @@ MORSE_ALPHABET = """
 
 EDITIONS = [
     {
-        "key": "EASY",
-        "filename": "VH96_MANUAL_EASY",
-        "subtitle": "VH96 Training Ordnance Series &middot; Field Training Edition",
+        "key": "TUTORIAL",
+        "filename": "VH96_MANUAL_TUTORIAL",
+        "subtitle": "VH96 Training Ordnance Series &middot; Tutorial Edition",
         "stamp_cls": "stamp-easy",
-        "stamp_txt": "TRAINING EDITION<br/>EASY",
-        "header_tag": "VH96 // TRAINING EDITION (EASY)",
+        "stamp_txt": "TUTORIAL<br/>EDITION",
+        "header_tag": "VH96 // TUTORIAL EDITION",
         "clock": "07:00",
         "max_faults": "5",
         "fault_note": "5th fault detonates the device.",
@@ -483,7 +483,7 @@ EDITIONS = [
         "dial_homophones": False,
         "dial_net_rev": False,
         "morse_dash_ms": 280,
-        "morse_mode": "EASY",
+        "morse_mode": "TUTORIAL",
         "stroop_rounds": 3,
         "stroop_symbols": False,
         "stroop_hard_errata": False,
@@ -586,7 +586,7 @@ def render_patch_section(ed):
     else:
         errata1 = """
   <div class="errata">
-    <b class="tag">Field Bulletin (NET+):</b> If the tag <b><code>NET+</code></b> is on the Underside Data Plate, use the column <b>two places to the right</b> of your model for the Probe Lead.<br/>
+    <b class="tag">Field Bulletin (NET):</b> If the tag <b><code>NET</code></b> is lit on the Underside Data Plate, use the column <b>two places to the right</b> of your model for the Probe Lead.<br/>
     <i>Example:</i> <code>MK2</code> &rarr; <code>TX-2 to RX-C</code> &middot; <code>MK3</code> &rarr; <code>TX-3 to RX-D</code> &middot; <code>MK4</code> &rarr; <code>TX-4 to RX-E</code> &middot; <code>MK5</code> &rarr; <code>TX-5 to RX-F</code>.
   </div>
         """
@@ -603,7 +603,7 @@ def render_patch_section(ed):
         )
         errata2 = """
   <div class="errata">
-    <b class="tag">Field Bulletin (SER+):</b> If <b><code>SER+</code></b> is on the Underside Data Plate, do the <b>opposite</b> of the Probe Lead column &mdash; swap <i>KEEP IT IN</i> and <i>PULL IT OUT FIRST</i>. If the Probe Lead stays in on a pin the second wire needs, use the Fallback column.
+    <b class="tag">Field Bulletin (SER):</b> If <b><code>SER</code></b> is lit on the Underside Data Plate, do the <b>opposite</b> of the Probe Lead column &mdash; swap <i>KEEP IT IN</i> and <i>PULL IT OUT FIRST</i>. If the Probe Lead stays in on a pin the second wire needs, use the Fallback column.
   </div>
         """
 
@@ -880,7 +880,7 @@ def render_dial_section(ed):
         if ed["dial_net_rev"]:
             errata = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (NET+):</b> If the tag <b><code>NET+</code></b> is on the Underside Data Plate, turn every dial direction <b>the opposite way</b> for every stop: where the table says CW, turn CCW, and where it says CCW, turn CW!
+    <b class="tag">High-Threat Bulletin (NET):</b> If the tag <b><code>NET</code></b> is lit on the Underside Data Plate, turn every dial direction <b>the opposite way</b> for every stop: where the table says CW, turn CCW, and where it says CCW, turn CW!
   </div>
             """
 
@@ -893,7 +893,7 @@ def render_dial_section(ed):
 
 
 def render_morse_section(ed):
-    if ed["morse_mode"] == "EASY":
+    if ed["morse_mode"] == "TUTORIAL":
         instr = (
             f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a <b>single Morse letter</b> over and over "
             f"(a long dark pause separates each repeat). A <b>short blink = DOT <code>·</code></b>, a <b>long blink (about {ed['morse_dash_ms']} ms) = DASH <code>−</code></b>. "
@@ -970,29 +970,94 @@ def render_stroop_section(ed):
     if ed["stroop_hard_errata"]:
         errata = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (PAR+):</b> If the tag <b><code>PAR+</code></b> is on the Underside Data Plate, swap the slot positions left-to-right (<code>Slot 1 &harr; Slot 4</code>, <code>Slot 2 &harr; Slot 3</code>) &mdash; the color-box rules stay the same. A wrong key press sends the sequence all the way back to Round 1!
+    <b class="tag">High-Threat Bulletin (PAR):</b> If the tag <b><code>PAR</code></b> is lit on the Underside Data Plate, swap the slot positions left-to-right (<code>Slot 1 &harr; Slot 4</code>, <code>Slot 2 &harr; Slot 3</code>) &mdash; the color-box rules stay the same. A wrong key press sends the sequence all the way back to Round 1!
   </div>
         """
 
-    return f"""
-  <h2>The Color-Word Puzzle &mdash; Chromatic Override Keypad</h2>
-  <p><i>When it starts:</i> the screen shows a word &mdash; <code>RED</code>, <code>BLUE</code>, <code>GREEN</code>, or <code>YELLOW</code> &mdash; that may be <b>printed in a different Color</b>, above four color-framed keypad symbols (<b>Slot 1 &ndash; Slot 4</b>, left to right). Press the correct key on the 12-key <b>Override Keypad</b> for <b>{ed['stroop_rounds']} rounds</b>. Read the rules from the top of the list and stop at the <b>first rule that matches</b>.</p>
-
-  <div class="stroop-demo">
-    {chip_html}
-  </div>
-
+    if ed["key"] == "TUTORIAL":
+        corner_block = """
   <div class="box">
     <h3 style="margin-top:0">Which key to press &mdash; go down the list, stop at the first match</h3>
     <ol style="font-size:9.3pt;line-height:1.45">
-      <li>If the <b>word and its Color are the same</b> <i>(e.g. <code>GREEN</code> printed in green)</i> &rarr; Press <b>Slot 4</b>.</li>
-      <li>Else, if the <b>word</b> is <b><code>RED</code></b> &rarr; If the <b>Color</b> is <b><code>YELLOW</code></b>, press <b>Slot 1</b>; otherwise press the key inside the box that matches the <b>Color</b>.</li>
-      <li>Else, if the <b>Color</b> is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
-      <li>Else, if the <b>Color</b> is <b><code>GREEN</code></b> &rarr; Press the key inside the box that matches the <b>word</b>.</li>
+      <li><b>Word and Color are the same</b> <i>(e.g. <code>GREEN</code> in green)</i> &rarr; Press <b>Slot 4</b>.</li>
+      <li>Word is <b><code>RED</code></b> &rarr; If Color is <code>YELLOW</code>, press <b>Slot 1</b>; otherwise press the box matching the <b>Color</b>.</li>
+      <li>Color is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
+      <li>Color is <b><code>GREEN</code></b> &rarr; Press the box matching the <b>word</b>.</li>
       <li>Anything else &rarr; Press <b>Slot 2</b>.</li>
     </ol>
   </div>
+        """
+        intro_tail = f"Read the rules from the top of the list and stop at the <b>first rule that matches</b>. Complete <b>{ed['stroop_rounds']} rounds</b>."
+    else:
+        corner_block = """
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0">
+    <div style="border:1.25px solid #475569;border-radius:3px;padding:5px 7px;background:#f8fafc">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+        <svg viewBox="0 0 44 26" width="38" height="22" style="flex:0 0 auto;border:1px solid #334155;background:#fff"></svg>
+        <b style="font-size:8pt">No Shaded Corner &mdash; Classic Rules</b>
+      </div>
+      <ol style="font-size:7.6pt;line-height:1.35;margin:0;padding-left:15px">
+        <li><b>Word and Color are the same</b> &rarr; Press <b>Slot 4</b>.</li>
+        <li>Word is <b><code>RED</code></b> &rarr; If Color is <code>YELLOW</code>, press <b>Slot 1</b>; else match the <b>Color</b> box.</li>
+        <li>Color is <b><code>BLUE</code></b> &rarr; Press <b>Slot 3</b>.</li>
+        <li>Color is <b><code>GREEN</code></b> &rarr; Press the box matching the <b>word</b>.</li>
+        <li>Anything else &rarr; Press <b>Slot 2</b>.</li>
+      </ol>
+    </div>
+    <div style="border:1.25px solid #475569;border-radius:3px;padding:5px 7px;background:#f8fafc">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+        <svg viewBox="0 0 44 26" width="38" height="22" style="flex:0 0 auto;border:1px solid #334155;background:#fff">
+          <polygon points="0,0 13,0 0,13" fill="#334155"/>
+        </svg>
+        <b style="font-size:8pt">Upper-Left Shaded &mdash; 4&times;4 Slot Grid</b>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:7.2pt;text-align:center;margin-top:2px">
+        <tr><th style="border:1px solid #cbd5e1;background:#e2e8f0;padding:2px">Word \\ Color</th><th style="border:1px solid #cbd5e1;background:#fee2e2;padding:2px">RED</th><th style="border:1px solid #cbd5e1;background:#dbeafe;padding:2px">BLUE</th><th style="border:1px solid #cbd5e1;background:#dcfce7;padding:2px">GRN</th><th style="border:1px solid #cbd5e1;background:#fef9c3;padding:2px">YEL</th></tr>
+        <tr><th style="border:1px solid #cbd5e1;background:#fee2e2;padding:2px">RED</th><td style="border:1px solid #cbd5e1;padding:2px"><b>2</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>4</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>1</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>3</b></td></tr>
+        <tr><th style="border:1px solid #cbd5e1;background:#dbeafe;padding:2px">BLUE</th><td style="border:1px solid #cbd5e1;padding:2px"><b>3</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>1</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>4</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>2</b></td></tr>
+        <tr><th style="border:1px solid #cbd5e1;background:#dcfce7;padding:2px">GREEN</th><td style="border:1px solid #cbd5e1;padding:2px"><b>4</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>2</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>3</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>1</b></td></tr>
+        <tr><th style="border:1px solid #cbd5e1;background:#fef9c3;padding:2px">YELLOW</th><td style="border:1px solid #cbd5e1;padding:2px"><b>1</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>3</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>2</b></td><td style="border:1px solid #cbd5e1;padding:2px"><b>4</b></td></tr>
+      </table>
+    </div>
+    <div style="border:1.25px solid #475569;border-radius:3px;padding:5px 7px;background:#f8fafc">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+        <svg viewBox="0 0 44 26" width="38" height="22" style="flex:0 0 auto;border:1px solid #334155;background:#fff">
+          <polygon points="31,0 44,0 44,13" fill="#334155"/>
+        </svg>
+        <b style="font-size:8pt">Upper-Right Shaded &mdash; Missing Color</b>
+      </div>
+      <p style="font-size:8pt;line-height:1.4;margin:2px 0 0">Ignore the box whose border matches the <b>word</b> and the box whose border matches the <b>Color</b>.<br/><br/>Press the <b>leftmost</b> remaining box.</p>
+    </div>
+    <div style="border:1.25px solid #475569;border-radius:3px;padding:5px 7px;background:#f8fafc">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+        <svg viewBox="0 0 44 26" width="38" height="22" style="flex:0 0 auto;border:1px solid #334155;background:#fff">
+          <polygon points="0,0 13,0 0,13" fill="#334155"/>
+          <polygon points="31,0 44,0 44,13" fill="#334155"/>
+        </svg>
+        <b style="font-size:8pt">Both Corners Shaded &mdash; Key Check</b>
+      </div>
+      <p style="font-size:7.8pt;line-height:1.38;margin:2px 0 0">Find the box whose border matches the <b>ink Color</b> and check its key:</p>
+      <ul style="font-size:7.7pt;line-height:1.35;margin:3px 0 0;padding-left:15px">
+        <li><b>Odd digit</b> (<code>1,3,5,7,9</code>) &rarr; Press <b>that box</b>.</li>
+        <li><b>Even digit</b> (<code>0,2,4,6,8</code>) &rarr; Press <b>Slot 2</b>.</li>
+        <li><b>Symbol</b> (<code>*</code> or <code>#</code>) &rarr; Press <b>Slot 3</b>.</li>
+      </ul>
+    </div>
+  </div>
+        """
+        intro_tail = f"Look at which upper corners of the word box have a shaded triangle, then use the matching card below. Complete <b>{ed['stroop_rounds']} rounds</b>."
+
+    return f"""
+  <section style="break-inside:avoid;page-break-inside:avoid">
+  <h2 style="margin-top:8px">The Color-Word Puzzle &mdash; Chromatic Override Keypad</h2>
+  <p style="font-size:8.6pt;margin:3px 0"><i>When it starts:</i> the screen shows a word &mdash; <code>RED</code>, <code>BLUE</code>, <code>GREEN</code>, or <code>YELLOW</code> &mdash; that may be <b>printed in a different Color</b>, above four color-framed keypad symbols (<b>Slot 1 &ndash; Slot 4</b>, left to right). {intro_tail}</p>
+
+  <div class="stroop-demo" style="margin:4px 0">
+    {chip_html}
+  </div>
+  {corner_block}
   {errata}
+  </section>
 """
 
 
@@ -1028,8 +1093,8 @@ def render_lab_and_sliders_page(ed):
 
     lab_flags_html = (
         '<div class="callout-amber"><b class="tag">Status-Flag Shifts (wrap 1&ndash;9):</b> '
-        'Add for each flag marked <b>+</b> on the bottom OLED: '
-        '<b>SER+</b> +1 &middot; <b>PAR+</b> +2 &middot; <b>USB+</b> +3 &middot; <b>NET+</b> +4.</div>'
+        'Add for each tag lit on the bottom OLED: '
+        '<b>SER</b> +1 &middot; <b>PAR</b> +2 &middot; <b>USB</b> +3 &middot; <b>NET</b> +4.</div>'
         if ed["lab_flags"] else
         '<div class="callout-amber"><b class="tag">Training Mode:</b> Ignore bottom-screen status flags for the labyrinth&mdash;use the <b>Base Hole</b> directly.</div>'
     )
@@ -1042,21 +1107,21 @@ def render_lab_and_sliders_page(ed):
         'Add the bottom-screen flag shifts shown below (wrap <b>1&ndash;5</b>: after 5 comes 1).'
         if ed["sliders_flags"] else
         (
-            'Add the single flag adjustment shown below, if that flag is <b>+</b> on the bottom OLED. '
+            'Add the single flag adjustment shown below, if that tag is lit on the bottom OLED. '
             'Stop each bar on that exact number (each bar displays 5 consecutive numbers containing its target, with no wrapping).'
             if ed["key"] == "NORMAL" else
             'Stop each bar directly on the exact <b>Base Digit</b> shown below (each bar displays 5 consecutive numbers containing its target). Ignore bottom-screen flags.'
         )
     )
     s_shifts = (
-        ("RED Track", "Last digit of LOT", "+1 if SER+ &middot; +2 if NET+"),
-        ("YEL Track", "First digit of LOT", "+1 if PAR+ &middot; +2 if USB+"),
-        ("BLU Track", "MK series number (2&ndash;5)", "+2 if SER+ &middot; +1 PAR+ &middot; +1 USB+ &middot; +1 NET+"),
+        ("RED Track", "Last digit of LOT", "+1 if SER &middot; +2 if NET"),
+        ("YEL Track", "First digit of LOT", "+1 if PAR &middot; +2 if USB"),
+        ("BLU Track", "MK series number (2&ndash;5)", "+2 if SER &middot; +1 PAR &middot; +1 USB &middot; +1 NET"),
     ) if ed["sliders_flags"] else (
         (
-            ("RED Track", "Last digit of LOT", "+1 if SER+"),
-            ("YEL Track", "First digit of LOT", "+1 if PAR+"),
-            ("BLU Track", "MK series number (2&ndash;5)", "+1 if USB+"),
+            ("RED Track", "Last digit of LOT", "+1 if SER"),
+            ("YEL Track", "First digit of LOT", "+1 if PAR"),
+            ("BLU Track", "MK series number (2&ndash;5)", "+1 if USB"),
         ) if ed["key"] == "NORMAL" else (
             ("RED Track", "Last digit of LOT", "none"),
             ("YEL Track", "First digit of LOT", "none"),
@@ -1131,7 +1196,7 @@ def render_hiero_page(ed):
     tables_html = []
     for name, glyphs, map_a, map_b in sets:
         if ed["hiero_ser_map"]:
-            hdr = "<tr><th>Flashes</th><th>Column A (Default)</th><th>Column B (SER+)</th></tr>"
+            hdr = "<tr><th>Flashes</th><th>Column A (Default)</th><th>Column B (SER)</th></tr>"
             body = "".join(
                 f"<tr><td class='left'>{img_tag(glyphs[i])}</td>"
                 f"<td class='left'>{img_tag(glyphs[map_a[i]])}</td>"
@@ -1151,7 +1216,7 @@ def render_hiero_page(ed):
         )
 
     rule_note = (
-        '<div class="callout-amber"><b class="tag">Column Rule:</b> If <b>SER+</b> is on the bottom OLED, use <b>Column B</b>; otherwise use <b>Column A</b>.</div>'
+        '<div class="callout-amber"><b class="tag">Column Rule:</b> If <b>SER</b> is lit on the bottom OLED, use <b>Column B</b>; otherwise use <b>Column A</b>.</div>'
         if ed["hiero_ser_map"] else
         '<div class="callout-amber"><b class="tag">Training Mode:</b> Always tap the matching symbol shown in the table below.</div>'
     )
@@ -1202,7 +1267,7 @@ def render_voice_page(ed):
     if ed["voice_usb_rev"]:
         usb_callout = """
   <div class="callout-red">
-    <b class="tag">High-Threat Bulletin (USB+):</b> If the tag <b><code>USB+</code></b> is on the Underside Data Plate, type the 4-digit code in <b>reverse order</b> (4th digit first, 1st digit last)!
+    <b class="tag">High-Threat Bulletin (USB):</b> If the tag <b><code>USB</code></b> is lit on the Underside Data Plate, type the 4-digit code in <b>reverse order</b> (4th digit first, 1st digit last)!
   </div>
         """
 
@@ -1282,7 +1347,7 @@ def build_html(ed):
     <div class="box">
       <h3 style="margin-top:0">Chassis Inspection &amp; Handling</h3>
       <ul>
-        <li><b>Underside Data Plate:</b> Turn the bomb upside down &mdash; <b>slowly</b> &mdash; and read the plate on the bottom. It shows the <b>Model &amp; Lot</b> (like <code>MK4-68</code>) and which modifier tags are on (<code>SER+/-</code> <code>PAR+/-</code> <code>USB+/-</code> <code>NET+/-</code>). Each <code>+</code> tag switches on the matching <b>Field Bulletin</b> rule in this manual.</li>
+        <li><b>Underside Data Plate:</b> Turn the bomb upside down &mdash; <b>slowly</b> &mdash; and read the screen on the bottom. The large <b>blue</b> line shows the <b>Model &amp; Lot</b> (like <code>MK4-68</code>). The <b>yellow</b> top strip shows whichever modifier tags are active (<code>SER</code> <code>PAR</code> <code>USB</code> <code>NET</code>) in fixed slots; blank slots are off. Each lit tag switches on the matching <b>Field Bulletin</b> rule in this manual.</li>
         <li><b>Agitation Meter (top-right strip):</b> This meter only cares about <b>how fast you move the bomb</b> &mdash; it does not care how you tilt or hold it. Whip it around too fast and the bar climbs green &rarr; yellow &rarr; red &rarr; <b>FAULT</b>. Handle it gently and carry it slowly.</li>
         <li><b>Fault Bar (top-center hazard strip):</b> A strike counter for mistakes. {ed['fault_note']}</li>
       </ul>

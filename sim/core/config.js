@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/core/config.js — Mirrors future firmware/include/config.h
-// Includes modular DIFFICULTY_PROFILES (EASY / NORMAL / HARD) for easy tuning.
+// Includes modular DIFFICULTY_PROFILES (TUTORIAL / NORMAL / HARD) for easy tuning.
 // Zero DOM dependencies.
 // ============================================================================
 (function (root) {
@@ -11,7 +11,7 @@
   const TICK_MS = 20; // 50 Hz fixed loop (identical to CoreS3 main loop)
 
   const DifficultyId = Object.freeze({
-    EASY:   0,
+    TUTORIAL: 0,
     NORMAL: 1,
     HARD:   2,
   });
@@ -21,10 +21,10 @@
   // Adjust any knob here to rebalance Easy / Normal / Hard independently!
   // --------------------------------------------------------------------------
   const DIFFICULTY_PROFILES = [
-    // 0: EASY (First-timers / Kids)
+    // 0: TUTORIAL (First-timers / Kids)
     {
       id: 0,
-      name: 'EASY',
+      name: 'TUTORIAL',
       initialTimeMs: 7 * 60 * 1000,   // 07:00
       maxStrikes: 5,
       strikeTimeMult: 0.08,           // Gentle clock speedup per strike
@@ -74,7 +74,7 @@
       labStrikeParityTwist: false,    // No odd-strike +1 hole twist
 
       // Stage 6: Sliders (ping-pong taps on CoreS3 touchscreen)
-      slidersUseFlags: false,         // Serial rule ignores flag shifts on EASY
+      slidersUseFlags: false,         // Serial rule ignores flag shifts on TUTORIAL
       sliderSpeed: 34,                // Ping-pong sweep speed (320-wide screen px/s)
     },
 
@@ -286,7 +286,7 @@
     { id: 3, code: 'PHASE DRIFT', leaveDefault: false, primary: [4, 6],   fallback: [3, 11] }, // TX-4-RX-A (fb TX-3-RX-F)
   ];
 
-  // Stage 2: 16 Schematic Board Stamps (0..5 EASY/NORMAL, 0..15 HARD)
+  // Stage 2: 16 Schematic Board Stamps (0..5 TUTORIAL/NORMAL, 0..15 HARD)
   const SIMON_GLYPHS = [
     { id:  0, code: 'RETICLE',   desc: 'Circle with crosshair + center dot',       normal: [2, 0, 1], inverted: [1, 2, 0] },
     { id:  1, code: 'PRISM',     desc: 'Up-triangle with vertical split & top dot', normal: [1, 2, 0], inverted: [2, 1, 0] },
@@ -394,7 +394,7 @@
   // Stage 3: Safe Cracker Word Tables (Homophones for Normal/Hard; Distinct for Easy)
   // mode: 'ABS' = go TO number 0..23; 'DELTA' = move N clicks from current stop!
   // dir: +1 = CW, -1 = CCW
-  const SAFE_WORDS_EASY = [
+  const SAFE_WORDS_TUTORIAL = [
     { word: 'ALPHA', dir:  1, mode: 'ABS', val: 6  },
     { word: 'BRAVO', dir: -1, mode: 'ABS', val: 18 },
     { word: 'DELTA', dir:  1, mode: 'ABS', val: 12 },
@@ -487,7 +487,7 @@
   BombSim.SIMON_GLYPHS = SIMON_GLYPHS;
   BombSim.NATO_PHRASES = NATO_PHRASES;
   BombSim.NATO_WORD_NAMES = NATO_WORD_NAMES;
-  BombSim.SAFE_WORDS_EASY = SAFE_WORDS_EASY;
+  BombSim.SAFE_WORDS_TUTORIAL = SAFE_WORDS_TUTORIAL;
   BombSim.SAFE_WORDS_HOMOPHONE = SAFE_WORDS_HOMOPHONE;
   BombSim.MORSE_GRID_WORDS = MORSE_GRID_WORDS;
   BombSim.MORSE_COLORS = MORSE_COLORS;

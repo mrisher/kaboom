@@ -1,6 +1,6 @@
 // ============================================================================
 // sim/core/game_engine.js — Master Sequential 5-Stage Bomb Engine
-// Configurable via DIFFICULTY_PROFILES (EASY / NORMAL / HARD).
+// Configurable via DIFFICULTY_PROFILES (TUTORIAL / NORMAL / HARD).
 // ============================================================================
 (function (root) {
   'use strict';
