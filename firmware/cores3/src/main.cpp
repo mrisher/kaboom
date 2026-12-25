@@ -322,11 +322,15 @@ void setup() {
     Serial.println("[BOOT] Lid closed - waiting for lid to open (reed release)...");
     uint8_t openStreak = 0;
     while (openStreak < 3) {
+      handleSerialDebug();
+      if (diagMode || camDiagMode) break;
       delay(25);
       if (!hal.isLidClosed()) openStreak++;
       else openStreak = 0;
     }
-    Serial.println("[BOOT] Lid opened - starting boot screen & authorization.");
+    if (!diagMode && !camDiagMode) {
+      Serial.println("[BOOT] Lid opened - starting boot screen & authorization.");
+    }
   }
 
   // Post-boot Difficulty & DIAG selector (3.0s countdown, defaults to EASY if untouched)
@@ -360,12 +364,16 @@ void setup() {
     M5.Display.drawRect(24, 196, 272, 14, 0x3DFF);
   };
 
-  drawBootScreen(selectedDiff);
+  if (!diagMode && !camDiagMode) {
+    drawBootScreen(selectedDiff);
+  }
 
   uint32_t bootWinStart = millis();
   uint32_t bootWinMs = 3000;
   bool prevBootTouch = false;
-  while ((millis() - bootWinStart) < bootWinMs) {
+  while (!diagMode && !camDiagMode && (millis() - bootWinStart) < bootWinMs) {
+    handleSerialDebug();
+    if (diagMode || camDiagMode) break;
     M5.update();
     const auto td = M5.Touch.getDetail();
     const bool touched = td.isPressed();
@@ -402,12 +410,13 @@ void setup() {
   }
 
   // Run live-camera biometric unlock gate (fast ring anim, turn dial to digit 0-9, press matching Simon button)
-  if (!diagMode) {
+  if (!diagMode && !camDiagMode) {
     hal.setSimonButtonLeds(true, true, true);
     camDiag.runIntroUnlock(
       []() -> int { return hal.pollSimonButtonEdge(); },
       []() -> int { return hal.pollEncoderDelta(); },
-      [](const float r[24]) { hal.setRing24(r); });
+      [](const float r[24]) { hal.setRing24(r); },
+      []() -> bool { handleSerialDebug(); return diagMode || camDiagMode; });
     hal.setSimonButtonLeds(false, false, false);
   }
 

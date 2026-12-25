@@ -18,7 +18,8 @@ public:
   // Blocking intro/unlock gate: live camera + reticle + fast ring anim + digit 0-9 -> turn dial & press matching Simon button (0=R,1=Y,2=B).
   bool runIntroUnlock(int (*pollSimonBtnFn)(),
                       int (*pollEncoderDeltaFn)() = nullptr,
-                      void (*setRingFn)(const float ring[24]) = nullptr);
+                      void (*setRingFn)(const float ring[24]) = nullptr,
+                      bool (*pollAbortFn)() = nullptr);
 
   bool isActive() const { return active; }
   void toggleMirror();

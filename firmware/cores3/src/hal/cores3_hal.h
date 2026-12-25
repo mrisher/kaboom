@@ -115,7 +115,7 @@ private:
   uint8_t drvLraPeriod = 48; // Faceplate-mounted LRA peak resonance (PER=48, 211.6 Hz)
   uint32_t drvRtpStopMs = 0; // Non-blocking stop deadline for Open-Loop STRIKE RTP pulse
 
-  U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled{ U8G2_R2, U8X8_PIN_NONE, PIN_PORTA_SCL, PIN_PORTA_SDA };
+  U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled{ U8G2_R0, U8X8_PIN_NONE, PIN_PORTA_SCL, PIN_PORTA_SDA };
   CRGB leds[15] = {};
 
   // IMU gyro + upright-tilt calibration + fast-attack agitation filter + haptic blanking

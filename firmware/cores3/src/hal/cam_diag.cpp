@@ -570,7 +570,8 @@ bool CamDiag::tick(uint32_t dtMs) {
 
 bool CamDiag::runIntroUnlock(int (*pollSimonBtnFn)(),
                              int (*pollEncoderDeltaFn)(),
-                             void (*setRing24Fn)(const float ring[24])) {
+                             void (*setRing24Fn)(const float ring[24]),
+                             bool (*pollAbortFn)()) {
   introMode = true;
   pollBtnFn = pollSimonBtnFn;
   pollEncFn = pollEncoderDeltaFn;
@@ -587,7 +588,13 @@ bool CamDiag::runIntroUnlock(int (*pollSimonBtnFn)(),
     return false;
   }
   uint32_t lastMs = millis();
+  bool aborted = false;
   while (active) {
+    if (pollAbortFn && pollAbortFn()) {
+      aborted = true;
+      end();
+      break;
+    }
     const uint32_t now = millis();
     uint32_t dt = now - lastMs;
     if (dt >= 20) {
@@ -602,7 +609,7 @@ bool CamDiag::runIntroUnlock(int (*pollSimonBtnFn)(),
   pollBtnFn = nullptr;
   pollEncFn = nullptr;
   setRingFn = nullptr;
-  return true;
+  return !aborted;
 }
 
 } // namespace bomb
