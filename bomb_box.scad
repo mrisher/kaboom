@@ -6,7 +6,7 @@
 
 /* [Render Mode] */
 // Choose what to render/export
-part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, power_plunger, bottom_oled_dryfit, bottom_oled_bay_dryfit, bottom_oled_dryfit_compare, clock_dryfit, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay, simon_dryfit]
+part = "assembly"; // [assembly, faceplate_multicolor, top_faceplate, faceplate_inlays, faceplate_print_base, faceplate_print_inlay, bottom_box, power_plunger, bottom_oled_dryfit, bottom_oled_bay_dryfit, bottom_oled_dryfit_compare, clock_dryfit, lid, lid_print, lid_deboss_test, lid_deboss_test_base, lid_deboss_test_pattern, rotary_knob, knob_and_pins, hinge_pins, diffuser_inserts, hardware_clips, dial_spacer, din_base_mount_plate, mini_fit_test, 2d_fit_check, faceplate_dryfit_0.6mm, logo_test_preview, logo_test_base, logo_test_inlay, font_test_preview, font_test_base, font_test_inlay, mini_font_base, mini_font_inlay, simon_dryfit]
 // Show floating part names & ghost modules in F5 Preview (never exported to STL)
 show_annotations = true;
 // Lid mechanism: "hinged_m3" (3D-printed rear knuckles + 2x M3x30 screws) or "lift_off" (removable cover)
@@ -1088,6 +1088,12 @@ module bottom_box() {
                     grove_40x20_mount(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, peg_d = bottom_oled_peg_d, side_post_clip_y = bottom_oled_post_clip_y, skip_north_post = bottom_oled_skip_north_post);
                     grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.2, skip_north_post = bottom_oled_skip_north_post);
                 }
+
+    // Internal Grove Hub / EXT.IO2 / DRV2605L Floor Standoffs (restored; clear of bottom OLED!)
+    for (i = [0 : 3]) {
+        translate([-66 + i * 44, -46, floor_t + 5])
+            grove_standoffs(20, 0, 5.2);
+    }
 }
 
 // ============================================================================
@@ -1261,11 +1267,11 @@ module rotary_knob(print_orientation = false) {
 // length (10x stronger than vertical pins!) — fits 28.8 mm hinge stack!
 // ============================================================================
 module single_hinge_pin() {
-    pin_d = 3.05;
+    pin_d = 2.65; // Reduced from 3.05 -> free-pivoting inside horizontal Ø3.3 mm FDM bores
     pin_l = 31.2; // Clears 28.8 mm knuckle stack + 2.4 mm for press-fit keeper cap
     head_d = 6.4;
     head_t = 2.2;
-    flat_cut = 0.25;
+    flat_cut = 0.20;
 
     // Orient along +X, flat bottom resting cleanly on Z = 0
     intersection() {
@@ -1293,7 +1299,7 @@ module single_hinge_cap() {
     difference() {
         cylinder(h = 3.0, d = 6.4, $fn = 32);
         translate([0, 0, 0.9])
-            cylinder(h = 2.3, d = 3.05, $fn = 32);
+            cylinder(h = 2.3, d = 2.65, $fn = 32);
     }
 }
 
@@ -1358,6 +1364,14 @@ module knob_and_pins() {
     translate([22, 18, 0])  single_hinge_cap();
     translate([22, 28, 0])  single_hinge_cap();
     translate([0, -40, 0])  lid_deboss_test();
+}
+
+module hinge_pins() {
+    // Standalone 2x horizontal hinge pins (Ø2.65 mm) + 2x keeper caps (~5 min print)
+    translate([-16,  5, 0]) single_hinge_pin();
+    translate([-16, -5, 0]) single_hinge_pin();
+    translate([ 22,  5, 0]) single_hinge_cap();
+    translate([ 22, -5, 0]) single_hinge_cap();
 }
 
 // ============================================================================
@@ -1871,6 +1885,8 @@ if (part == "assembly") {
 } else if (part == "knob_and_pins") {
     // Rotary knob + 2x horizontal hinge pins + 2x keeper caps (all flat on Z=0)
     knob_and_pins();
+} else if (part == "hinge_pins") {
+    hinge_pins();
 } else if (part == "diffuser_inserts") {
     diffuser_inserts();
 } else if (part == "hardware_clips") {
