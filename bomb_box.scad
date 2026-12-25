@@ -98,7 +98,7 @@ cores3_btnpwr_z = box_h - cores3_btnpwr_z_from_top;
 // BtnPWR calibration: same ruler reads 58 mm for the slot at model 61 mm -> -3 mm bias -> 78 mm -> Y = +8
 //   -> 15 mm wide slot centered +9 (span 1.5..16.5, clears internal plunger guide boss at 18.8..31.2!)
 cores3_usb_y = 9.0;           // Slot center Y (user-measured cable middle 75 mm from rear edge, calibrated)
-cores3_usb_z = box_h - 12.0;  // 38.0: 12 mm below CoreS3 front glass (fully below lid seam at 45.5 — no lid notch needed!)
+cores3_usb_z = box_h - 9.5;   // 40.5: top at Z=44.0, flush w/ BtnPWR top & CoreS3 cradle skirt bottom (1.5 mm below lid seam at 45.5!)
 
 // Blue Simon cable now routes INSIDE the box (26° rotated board: plug exits up-right at
 // PCB level, cable drops after the ~10 mm overmold, ~3.5 mm clear of the right wall).
@@ -110,11 +110,13 @@ bottom_oled_pos = [68, 56];          // Rear-right corner PCB center (clear of c
 bottom_oled_grove_dir = -1;          // -1 = Grove connector on -X (left, toward center I2C hubs)
 bottom_oled_spacer_h = 2.0;          // Standoff height above OLED bay floor (matches ~2 mm OLED glass height)
 bottom_oled_floor_t = 1.0;           // Thinned local bay floor (5 layers @ 0.20 mm) so glass starts at Z = 1.0 mm!
-bottom_oled_win_offset = [-4.5, 0.0]; // Measured: 3 mm from Grove end (-20 -> -17) to 12 mm from other end (+20 -> +8) = 25 mm span, center -4.5 mm
+bottom_oled_win_offset = [-4.5, 1.0]; // X: -4.5 (Grove-side glass); Y: +1.0 -> -5.5 (cropped 1 mm south) to +7.5 (+1.5 mm north)
 bottom_oled_win_w = 22.6;            // Option A: active-area window (21.74 mm lit pixels + margin)
-bottom_oled_win_h = 12.0;            // Option A: active-area window (11.18 mm lit pixels + margin; hides ribbon!)
+bottom_oled_win_h = 13.0;            // 12.5 + 1.5 north - 1.0 south = 13.0 mm
 bottom_oled_peg_d = 4.13;            // Side registration peg dia -> 20.0 - 4.13 = 15.87 mm inner gap (measured!)
-bottom_oled_post_clip_y = 8.5;       // Clip inward face of Grove-side M2 posts at |Y| >= 8.5 mm to clear OLED glass edge
+bottom_oled_post_clip_y = 8.5;       // Clip inward face of south Grove-side M2 post at Y = -8.5 mm to clear OLED glass edge
+bottom_oled_skip_north_post = true;  // Remove north Grove-side M2 post completely (overlaps OLED screen/ribbon!)
+bottom_oled_mount_rot = -0.8;        // CW in top-down CAD (= +0.8° CCW viewed from exterior bottom face): drops ext-NW (+X,+Y) ~0.28 mm south
 
 // Front-Center Reed Switch Position (101020038, 20x20 mm PCB mounted flush to faceplate underside!)
 // X = +6.0 clears Morse LED (-5.3) by 1.3 mm & places horizontal CT10 capsule at Y = -77.7 (0.2 mm from lid magnet lobe at -77.5!)
@@ -163,18 +165,21 @@ module grove_standoffs(pitch_x, pitch_y, h = 6) {
     }
 }
 
-module grove_40x20_mount(spacer_h = 1.5, grove_dir = 1, peg_d = 4.6, side_post_clip_y = 0) {
+module grove_40x20_mount(spacer_h = 1.5, grove_dir = 1, peg_d = 4.6, side_post_clip_y = 0, skip_north_post = false) {
     // Verified 6-point Seeed 40x20 mm Grove PCB mount (Simon LED buttons & DRV2605L Haptic):
     //   grove_dir = +1: Grove end at +20 mm, far end at -20 mm
     //   grove_dir = -1: Grove end at -20 mm, far end at +20 mm
     //   3x hollow M2 screw posts (pilot holes subtracted in top_faceplate): [grove_dir*10, ±10] & [-grove_dir*20, 0]
     //   3x half-circle registration pegs: [-grove_dir*10, ±10] & [grove_dir*20, 0] (inward half-round)
     //   peg_d: registration peg diameter (default 4.6 mm -> 15.40 mm gap; OLED uses 4.13 mm -> 15.87 mm gap)
-    //   side_post_clip_y: if > 0, clips inward face of the two side M2 posts at |Y| = side_post_clip_y
-    side_pts = [
-        [ grove_dir * 10.0,  10.0],
-        [ grove_dir * 10.0, -10.0]
-    ];
+    //   side_post_clip_y: if > 0, clips inward face of the side M2 posts at |Y| = side_post_clip_y
+    //   skip_north_post: if true, omits the +Y (north) Grove-side M2 post
+    side_pts = skip_north_post
+        ? [[grove_dir * 10.0, -10.0]]
+        : [
+            [grove_dir * 10.0,  10.0],
+            [grove_dir * 10.0, -10.0]
+        ];
     far_pt = [-grove_dir * 20.0, 0.0];
     if (spacer_h > 0) {
         for (p = side_pts) {
@@ -208,13 +213,18 @@ module grove_40x20_mount(spacer_h = 1.5, grove_dir = 1, peg_d = 4.6, side_post_c
     }
 }
 
-module grove_40x20_pilots(spacer_h = 1.5, grove_dir = 1, blind_in_plate = 1.5) {
+module grove_40x20_pilots(spacer_h = 1.5, grove_dir = 1, blind_in_plate = 1.5, skip_north_post = false) {
     // Subtracted inside top_faceplate() difference() so Ø1.9 mm M2 pilot bores cleanly into both post & faceplate
-    pin_pts = [
-        [ grove_dir * 10.0,  10.0],
-        [ grove_dir * 10.0, -10.0],
-        [-grove_dir * 20.0,   0.0]
-    ];
+    pin_pts = skip_north_post
+        ? [
+            [ grove_dir * 10.0, -10.0],
+            [-grove_dir * 20.0,   0.0]
+        ]
+        : [
+            [ grove_dir * 10.0,  10.0],
+            [ grove_dir * 10.0, -10.0],
+            [-grove_dir * 20.0,   0.0]
+        ];
     for (p = pin_pts) {
         translate([p[0], p[1], -(spacer_h + 0.2)])
             cylinder(h = spacer_h + blind_in_plate + 0.2, d = 1.9, $fn = 24);
@@ -1018,8 +1028,9 @@ module bottom_box() {
 
         // Bottom OLED standard 40x20 Grove PCB M2 pilot holes (stop at Z = 1.0 mm bay floor -> 1.0 mm solid skin!)
         translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
-            mirror([0, 0, 1])
-                grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.0);
+            rotate([0, 0, bottom_oled_mount_rot])
+                mirror([0, 0, 1])
+                    grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.0, skip_north_post = bottom_oled_skip_north_post);
     }
 
     // Internal CoreS3 BtnPWR plunger guide boss (10 mm deep, 45° self-supporting gusset underneath — zero supports!)
@@ -1039,12 +1050,18 @@ module bottom_box() {
         }
     }
 
-    // 4x Corner M3 Screw Bosses (flush with box_h)
+    // 4x Corner M3 Screw Bosses (top-anchored brackets w/ 45° support-free gusset into walls, flush with box_h)
     for (sx = [-1, 1], sy = [-1, 1]) {
-        translate([sx * boss_x, sy * boss_y, floor_t - 0.2])
+        translate([sx * boss_x, sy * boss_y, 0])
             difference() {
-                cylinder(h = box_h - floor_t + 0.1, d = 8.4);
-                translate([0, 0, box_h - floor_t - 15]) cylinder(h = 16, d = 2.8);
+                hull() {
+                    translate([0, 0, box_h - 17.0])
+                        cylinder(h = 16.9, d = 8.4);
+                    translate([sx * 4.0, sy * 4.0, box_h - 28.0])
+                        cylinder(h = 1.0, d = 2.0);
+                }
+                translate([0, 0, box_h - 15.0])
+                    cylinder(h = 16.0, d = 2.8);
             }
     }
 
@@ -1062,14 +1079,15 @@ module bottom_box() {
         }
     }
 
-    // Bottom OLED standard 40x20 mm Grove PCB mount (no cage! 3x M2 posts + 3x Ø4.13 mm registration pegs -> 15.87 mm gap)
+    // Bottom OLED standard 40x20 mm Grove PCB mount (no cage! 2x M2 posts — north removed — + 3x Ø4.13 mm registration pegs -> 15.87 mm gap)
     // Own difference() after cavity cut so posts rise cleanly from bay floor Z=1.0 AND pilots drill 2.0 mm deep (to Z=1.0)!
     translate([bottom_oled_pos[0], bottom_oled_pos[1], bottom_oled_floor_t])
-        mirror([0, 0, 1])
-            difference() {
-                grove_40x20_mount(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, peg_d = bottom_oled_peg_d, side_post_clip_y = bottom_oled_post_clip_y);
-                grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.2);
-            }
+        rotate([0, 0, bottom_oled_mount_rot])
+            mirror([0, 0, 1])
+                difference() {
+                    grove_40x20_mount(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, peg_d = bottom_oled_peg_d, side_post_clip_y = bottom_oled_post_clip_y, skip_north_post = bottom_oled_skip_north_post);
+                    grove_40x20_pilots(spacer_h = bottom_oled_spacer_h, grove_dir = bottom_oled_grove_dir, blind_in_plate = 0.2, skip_north_post = bottom_oled_skip_north_post);
+                }
 }
 
 // ============================================================================
