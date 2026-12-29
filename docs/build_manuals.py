@@ -189,6 +189,12 @@ CSS = """
     padding: 1.4px 4px;
     font-size: 7.9pt;
   }
+  table.morse-tight td, table.morse-tight th {
+    padding: 0.8px 3px;
+    font-size: 7.3pt;
+    line-height: 1.15;
+  }
+  table.morse-tight { margin: 2px 0 3px; }
 
   .keymap {
     border-collapse: collapse;
@@ -232,22 +238,22 @@ CSS = """
   .keymap-dual thead td { background: #f3f4f6; }
   .keymap th, .keymap td { white-space: nowrap; }
 
-  .spec-table td { padding: 4px 7px; font-size: 8.8pt; }
+  .spec-table td { padding: 2.5px 6px; font-size: 8.5pt; }
   .wave-svg { display: inline-block; vertical-align: middle; }
   .glyph-svg { display: block; margin: 0 auto; }
 
   .morse-ref {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 2.5px;
+    gap: 2px;
     font-family: "Menlo", monospace;
-    font-size: 7.8pt;
-    margin-top: 3px;
-    margin-bottom: 6px;
+    font-size: 7.4pt;
+    margin-top: 2px;
+    margin-bottom: 4px;
   }
   .morse-ref div {
     border: 1px solid #bbb;
-    padding: 2px 4px;
+    padding: 1px 3px;
     text-align: center;
     background: #f9fafb;
   }
@@ -421,25 +427,56 @@ MORSE_ROWS = [
     ("···· &nbsp; −−− &nbsp; −",   "HOT", "H", "····"),
     ("·−· &nbsp; ··− &nbsp; −·",   "RUN", "U", "··−"),
     ("··· &nbsp; · &nbsp; −",      "SET", "T", "−"),
+    ("−··· &nbsp; ·− &nbsp; −",    "BAT", "",  ""),
+    ("−··· &nbsp; ··− &nbsp; ···", "BUS", "",  ""),
+    ("−··· &nbsp; ·− &nbsp; −··",  "BAD", "",  ""),
+    ("··· &nbsp; ··− &nbsp; −·",   "SUN", "",  ""),
+    ("··· &nbsp; · &nbsp; ·−",     "SEA", "",  ""),
+    ("·− &nbsp; −· &nbsp; −",      "ANT", "",  ""),
+    ("·− &nbsp; ·−· &nbsp; −·−·",  "ARC", "",  ""),
+    ("−·− &nbsp; ·· &nbsp; −",     "KIT", "",  ""),
+    ("·−−· &nbsp; · &nbsp; −·",    "PEN", "",  ""),
+    ("·−−· &nbsp; −−− &nbsp; −",   "POT", "",  ""),
+    ("·−−· &nbsp; ·· &nbsp; ·",    "PIE", "",  ""),
+    ("·−· &nbsp; ·− &nbsp; ·−−",   "RAW", "",  ""),
+    ("·−· &nbsp; ··− &nbsp; −−·",  "RUG", "",  ""),
+    ("···· &nbsp; ·− &nbsp; −",    "HAT", "",  ""),
+    ("···· &nbsp; ·· &nbsp; −",    "HIT", "",  ""),
 ]
 
 NATO_PHRASES = [
     ("ALPHA &ndash; DELTA &ndash; ECHO",      "4821"),
+    ("ALPHA &ndash; DELTA &ndash; NOVEMBER",  "9146"),
     ("ALPHA &ndash; SIERRA &ndash; TANGO",    "7309"),
     ("ALPHA &ndash; SIERRA &ndash; VICTOR",   "1954"),
     ("BRAVO &ndash; KILO &ndash; TANGO",      "6042"),
     ("BRAVO &ndash; KILO &ndash; ZULU",       "2718"),
+    ("BRAVO &ndash; MIKE &ndash; ROMEO",      "5283"),
     ("CHARLIE &ndash; HOTEL &ndash; OSCAR",   "8530"),
+    ("CHARLIE &ndash; HOTEL &ndash; WHISKEY", "3672"),
     ("CHARLIE &ndash; MIKE &ndash; ROMEO",    "3196"),
+    ("DELTA &ndash; ECHO &ndash; LIMA",       "7054"),
     ("DELTA &ndash; ECHO &ndash; UNIFORM",    "5407"),
+    ("DELTA &ndash; GOLF &ndash; KILO",       "1429"),
     ("FOXTROT &ndash; GOLF &ndash; LIMA",     "9263"),
+    ("FOXTROT &ndash; GOLF &ndash; MIKE",     "4738"),
     ("FOXTROT &ndash; HOTEL &ndash; WHISKEY", "0685"),
     ("INDIA &ndash; JULIET &ndash; KILO",     "3849"),
+    ("INDIA &ndash; JULIET &ndash; PAPA",     "6512"),
+    ("INDIA &ndash; NOVEMBER &ndash; SIERRA", "0924"),
     ("LIMA &ndash; MIKE &ndash; NOVEMBER",    "7120"),
+    ("LIMA &ndash; MIKE &ndash; QUEBEC",      "2847"),
+    ("LIMA &ndash; PAPA &ndash; TANGO",       "8395"),
     ("OSCAR &ndash; PAPA &ndash; QUEBEC",     "4591"),
+    ("OSCAR &ndash; PAPA &ndash; SIERRA",     "1260"),
     ("ROMEO &ndash; SIERRA &ndash; UNIFORM",  "6374"),
+    ("ROMEO &ndash; SIERRA &ndash; WHISKEY",  "9081"),
+    ("ROMEO &ndash; TANGO &ndash; VICTOR",    "5713"),
     ("VICTOR &ndash; WHISKEY &ndash; X-RAY",  "8015"),
+    ("VICTOR &ndash; WHISKEY &ndash; ZULU",   "3406"),
     ("YANKEE &ndash; ZULU &ndash; ALPHA",     "2468"),
+    ("YANKEE &ndash; ZULU &ndash; FOXTROT",   "7952"),
+    ("YANKEE &ndash; ZULU &ndash; NOVEMBER",  "0317"),
 ]
 
 NATO_PHONETIC_REF = [
@@ -904,46 +941,65 @@ def render_morse_section(ed):
         extra_box = ""
         rows = "\n".join(
             f"<tr><td><code>{easy_pat}</code></td><td><b>{easy_ltr}</b></td><td><b>{word}</b></td></tr>"
-            for _pat, word, easy_ltr, easy_pat in MORSE_ROWS
+            for _pat, word, easy_ltr, easy_pat in MORSE_ROWS[:9]
         )
         table_head = "<tr><th>Beacon Letter</th><th>Letter</th><th>Tell Your Partner</th></tr>"
+        table_cls = ""
     elif ed["morse_mode"] == "NORMAL":
         instr = (
-            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a <b>3-letter Morse word</b> over and over "
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words (drawn from the 24 words below) and the domed Signal Beacon light blinks a <b>3-letter Morse word</b> over and over "
             f"(a long dark pause separates each repeat). A <b>short blink = DOT <code>·</code></b>, a <b>long blink (about {ed['morse_dash_ms']} ms) = DASH <code>−</code></b>. "
             f"Decode the word with the chart below and tell your partner the matching <b>Word</b>. "
             f"They find it in the 3&times;3 grid and tap the dot/dash code printed <i>under that word on the screen</i> on the big square <b>Transponder Key</b> "
             f"(quick tap = dot, hold &ge; {ed['morse_dash_ms']} ms = dash, pause briefly when finished)."
         )
         extra_box = ""
-        rows = "\n".join(
-            f"<tr><td><code>{pat}</code></td><td><b>{word}</b></td></tr>"
-            for pat, word, _easy_ltr, _easy_pat in MORSE_ROWS
+        rows_list = []
+        for i in range(12):
+            l = MORSE_ROWS[i]
+            r = MORSE_ROWS[i + 12]
+            rows_list.append(
+                f"<tr><td><code>{l[0]}</code></td><td><b>{l[1]}</b></td>"
+                f"<td style='border-left:2px solid #111'><code>{r[0]}</code></td><td><b>{r[1]}</b></td></tr>"
+            )
+        rows = "\n".join(rows_list)
+        table_head = (
+            "<tr><th>What the Beacon Blinks</th><th>Word</th>"
+            "<th style='border-left:2px solid #111'>What the Beacon Blinks</th><th>Word</th></tr>"
         )
-        table_head = "<tr><th>What the Beacon Blinks</th><th>Tell Your Partner</th></tr>"
+        table_cls = ' class="compact"'
     else:
         instr = (
-            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words and the domed Signal Beacon light blinks a <b>3-letter Morse word in color</b>, over and over "
+            f"<i>When it starts:</i> the screen shows a 3&times;3 grid of words (drawn from the 24 words below) and the domed Signal Beacon light blinks a <b>3-letter Morse word in color</b>, over and over "
             f"(a long dark pause separates each repeat). Tap your answer on the big square <b>Transponder Key</b> "
             f"(quick tap = DOT <code>·</code> &middot; hold &ge; {ed['morse_dash_ms']} ms = DASH <code>−</code>)."
         )
         extra_box = """
-  <div class="callout-red">
+  <div class="callout-red" style="padding:3.5px 8px;margin:3px 0 4px;font-size:8.1pt">
     <b class="tag">Beacon Color Offset:</b> Decode the 3-letter beacon word, find it in the 3&times;3 grid, then <b>move one cell in the direction of the beacon's color</b> (you cannot wrap around the edges):
     <b>AMBER = UP</b> &middot; <b>GREEN = DOWN</b> &middot; <b>CYAN = LEFT</b> &middot; <b>RED = RIGHT</b>. Tap the dot/dash code printed <i>under the cell you land on</i>!
   </div>
         """
-        rows = "\n".join(
-            f"<tr><td><code>{pat}</code></td><td><b>{word}</b></td></tr>"
-            for pat, word, _easy_ltr, _easy_pat in MORSE_ROWS
+        rows_list = []
+        for i in range(12):
+            l = MORSE_ROWS[i]
+            r = MORSE_ROWS[i + 12]
+            rows_list.append(
+                f"<tr><td><code>{l[0]}</code></td><td><b>{l[1]}</b></td>"
+                f"<td style='border-left:2px solid #111'><code>{r[0]}</code></td><td><b>{r[1]}</b></td></tr>"
+            )
+        rows = "\n".join(rows_list)
+        table_head = (
+            "<tr><th>What the Beacon Blinks</th><th>Word</th>"
+            "<th style='border-left:2px solid #111'>What the Beacon Blinks</th><th>Word</th></tr>"
         )
-        table_head = "<tr><th>What the Beacon Blinks</th><th>Decoded Word</th></tr>"
+        table_cls = ' class="morse-tight"'
 
     return f"""
   <h2>The Blinking-Light Code Puzzle &mdash; Radio Signal Transceiver (Morse)</h2>
   <p>{instr}</p>
   {extra_box}
-  <table>
+  <table{table_cls}>
     <thead>
       {table_head}
     </thead>
@@ -969,7 +1025,7 @@ def render_stroop_section(ed):
     errata = ""
     if ed["stroop_hard_errata"]:
         errata = """
-  <div class="callout-red">
+  <div class="callout-red" style="padding:3.5px 8px;margin:4px 0 2px;font-size:8.1pt">
     <b class="tag">High-Threat Bulletin (PAR):</b> If the tag <b><code>PAR</code></b> is lit on the Underside Data Plate, swap the slot positions left-to-right (<code>Slot 1 &harr; Slot 4</code>, <code>Slot 2 &harr; Slot 3</code>) &mdash; the color-box rules stay the same. A wrong key press sends the sequence all the way back to Round 1!
   </div>
         """
@@ -1182,11 +1238,14 @@ def render_hiero_page(ed):
         10: ("hiero_10_jar.png",    "JAR"),
         11: ("hiero_11_cobra.png",  "COBRA"),
     }
+    show_labels = (ed["key"] == "TUTORIAL")
     def img_tag(gid):
         fn, label = files[gid]
         with open(os.path.join(hiero_dir, fn), "rb") as f:
             b64 = base64.b64encode(f.read()).decode("ascii")
-        return f'<img src="data:image/png;base64,{b64}" width="32" height="32" style="vertical-align:middle"/> <span>{label}</span>'
+        if show_labels:
+            return f'<img src="data:image/png;base64,{b64}" width="32" height="32" style="vertical-align:middle"/> <span>{label}</span>'
+        return f'<img src="data:image/png;base64,{b64}" width="34" height="34" style="vertical-align:middle"/>'
 
     sets = [
         ("SUN",    [0, 4,  6, 10], [2, 3, 1, 0], [3, 2, 0, 1]),
@@ -1194,20 +1253,21 @@ def render_hiero_page(ed):
         ("TEMPLE", [3, 5,  8,  9], [3, 2, 1, 0], [1, 3, 0, 2]),
     ]
     tables_html = []
+    cell_cls = "left" if show_labels else ""
     for name, glyphs, map_a, map_b in sets:
         if ed["hiero_ser_map"]:
             hdr = "<tr><th>Flashes</th><th>Column A (Default)</th><th>Column B (SER)</th></tr>"
             body = "".join(
-                f"<tr><td class='left'>{img_tag(glyphs[i])}</td>"
-                f"<td class='left'>{img_tag(glyphs[map_a[i]])}</td>"
-                f"<td class='left'>{img_tag(glyphs[map_b[i]])}</td></tr>"
+                f"<tr><td class='{cell_cls}'>{img_tag(glyphs[i])}</td>"
+                f"<td class='{cell_cls}'>{img_tag(glyphs[map_a[i]])}</td>"
+                f"<td class='{cell_cls}'>{img_tag(glyphs[map_b[i]])}</td></tr>"
                 for i in range(4)
             )
         else:
             hdr = "<tr><th>Flashes</th><th>Tap This Symbol</th></tr>"
             body = "".join(
-                f"<tr><td class='left'>{img_tag(glyphs[i])}</td>"
-                f"<td class='left'>{img_tag(glyphs[map_a[i]])}</td></tr>"
+                f"<tr><td class='{cell_cls}'>{img_tag(glyphs[i])}</td>"
+                f"<td class='{cell_cls}'>{img_tag(glyphs[map_a[i]])}</td></tr>"
                 for i in range(4)
             )
         tables_html.append(
@@ -1253,9 +1313,10 @@ def render_voice_page(ed):
     if not ed["voice_enabled"]:
         return ""
     rows = []
-    for i in range(8):
+    half = len(NATO_PHRASES) // 2
+    for i in range(half):
         left = NATO_PHRASES[i]
-        right = NATO_PHRASES[i + 8]
+        right = NATO_PHRASES[i + half]
         rows.append(
             f"<tr>"
             f"<td class='left'><b><code>{left[0]}</code></b></td><td><b><code>{left[1]}</code></b></td>"
@@ -1289,7 +1350,7 @@ def render_voice_page(ed):
   {usb_callout}
 
   <h3>Alphabetical Numbers Station Dispatch Table</h3>
-  <table>
+  <table class="compact">
     <thead>
       <tr>
         <th class="left">3-Word Broadcast Phrase</th><th style="width:62px">Code</th>
@@ -1357,6 +1418,7 @@ def build_html(ed):
       <table class="spec-table">
         <tbody>
           <tr><td class="left"><b>Detonation Timer</b></td><td><code>{ed['clock']}</code></td></tr>
+          {'<tr><td class="left"><b>Puzzles to Clear</b></td><td><b>5 Random Modules</b></td></tr>' if ed['key'] == 'NORMAL' else ''}
           <tr><td class="left"><b>Fault Threshold</b></td><td><b>{ed['max_faults']} Faults</b></td></tr>
           <tr><td class="left"><b>Safe Handling Speed</b></td><td><b>{ed['nitro_speed']}</b></td></tr>
           <tr><td class="left"><b>Active Telemetry</b></td><td>Diagnostic Monitor</td></tr>

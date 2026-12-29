@@ -429,6 +429,50 @@ static void testDifficultyEnumsAndStroopVariants() {
   check(computeStroopExpected(bSym, false, false).slotIdx == 2, "STROOP Both symbol ink key -> Slot 3");
 }
 
+static void testUpdatesPoolsCountsAndAntiRepeat() {
+  std::printf("=== Suite 3d: NORMAL 5-Puzzle Cap, Expanded Pools & Anti-Repeat ===\n");
+  GameEngine eng;
+  eng.reset(0x22222222u, DifficultyId::NORMAL);
+  check(eng.stageCount == 5, "NORMAL caps puzzles per game to 5");
+
+  // Consecutive resets avoid repeating first stage, shortwave phrase, hiero set, or simon glyph
+  for (int i = 0; i < 20; ++i) {
+    const uint8_t prevFirst = static_cast<uint8_t>(eng.stageOrder[0]);
+    const uint8_t prevVoice = eng.config.voicePin.phraseIdx;
+    const uint8_t prevHiero = eng.config.hieroSetId;
+    const uint8_t prevGlyph = eng.config.simonGlyphId;
+    eng.reset(0x33333333u + static_cast<uint32_t>(i), DifficultyId::NORMAL);
+    check(eng.stageCount == 5, "NORMAL stays 5 puzzles across resets");
+    check(static_cast<uint8_t>(eng.stageOrder[0]) != prevFirst, "anti-repeat changes starting stage");
+    check(eng.config.voicePin.phraseIdx != prevVoice, "anti-repeat changes shortwave phrase");
+    check(eng.config.hieroSetId != prevHiero, "anti-repeat changes hieroglyph set");
+    check(eng.config.simonGlyphId != prevGlyph, "anti-repeat changes simon glyph");
+  }
+
+  // Verify expanded pools are actually reachable (Morse 24 words, NATO 32 phrases)
+  bool sawNewMorse = false;
+  bool sawNewVoice = false;
+  for (uint32_t s = 1; s <= 120; ++s) {
+    BombConfig c = generateBombConfig(s * 0x9e3779b9u, DifficultyId::NORMAL);
+    if (c.voicePin.phraseIdx >= 16) sawNewVoice = true;
+    for (int g = 0; g < 9; ++g) {
+      if (c.morse.grid[g].easyLetter == ' ') sawNewMorse = true;
+    }
+  }
+  check(sawNewMorse, "NORMAL draws from expanded 24-word Morse pool");
+  check(sawNewVoice, "NORMAL draws from expanded 32-phrase Shortwave pool");
+
+  // Verify TUTORIAL Morse stays on the original 9 unique single-letter words
+  bool tutorialClean = true;
+  for (uint32_t s = 1; s <= 50; ++s) {
+    BombConfig c = generateBombConfig(s * 0x85ebca6bu, DifficultyId::TUTORIAL);
+    for (int g = 0; g < 9; ++g) {
+      if (c.morse.grid[g].easyLetter == ' ') tutorialClean = false;
+    }
+  }
+  check(tutorialClean, "TUTORIAL Morse keeps original 9 unique single-letter words");
+}
+
 int main() {
   testInvariants300Seeds();
   runFullDefusal(0x10101010u, DifficultyId::TUTORIAL, "TUTORIAL");
@@ -437,6 +481,7 @@ int main() {
   testHardStrikeCapAndImu();
   testBootFaultWhenWiresPresent();
   testDifficultyEnumsAndStroopVariants();
+  testUpdatesPoolsCountsAndAntiRepeat();
 
   std::printf("\n=== Suite 4: Bit-Exact JS/C++ Parity Vectors ===\n");
   dumpParitySummary(0x10101010u, DifficultyId::TUTORIAL, "TUTORIAL");

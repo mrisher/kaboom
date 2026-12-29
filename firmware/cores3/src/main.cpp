@@ -26,6 +26,17 @@ static char adminKeyBuf[3] = { 0, 0, 0 };
 static uint32_t lastAdminKeyMs = 0;
 constexpr uint32_t ADMIN_KEY_TIMEOUT_MS = 4000;
 
+static uint32_t makeFreshSeed() {
+  uint32_t s = esp_random();
+  s ^= static_cast<uint32_t>(esp_timer_get_time());
+  s ^= static_cast<uint32_t>(micros()) * 0x9e3779b9u;
+  s ^= static_cast<uint32_t>(millis()) * 0x85ebca6bu;
+  s ^= s >> 16; s *= 0x85ebca6bu;
+  s ^= s >> 13; s *= 0xc2b2ae35u;
+  s ^= s >> 16;
+  return s ? s : 0x13579bdfu;
+}
+
 static bool checkKeypadAdminCode(char key, uint32_t nowMs, bool allowOnly911 = false) {
   if (key == 0) return false;
   if (lastAdminKeyMs != 0 && (nowMs - lastAdminKeyMs) > ADMIN_KEY_TIMEOUT_MS) {
@@ -59,7 +70,7 @@ static bool checkKeypadAdminCode(char key, uint32_t nowMs, bool allowOnly911 = f
   else if (is222) { newDiff = bomb::DifficultyId::NORMAL; msg = "DIFF: NORMAL"; toneHz = 880; }
   else if (is333) { newDiff = bomb::DifficultyId::HARD;   msg = "DIFF: HARD";   toneHz = 1100; }
 
-  engine.reset(esp_random(), newDiff);
+  engine.reset(makeFreshSeed(), newDiff);
   hal.forceDisplayRedraw();
   M5.Speaker.tone(toneHz, 90);
   M5.Display.fillScreen(0x0041);
@@ -134,7 +145,7 @@ static void handleSerialDebug() {
     if (camDiagMode) { camDiag.end(); camDiagMode = false; }
     diagMode = false;
     hal.flushKeypadQueue();
-    engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
+    engine.reset(makeFreshSeed(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
     Serial.println("[DIAG] Exited diagnostic mode -> normal bomb game resumed.");
   } else if (line == "SCAN") {
     hal.runI2cScan();
@@ -422,8 +433,8 @@ void setup() {
 
   // Discard any phantom keypad bytes queued in the C6 FIFO during boot/upload
   hal.flushKeypadQueue();
-  // Seed from ESP32 hardware TRNG (`esp_random()`) with the selected boot difficulty!
-  engine.reset(esp_random(), selectedDiff);
+  // Seed from ESP32 hardware TRNG mixed with boot/unlock timing jitter
+  engine.reset(makeFreshSeed(), selectedDiff);
   lastTickMs = millis();
 
   Serial.printf("[BOOT] VH96 Ready | Mode=%s | Model=%s | Diff=%s | Seed=0x%08X\n",
@@ -452,7 +463,7 @@ void loop() {
       if (camDiag.tick(pending)) {
         camDiagMode = false;
         hal.flushKeypadQueue();
-        engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
+        engine.reset(makeFreshSeed(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
         hal.forceDisplayRedraw();
         lastTickMs = millis();
         Serial.println("[CAMDIAG] Exited via screen button -> normal bomb game resumed.");
@@ -462,7 +473,7 @@ void loop() {
       if (hal.diagTick(pending)) {
         diagMode = false;
         hal.flushKeypadQueue();
-        engine.reset(esp_random(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
+        engine.reset(makeFreshSeed(), static_cast<bomb::DifficultyId>(engine.config.difficulty.id));
         lastTickMs = millis();
         Serial.println("[DIAG] Exited DIAG via touchscreen EXIT button -> normal bomb game resumed.");
       }

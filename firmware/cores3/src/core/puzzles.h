@@ -315,6 +315,14 @@ struct GameEngine {
   uint8_t stageCount = 0;
   uint8_t stageIdx = 0;
 
+  // Anti-repeat history across consecutive resets on the same device
+  bool    hasPrevGame      = false;
+  uint8_t prevFirstStage   = 255;
+  uint8_t prevVoiceIdx     = 255;
+  uint8_t prevHieroSetId   = 255;
+  uint8_t prevSimonGlyphId = 255;
+  uint32_t resetCount      = 0;
+
   void reset(uint32_t newSeed, DifficultyId newDiff);
   void jumpToStage(StageId targetStage);
   void tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs);

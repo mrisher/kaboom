@@ -26,6 +26,7 @@ struct DifficultyConfig {
   uint32_t    initialTimeMs     = 5u * 60u * 1000u;
   uint8_t     maxStrikes        = 5;
   float       strikeTimeMult    = 0.14f;
+  uint8_t     puzzlesPerGame    = 0;    // 0 = all available stages, >0 = random subset per bomb
 
   // Nitroglycerine Agitation Guard
   float       imuSafeRateDegS   = 18.0f;
@@ -120,6 +121,7 @@ constexpr DifficultyConfig makeDifficultyProfile(DifficultyId id) {
       c.initialTimeMs      = 5u * 60u * 1000u;
       c.maxStrikes         = 5;
       c.strikeTimeMult     = 0.14f;
+      c.puzzlesPerGame     = 5;
       c.imuSafeRateDegS    = 32.0f;
       c.imuHeatGainScale   = 4.0f;
       c.imuHeatDecayPerS   = 22.0f;
@@ -340,29 +342,47 @@ constexpr SimonGlyphDef SIMON_GLYPHS[56] = {
   { 55, "FLOWER_EMBLE", { 0, 2, 1 }, { 2, 0, 1 }, { 1, 0, 2 }, { 0, 2, 1 } },
 };
 
-// Optional Shortwave Numbers Station Table (16 alphabetical 3-word phrases -> 4-digit code)
+// Optional Shortwave Numbers Station Table (32 alphabetical 3-word phrases -> 4-digit code)
+// Grouped with shared 1st and 2nd words so the first word never uniquely reveals the code.
 struct NatoPhraseDef {
   char words[3];
   const char* code;
 };
 
-constexpr NatoPhraseDef NATO_PHRASES[16] = {
+constexpr uint8_t NATO_PHRASE_COUNT = 32;
+constexpr NatoPhraseDef NATO_PHRASES[NATO_PHRASE_COUNT] = {
   { { 'A','D','E' }, "4821" }, // Alpha - Delta - Echo
+  { { 'A','D','N' }, "9146" }, // Alpha - Delta - November
   { { 'A','S','T' }, "7309" }, // Alpha - Sierra - Tango
   { { 'A','S','V' }, "1954" }, // Alpha - Sierra - Victor
   { { 'B','K','T' }, "6042" }, // Bravo - Kilo - Tango
   { { 'B','K','Z' }, "2718" }, // Bravo - Kilo - Zulu
+  { { 'B','M','R' }, "5283" }, // Bravo - Mike - Romeo
   { { 'C','H','O' }, "8530" }, // Charlie - Hotel - Oscar
+  { { 'C','H','W' }, "3672" }, // Charlie - Hotel - Whiskey
   { { 'C','M','R' }, "3196" }, // Charlie - Mike - Romeo
+  { { 'D','E','L' }, "7054" }, // Delta - Echo - Lima
   { { 'D','E','U' }, "5407" }, // Delta - Echo - Uniform
+  { { 'D','G','K' }, "1429" }, // Delta - Golf - Kilo
   { { 'F','G','L' }, "9263" }, // Foxtrot - Golf - Lima
+  { { 'F','G','M' }, "4738" }, // Foxtrot - Golf - Mike
   { { 'F','H','W' }, "0685" }, // Foxtrot - Hotel - Whiskey
   { { 'I','J','K' }, "3849" }, // India - Juliet - Kilo
+  { { 'I','J','P' }, "6512" }, // India - Juliet - Papa
+  { { 'I','N','S' }, "0924" }, // India - November - Sierra
   { { 'L','M','N' }, "7120" }, // Lima - Mike - November
+  { { 'L','M','Q' }, "2847" }, // Lima - Mike - Quebec
+  { { 'L','P','T' }, "8395" }, // Lima - Papa - Tango
   { { 'O','P','Q' }, "4591" }, // Oscar - Papa - Quebec
+  { { 'O','P','S' }, "1260" }, // Oscar - Papa - Sierra
   { { 'R','S','U' }, "6374" }, // Romeo - Sierra - Uniform
+  { { 'R','S','W' }, "9081" }, // Romeo - Sierra - Whiskey
+  { { 'R','T','V' }, "5713" }, // Romeo - Tango - Victor
   { { 'V','W','X' }, "8015" }, // Victor - Whiskey - X-Ray
+  { { 'V','W','Z' }, "3406" }, // Victor - Whiskey - Zulu
   { { 'Y','Z','A' }, "2468" }, // Yankee - Zulu - Alpha
+  { { 'Y','Z','F' }, "7952" }, // Yankee - Zulu - Foxtrot
+  { { 'Y','Z','N' }, "0317" }, // Yankee - Zulu - November
 };
 
 struct SafeWordDef {
@@ -394,7 +414,9 @@ struct MorseWordDef {
   char        easyLetter; // Unique single-letter beacon for TUTORIAL mode
 };
 
-constexpr MorseWordDef MORSE_GRID_WORDS[9] = {
+constexpr uint8_t MORSE_WORD_COUNT = 24;
+constexpr MorseWordDef MORSE_GRID_WORDS[MORSE_WORD_COUNT] = {
+  // Original 9 (unique easyLetter values, used as the TUTORIAL pool)
   { "BOX", "AT", ".- -",     ".--",     'B' },
   { "SKY", "IN", ".. -.",    "..-.",    'S' },
   { "ARM", "ME", "-- .",     "--.",     'A' },
@@ -404,6 +426,22 @@ constexpr MorseWordDef MORSE_GRID_WORDS[9] = {
   { "HOT", "IT", ".. -",     "..-",     'H' },
   { "RUN", "GO", "--. ---",  "--.---",  'U' },
   { "SET", "HI", ".... ..",  "......",  'T' },
+  // 15 additional words with overlapping 1st and 2nd letters for NORMAL / HARD
+  { "BAT", "TE", "- .",      "-.",      ' ' },
+  { "BUS", "AD", ".- -..",   ".--..",   ' ' },
+  { "BAD", "MA", "-- .-",    "--.-",    ' ' },
+  { "SUN", "ET", ". -",      ".-",      ' ' },
+  { "SEA", "EN", ". -.",     ".-.",     ' ' },
+  { "ANT", "IS", ".. ...",   ".....",   ' ' },
+  { "ARC", "IN", ".. -.",    "..-.",    ' ' },
+  { "KIT", "ER", ". .-.",    "..-.",    ' ' },
+  { "PEN", "TO", "- ---",    "----",    ' ' },
+  { "POT", "ME", "-- .",     "--.",     ' ' },
+  { "PIE", "TA", "- .-",     "-.-",     ' ' },
+  { "RAW", "NE", "-. .",     "-..",     ' ' },
+  { "RUG", "ON", "--- -.",   "----.",   ' ' },
+  { "HAT", "NA", "-. .-",    "-..-",    ' ' },
+  { "HIT", "SE", "... .",    "....",    ' ' },
 };
 
 struct MorseColorDef {
@@ -511,11 +549,17 @@ constexpr HieroSetDef HIERO_SETS[3] = {
 };
 
 // ============================================================================
-// Deterministic 32-bit xorshift32 PRNG (bit-exact with sim/core/rng.js)
+// Avalanche-mixed 32-bit PRNG (eliminates correlated seeds & modulo bias)
 // ============================================================================
 struct XorShift32 {
   uint32_t state;
-  explicit XorShift32(uint32_t seed) : state(seed ? seed : 0x13579bdfu) {}
+  explicit XorShift32(uint32_t seed) {
+    uint32_t z = (seed ? seed : 0x13579bdfu) + 0x9e3779b9u;
+    z = (z ^ (z >> 16)) * 0x85ebca6bu;
+    z = (z ^ (z >> 13)) * 0xc2b2ae35u;
+    z = z ^ (z >> 16);
+    state = z ? z : 0x6d2b79f5u;
+  }
 
   uint32_t nextU32() {
     uint32_t x = state;
@@ -523,11 +567,18 @@ struct XorShift32 {
     x ^= (x >> 17);
     x ^= (x << 5);
     state = x;
-    return state;
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
   }
 
   uint32_t range(uint32_t minInc, uint32_t maxExc) {
-    return minInc + (nextU32() % (maxExc - minInc));
+    const uint32_t span = maxExc - minInc;
+    if (span <= 1u) return minInc;
+    return minInc + static_cast<uint32_t>((static_cast<uint64_t>(nextU32()) * span) >> 32);
   }
 };
 

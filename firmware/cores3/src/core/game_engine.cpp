@@ -18,10 +18,25 @@ void formatClock(uint32_t ms, char out[5]) {
 
 void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   difficultyId = newDiff;
-  config = generateBombConfig(newSeed ? newSeed : 1u, difficultyId);
+  uint32_t seedToUse = newSeed ? newSeed : 1u;
+  config = generateBombConfig(seedToUse, difficultyId);
+
+  // Avoid immediately repeating the previous game's Shortwave phrase, Cartouche set, or Simon glyph
+  if (hasPrevGame) {
+    for (uint8_t attempt = 0; attempt < 16; ++attempt) {
+      const bool dupVoice = config.voicePin.phraseIdx == prevVoiceIdx;
+      const bool dupHiero = config.hieroSetId == prevHieroSetId;
+      const bool dupSimon = config.simonGlyphId == prevSimonGlyphId;
+      if (!dupVoice && !dupHiero && !dupSimon) break;
+      seedToUse = (seedToUse ^ (0x9e3779b9u * (attempt + 1u + resetCount))) + 0x7f4a7c15u;
+      if (seedToUse == 0) seedToUse = 1u;
+      config = generateBombConfig(seedToUse, difficultyId);
+    }
+  }
   if (voiceOverrideSet) {
     config.voicePin.enabled = voiceOverrideVal;
   }
+  resetCount++;
 
   phase = GamePhase::ARMED_CLOSED;
   remainingMs = config.difficulty.initialTimeMs;
@@ -56,15 +71,32 @@ void GameEngine::reset(uint32_t newSeed, DifficultyId newDiff) {
   stageOrder[stageCount++] = StageId::HIERO_SIMON;
   if (config.voicePin.enabled) stageOrder[stageCount++] = StageId::VOICE_PIN;
 
-  XorShift32 orderRng(config.seed ^ 0xA5A51234u);
+  XorShift32 orderRng(config.seed ^ 0xA5A51234u ^ (resetCount * 0x517cc1b7u));
   for (int i = static_cast<int>(stageCount) - 1; i > 0; --i) {
     const int j = static_cast<int>(orderRng.range(0, static_cast<uint32_t>(i + 1)));
     StageId tmp = stageOrder[i];
     stageOrder[i] = stageOrder[j];
     stageOrder[j] = tmp;
   }
+  // Avoid starting back-to-back games with the same first stage
+  if (hasPrevGame && stageCount > 1 && static_cast<uint8_t>(stageOrder[0]) == prevFirstStage) {
+    const uint8_t swapIdx = static_cast<uint8_t>(orderRng.range(1, stageCount));
+    StageId tmp = stageOrder[0];
+    stageOrder[0] = stageOrder[swapIdx];
+    stageOrder[swapIdx] = tmp;
+  }
+  // Limit number of puzzles per bomb when configured (e.g., NORMAL = 5 puzzles)
+  if (config.difficulty.puzzlesPerGame > 0 && stageCount > config.difficulty.puzzlesPerGame) {
+    stageCount = config.difficulty.puzzlesPerGame;
+  }
   stageIdx = 0;
   stage = stageOrder[0];
+
+  hasPrevGame      = true;
+  prevFirstStage   = static_cast<uint8_t>(stageOrder[0]);
+  prevVoiceIdx     = config.voicePin.phraseIdx;
+  prevHieroSetId   = config.hieroSetId;
+  prevSimonGlyphId = config.simonGlyphId;
 }
 
 void GameEngine::jumpToStage(StageId targetStage) {
@@ -102,9 +134,9 @@ void GameEngine::tick(const BombInputs& inp, BombOutputs& out, uint32_t dtMs) {
   out.coreDisplay.difficulty = diff.id;
   out.coreDisplay.strikes = strikes;
 
-  // Lid Reed Switch Trigger (closing lid resets & advances seed!)
+  // Lid Reed Switch Trigger (closing lid resets & advances seed with timing jitter!)
   if (inp.lidClosed && !wasLidClosed) {
-    reset(config.seed + 0x9e3779b9u, difficultyId);
+    reset(config.seed ^ (elapsedMs * 0x85ebca6bu) ^ 0x9e3779b9u, difficultyId);
   }
 
   // --- ARMED_CLOSED ---

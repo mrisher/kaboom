@@ -116,8 +116,16 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   }
 
   // 6. Radio Signal Transceiver (Morse 3x3 Grid)
-  for (int i = 0; i < 9; ++i) cfg.morse.grid[i] = MORSE_GRID_WORDS[i];
-  shuffleArray(cfg.morse.grid, 9, rng);
+  // TUTORIAL keeps the original 9 unique single-letter words; NORMAL/HARD draw 9 from the full 24-word pool.
+  if (diff.id == 0) {
+    for (int i = 0; i < 9; ++i) cfg.morse.grid[i] = MORSE_GRID_WORDS[i];
+    shuffleArray(cfg.morse.grid, 9, rng);
+  } else {
+    MorseWordDef pool[MORSE_WORD_COUNT];
+    for (uint8_t i = 0; i < MORSE_WORD_COUNT; ++i) pool[i] = MORSE_GRID_WORDS[i];
+    shuffleArray(pool, MORSE_WORD_COUNT, rng);
+    for (int i = 0; i < 9; ++i) cfg.morse.grid[i] = pool[i];
+  }
   cfg.morse.beaconColor = MORSE_COLORS[rng.range(0, 4)];
 
   const uint8_t shiftDist = diff.morseUseColorOffset() ? 1 : 0;
@@ -176,7 +184,7 @@ BombConfig generateBombConfig(uint32_t seed, DifficultyId difficultyId) {
   }
 
   // 8. Optional Shortwave Numbers Station (3-Word NATO Phrase + Hidden Frequency -> 4-Digit Code)
-  const uint8_t phraseIdx = static_cast<uint8_t>(rng.range(0, 16));
+  const uint8_t phraseIdx = static_cast<uint8_t>(rng.range(0, NATO_PHRASE_COUNT));
   const uint8_t targetChan = static_cast<uint8_t>(rng.range(4, 21)); // 4..20 (away from start 0)
   const NatoPhraseDef& phr = NATO_PHRASES[phraseIdx];
   cfg.voicePin.enabled = diff.voicePinEnabled();
